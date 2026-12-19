@@ -89,6 +89,10 @@ type OAuth struct {
 	Base  string // public origin, which is also the issuer
 	Store *store.Store
 	Log   *slog.Logger
+	// IPHeaders are request headers that carry the visitor's address, set by
+	// the proxy in front (Fly-Client-IP, CF-Connecting-IP). The first one
+	// present wins; with none, the connection's address is used.
+	IPHeaders []string
 
 	mu      sync.Mutex
 	codes   map[[sha256.Size]byte]*code
@@ -96,7 +100,7 @@ type OAuth struct {
 }
 
 func NewOAuth(base string, s *store.Store, log *slog.Logger) *OAuth {
-	return &OAuth{Base: strings.TrimRight(base, "/"), Store: s, Log: log, codes: map[[sha256.Size]byte]*code{}, guesses: map[string][]time.Time{}}
+	return &OAuth{Base: strings.TrimRight(base, "/"), Store: s, Log: log, IPHeaders: []string{"Fly-Client-IP"}, codes: map[[sha256.Size]byte]*code{}, guesses: map[string][]time.Time{}}
 }
 
 func (o *OAuth) resource() string { return o.Base + "/mcp" }
@@ -277,9 +281,11 @@ func render(w http.ResponseWriter, status int, d pageData) {
 	page.Execute(w, d)
 }
 
-func clientIP(r *http.Request) string {
-	if ip := r.Header.Get("Fly-Client-IP"); ip != "" {
-		return ip
+func (o *OAuth) clientIP(r *http.Request) string {
+	for _, h := range o.IPHeaders {
+		if ip := strings.TrimSpace(r.Header.Get(h)); ip != "" {
+			return ip
+		}
 	}
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
 	return host
@@ -357,7 +363,7 @@ func (o *OAuth) authorize(w http.ResponseWriter, r *http.Request) {
 		render(w, http.StatusOK, d)
 		return
 	}
-	ip := clientIP(r)
+	ip := o.clientIP(r)
 	if !o.allowGuess(ip) {
 		o.Log.Warn("connect refused", "reason", "too many tries", "ip", ip)
 		d.Error = "Too many tries. Wait ten minutes and try again."
@@ -449,7 +455,7 @@ func (o *OAuth) token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if errors.Is(err, store.ErrReused) {
-		o.Log.Warn("claude sign-in ended: refresh token used twice", "ip", clientIP(r))
+		o.Log.Warn("claude sign-in ended: refresh token used twice", "ip", o.clientIP(r))
 	}
 	if errors.Is(err, store.ErrBadToken) {
 		oauthError(w, http.StatusBadRequest, "invalid_grant", store.ErrBadToken.Error())

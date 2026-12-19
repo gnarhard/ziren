@@ -3,8 +3,8 @@ package contract
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
-	"path/filepath"
 )
 
 type Instrument struct {
@@ -46,9 +46,13 @@ type Seed struct {
 }
 
 // LoadSeed reads contract/seed from the contract folder dir.
-func LoadSeed(dir string) (Seed, error) {
+func LoadSeed(dir string) (Seed, error) { return LoadSeedFS(os.DirFS(dir)) }
+
+// LoadSeedFS reads seed/catalog.json and seed/library.json from a contract
+// folder, such as the copy embedded in package github.com/gnarhard/siren/contract.
+func LoadSeedFS(dir fs.FS) (Seed, error) {
 	var s Seed
-	raw, err := os.ReadFile(filepath.Join(dir, "seed", "catalog.json"))
+	raw, err := fs.ReadFile(dir, "seed/catalog.json")
 	if err != nil {
 		return s, err
 	}
@@ -56,7 +60,7 @@ func LoadSeed(dir string) (Seed, error) {
 		return s, fmt.Errorf("catalog.json: %w", err)
 	}
 	s.Catalog.raw = raw
-	lib, err := os.ReadFile(filepath.Join(dir, "seed", "library.json"))
+	lib, err := fs.ReadFile(dir, "seed/library.json")
 	if err != nil {
 		return s, err
 	}

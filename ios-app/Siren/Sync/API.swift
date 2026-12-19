@@ -29,8 +29,8 @@ final class API {
 
     var baseURL: URL {
         if let s = UserDefaults.standard.string(forKey: "serverURL"), !s.isEmpty, let u = URL(string: s) { return u }
-        let s = Bundle.main.object(forInfoDictionaryKey: "SirenServerURL") as? String ?? "https://siren.fly.dev"
-        return URL(string: s) ?? URL(string: "https://siren.fly.dev")!
+        let s = Bundle.main.object(forInfoDictionaryKey: "SirenServerURL") as? String ?? "https://siren.gnarhard.com"
+        return URL(string: s) ?? URL(string: "https://siren.gnarhard.com")!
     }
 
     // MARK: Sign-in

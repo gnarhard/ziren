@@ -23,7 +23,7 @@ The original spec is the Claude Doc "Siren" (https://claude.ai/artifact/LvHNaEYJ
 
 | Spec | Built | Why |
 |---|---|---|
-| Separate repos, server on the existing Fly/Laravel stack | One monorepo (`contract/`, `web/`, `ios-app/`); a standalone Go app `siren` on Fly with SQLite | The owner asked for Go and SQLite in one repo. The old `gnarhard/siren` repo (a 2020 Laravel scaffold) gets replaced |
+| Separate repos, server on the existing Fly/Laravel stack | One monorepo (`contract/`, `web/`, `ios-app/`). The Go server is a library (`web/siren`) that the gnarhard server mounts on `siren.gnarhard.com`, with its own SQLite file | The owner asked for Go and SQLite in one repo, hosted on the existing gnarhard server. The old `gnarhard/siren` repo (a 2020 Laravel scaffold) was replaced |
 | Audio files on the server's disk | Recorded cues in the R2 bucket `siren-audio`, through presigned URLs, addressed by SHA-256 | The owner asked for R2. The server never handles audio bytes |
 | SwiftData | A JSON file in the App Group (`LibraryStore`) | The library is small (tens of records). The widget and intents read it without a model container, and sync is simpler to reason about |
 | SoundFont instruments | Voices synthesized on the device (piano, electric piano, soft synth, organ, guitar, click) | No large asset to bundle or license. Each step renders before it plays, so play time needs no network or disk |
@@ -34,7 +34,6 @@ The original spec is the Claude Doc "Siren" (https://claude.ai/artifact/LvHNaEYJ
 
 ## Not done yet
 
-- Deploying: the Fly app, the volume, secrets and the R2 bucket. These need the owner.
 - Apple: registering the bundle IDs and the App Group, and a signed device build. Only simulator builds have run.
 - CarPlay templates. Starting by voice works through the intent; there is no CarPlay UI.
 - Account deletion in the app (the App Store requires it before release).

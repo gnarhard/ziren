@@ -7,7 +7,7 @@ info:
     referenced from here. Every error has the shape in components.schemas.Error.
     Times are UTC RFC 3339 with milliseconds. /api/v1 never breaks: add, don't change.
 servers:
-  - url: https://siren.fly.dev
+  - url: https://siren.gnarhard.com
   - url: http://localhost:8080
 security:
   - app: []

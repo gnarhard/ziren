@@ -9,7 +9,7 @@ These rules apply to the whole repo. `web/CLAUDE.md` and `ios-app/CLAUDE.md` add
 ```
 contract/   the shared truth: API, record schemas, seed library, golden fixtures
 docs/       spec and decisions
-web/        Go server: API, sync, R2 audio, MCP for Claude (Fly.io, SQLite)
+web/        Go server: API, sync, R2 audio, MCP for Claude (SQLite; runs inside the gnarhard server)
 ios-app/    SwiftUI app, widgets and App Intents (XcodeGen project)
 ```
 
@@ -38,4 +38,4 @@ ios-app/    SwiftUI app, widgets and App Intents (XcodeGen project)
 - Commit messages: Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`), scoped when it helps: `feat(web): …`, `fix(ios): …`, `feat(contract): …`.
 - Plain, short sentences in docs, UI copy and error messages. Say what happened and what to do.
 - No secrets in the repo. The server reads them from Fly secrets (see `web/README.md`); the app keeps tokens in the Keychain.
-- Production is the Fly app `siren` and the R2 bucket `siren-audio`. Don't deploy, change Fly secrets or touch the bucket without the owner asking.
+- Production runs inside the gnarhard server (Fly app `gnarhard`, repo `gnarhard/gnarhard`) on `siren.gnarhard.com`, with recorded cues in the R2 bucket `siren-audio`. That machine also holds the owner's private notes vault, so Siren code runs next to it: keep Siren to its own hostname, database file and secrets. Don't deploy, change Fly secrets or touch the bucket without the owner asking.

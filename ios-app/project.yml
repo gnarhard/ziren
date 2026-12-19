@@ -40,7 +40,7 @@ targets:
           SIREN_SERVER_URL: http://localhost:8080
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
         Release:
-          SIREN_SERVER_URL: https://siren.fly.dev
+          SIREN_SERVER_URL: https://siren.gnarhard.com
     info:
       path: Siren/Info.plist
       properties:

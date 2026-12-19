@@ -1,5 +1,6 @@
-// Command siren is Siren's server: the app's sync API and the MCP server
-// Claude builds routines through.
+// Command siren runs Siren's server on its own, for development. In
+// production it runs inside the gnarhard server, which mounts package
+// github.com/gnarhard/siren/web/siren on siren.gnarhard.com.
 package main
 
 import (
@@ -13,11 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gnarhard/siren/web/internal/auth"
-	"github.com/gnarhard/siren/web/internal/contract"
-	"github.com/gnarhard/siren/web/internal/r2"
-	"github.com/gnarhard/siren/web/internal/server"
-	"github.com/gnarhard/siren/web/internal/store"
+	"github.com/gnarhard/siren/web/siren"
 )
 
 func env(name, fallback string) string {
@@ -39,46 +36,32 @@ func run(log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	seed, err := contract.LoadSeed(env("CONTRACT_DIR", "../contract"))
-	if err != nil {
-		return err
-	}
-	db, err := store.Open(ctx, env("DATABASE_PATH", "siren.db"))
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-
-	bucket := &r2.Bucket{
-		AccountID:       os.Getenv("R2_ACCOUNT_ID"),
-		Name:            env("R2_BUCKET", "siren-audio"),
-		AccessKeyID:     os.Getenv("R2_ACCESS_KEY_ID"),
-		SecretAccessKey: os.Getenv("R2_SECRET_ACCESS_KEY"),
-		Endpoint:        os.Getenv("R2_ENDPOINT"),
-	}
-	if !bucket.Configured() {
-		log.Warn("R2 is not set up: recorded cues will not sync")
-	}
-	dev := os.Getenv("SIREN_DEV_LOGIN") == "1"
-	if dev {
-		log.Warn("dev login is on: anyone can sign in as the test singer")
-	}
 	port := env("PORT", "8080")
 	base := env("BASE_URL", "http://localhost:"+port)
-
-	go purge(ctx, db, log)
+	var audiences []string
+	if v := os.Getenv("APPLE_AUDIENCES"); v != "" {
+		audiences = strings.Split(v, ",")
+	}
+	s, err := siren.Open(ctx, siren.Options{
+		BaseURL:           base,
+		DatabasePath:      env("DATABASE_PATH", "siren.db"),
+		AppleAudiences:    audiences,
+		R2AccountID:       os.Getenv("R2_ACCOUNT_ID"),
+		R2Bucket:          os.Getenv("R2_BUCKET"),
+		R2AccessKeyID:     os.Getenv("R2_ACCESS_KEY_ID"),
+		R2SecretAccessKey: os.Getenv("R2_SECRET_ACCESS_KEY"),
+		R2Endpoint:        os.Getenv("R2_ENDPOINT"),
+		DevLogin:          os.Getenv("SIREN_DEV_LOGIN") == "1",
+		Log:               log,
+	})
+	if err != nil {
+		return err
+	}
+	defer s.Close()
 
 	srv := &http.Server{
-		Addr: ":" + port,
-		Handler: server.New(server.Config{
-			BaseURL:  base,
-			Store:    db,
-			Apple:    auth.NewApple(strings.Split(env("APPLE_AUDIENCES", "com.gnarhard.siren"), ",")...),
-			Bucket:   bucket,
-			Seed:     seed,
-			Log:      log,
-			DevLogin: dev,
-		}),
+		Addr:              ":" + port,
+		Handler:           s.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
@@ -98,22 +81,4 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	return nil
-}
-
-// purge drops records deleted more than 30 days ago, once a day.
-func purge(ctx context.Context, db *store.Store, log *slog.Logger) {
-	t := time.NewTicker(24 * time.Hour)
-	defer t.Stop()
-	for {
-		if n, err := db.PurgeDeleted(ctx); err != nil {
-			log.Error("purge", "err", err)
-		} else if n > 0 {
-			log.Info("purged deleted records", "count", n)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
 }

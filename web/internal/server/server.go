@@ -17,13 +17,16 @@ import (
 
 // Config is everything the server needs.
 type Config struct {
-	BaseURL  string // public origin, such as https://siren.fly.dev
+	BaseURL  string // public origin, such as https://siren.gnarhard.com
 	Store    *store.Store
 	Apple    api.Verifier
 	Bucket   *r2.Bucket
 	Seed     contract.Seed
 	Log      *slog.Logger
 	DevLogin bool
+	// IPHeaders name the headers that carry the visitor's address, first
+	// match wins. Empty means Fly-Client-IP.
+	IPHeaders []string
 }
 
 // New returns the whole HTTP handler.
@@ -31,6 +34,9 @@ func New(c Config) http.Handler {
 	mux := http.NewServeMux()
 	(&api.API{Store: c.Store, Apple: c.Apple, Bucket: c.Bucket, Seed: c.Seed, Log: c.Log, DevLogin: c.DevLogin}).Routes(mux)
 	oauth := mcpserver.NewOAuth(c.BaseURL, c.Store, c.Log)
+	if len(c.IPHeaders) > 0 {
+		oauth.IPHeaders = c.IPHeaders
+	}
 	oauth.Routes(mux)
 	mcp := (&mcpserver.Server{Store: c.Store, Seed: c.Seed, Log: c.Log}).Handler()
 	mux.Handle("/mcp", oauth.Protect(mcp))

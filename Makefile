@@ -19,10 +19,10 @@ test: contract-check web-test ios-test
 
 contract-check:
 	find contract -name '*.json' -exec python3 -m json.tool {} /dev/null \;
-	cd web && go test ./internal/contract/
+	go test ./web/internal/contract/
 
 web-test:
-	cd web && go vet ./... && go test ./...
+	go vet ./... && go test ./...
 
 web-run:
 	mkdir -p web/tmp
