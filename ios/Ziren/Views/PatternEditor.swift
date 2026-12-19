@@ -9,6 +9,8 @@ struct PatternEditor: View {
     @State private var selected: Int?
     @State private var length = 0.5
     @State private var history: [Pattern] = []
+    /// The octave the keyboard shows, as MIDI octave numbers (C4 is 60).
+    @State private var octave: Int
     private let exercise: Exercise
     private let onSave: (Pattern) -> Void
 
@@ -16,7 +18,10 @@ struct PatternEditor: View {
         self.exercise = exercise
         self.onSave = onSave
         _pattern = State(initialValue: exercise.pattern)
+        _octave = State(initialValue: Self.octave(of: exercise.pattern.ladder.start))
     }
+
+    static func octave(of midi: Int) -> Int { Int((Double(midi) / 12).rounded(.down)) - 1 }
 
     static let lengths: [Double] = [0.5, 1, 2]
     private static let degrees = ["R", "♭2", "2", "♭3", "3", "4", "♭5", "5", "♭6", "6", "♭7", "7"]
@@ -77,15 +82,20 @@ struct PatternEditor: View {
         let range = selectedBeats
         return GeometryReader { g in
             ZStack {
-                RidgeCanvas(rows: ridges.rows, style: .editor, current: ridges.rows.isEmpty ? nil : 0,
-                            playhead: nil, highlight: range)
+                if previewing {
+                    // Playing: the ridges follow the sound, siren and all.
+                    ExerciseRidges(pattern: pattern, category: exercise.category, style: .editor, live: true)
+                } else {
+                    RidgeCanvas(rows: ridges.rows, style: .editor, current: ridges.rows.isEmpty ? nil : 0,
+                                playhead: nil, highlight: range)
+                }
                 if pattern.notes.isEmpty {
                     Text("Tap the keys below to add notes").font(Theme.body(14)).foregroundStyle(Theme.secondary)
                 }
             }
             .contentShape(Rectangle())
             .gesture(SpatialTapGesture().onEnded { tap in
-                guard let contour, !ridges.rows.isEmpty else { return }
+                guard !previewing, let contour, !ridges.rows.isEmpty else { return }
                 let l = RidgeStyle.editor.layout(ridges.rows, in: g.size)
                 // Only the top ridge is tappable, as on the boards.
                 guard tap.location.y <= l.baseY(0) + 12 else { return }
@@ -94,6 +104,9 @@ struct PatternEditor: View {
             })
         }
         .frame(height: 180)
+        .overlay(alignment: .topLeading) {
+            if previewing { PreviewStatus().padding(8) }
+        }
         .background(Theme.ridge, in: RoundedRectangle(cornerRadius: 12))
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .padding(10)
@@ -235,52 +248,82 @@ struct PatternEditor: View {
                 Button("Done") { self.selected = nil }
                     .buttonStyle(QuietButtonStyle())
             } else {
-                Text("Tap to add").font(Theme.body(13, .bold)).foregroundStyle(Theme.onGround)
+                Text("Tap a key to add a note").font(Theme.body(13, .bold)).foregroundStyle(Theme.onGround)
                 Spacer()
-                Text("30 notes · \(Music.noteName(root))–\(Music.noteName(root + 29)) · root \(Music.noteName(root))")
+                Text("root \(Music.noteName(root))")
                     .font(Theme.mono(11, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary)
             }
         }
         .frame(minHeight: 44)
     }
 
-    // MARK: Key pad
+    // MARK: Keyboard
+
+    /// Notes the pattern may use, as offsets from the root.
+    private static let offsets = -24...36
+    private var lowest: Int { root + Self.offsets.lowerBound }
+    private var highest: Int { root + Self.offsets.upperBound }
 
     private var keyPad: some View {
-        let lit = Set(pattern.notes.compactMap(\.offset))
-        let selectedOffset = selected.flatMap { pattern.notes.indices.contains($0) ? pattern.notes[$0].offset : nil }
-        return VStack(spacing: 6) {
-            ForEach((0..<5).reversed(), id: \.self) { r in
-                HStack(spacing: 6) {
-                    ForEach(0..<6, id: \.self) { c in
-                        let o = r * 6 + c
-                        padKey(o, lit: lit.contains(o), selected: selectedOffset == o)
-                    }
+        let lit = Set(pattern.notes.compactMap { $0.offset.map { root + $0 } })
+        let selectedMidi = selected.flatMap { pattern.notes.indices.contains($0) ? pattern.notes[$0].offset.map { root + $0 } : nil }
+        let c = (octave + 1) * 12
+        let below = lit.contains { $0 < c }, above = lit.contains { $0 >= c + 12 }
+        return VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                octaveButton(down: true, marked: below)
+                Spacer(minLength: 0)
+                VStack(spacing: 0) {
+                    Text("Octave \(octave)").font(Theme.body(14, .heavy))
+                    Text("\(Music.noteName(c))–\(Music.noteName(c + 11))").font(Theme.mono(11)).foregroundStyle(Theme.groundSecondary)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                octaveButton(down: false, marked: above)
+            }
+            PianoOctave(start: c, root: root, lit: lit, selected: selectedMidi, allowed: lowest...highest,
+                        degree: { Self.degrees[(($0 - root) % 12 + 12) % 12] },
+                        label: { m in selected != nil ? "Change note to \(Music.noteName(m))" : "Add \(Music.noteName(m))" }) { m in
+                tapKey(m - root)
+            }
+            .frame(height: 160)
+        }
+        .onChange(of: selected) { _, s in
+            // Show the octave of the note being changed.
+            if let s, pattern.notes.indices.contains(s), let o = pattern.notes[s].offset {
+                withAnimation(.snappy) { octave = Self.octave(of: root + o) }
+            }
+        }
+    }
+
+    /// A dot on the button says the pattern has notes that way.
+    private func octaveButton(down: Bool, marked: Bool) -> some View {
+        let next = octave + (down ? -1 : 1)
+        let ok = down ? (next + 2) * 12 - 1 >= lowest : (next + 1) * 12 <= highest
+        return Button { withAnimation(.snappy) { octave = next } } label: {
+            HStack(spacing: 6) {
+                if down { Image(systemName: "chevron.left") }
+                Text(down ? "Lower" : "Higher")
+                if !down { Image(systemName: "chevron.right") }
+            }
+            .font(Theme.body(14, .bold))
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(Theme.control, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.border))
+            .overlay(alignment: down ? .topLeading : .topTrailing) {
+                if marked {
+                    Circle().fill(Theme.gold).frame(width: 9, height: 9)
+                        .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 1.5))
                 }
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Note keys, 30 notes from \(Music.noteName(root)) to \(Music.noteName(root + 29))")
-    }
-
-    private func padKey(_ o: Int, lit: Bool, selected isSelected: Bool) -> some View {
-        let m = root + o
-        let black = [1, 3, 6, 8, 10].contains(((m % 12) + 12) % 12)
-        let isRoot = o % 12 == 0
-        return Button { tapKey(o) } label: {
-            VStack(spacing: 1) {
-                Text(Music.noteName(m)).font(Theme.mono(13, .semibold))
-                Text(Self.degrees[o % 12]).font(Theme.mono(10)).opacity(0.75)
-            }
-            .foregroundStyle(lit || black ? Theme.ink : Theme.text)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(lit ? Theme.gold : black ? Theme.padBlackKey : Theme.padKey, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(isSelected ? (black || lit ? Theme.ink : Theme.text) : isRoot ? Theme.gold : Theme.ink,
-                                                                   lineWidth: isSelected ? 2.5 : isRoot ? 1.5 : 1))
-            .contentShape(Rectangle())
-        }
         .buttonStyle(.plain)
-        .accessibilityLabel(selected != nil ? "Change note to \(Music.noteName(m))" : "Add \(Music.noteName(m))")
+        .disabled(!ok)
+        .opacity(ok ? 1 : 0.4)
+        .accessibilityLabel(down ? "Octave down" : "Octave up")
+        .accessibilityValue(marked ? "Has notes" : "")
     }
 
     private func tapKey(_ o: Int) {
@@ -294,50 +337,83 @@ struct PatternEditor: View {
     // MARK: Play, tempo, ladder
 
     private var bottomBar: some View {
-        HStack(spacing: 12) {
-            Button {
-                if previewing { player.stop(); return }
-                var e = exercise
-                e.pattern = pattern
-                Task { try? await player.preview(e) }
-            } label: {
+        VStack(spacing: 12) {
+            HStack(spacing: 22) {
+                transportButton("backward.fill", "Previous key") { player.previousKey() }
+                playButton
+                transportButton("forward.fill", "Next key") { player.nextKey() }
+            }
+            HStack(spacing: 12) {
+                HStack(spacing: 4) {
+                    Button { change { $0.tempoBPM = max(40, $0.tempoBPM - 4) } } label: { Text("−").stepperText() }
+                        .accessibilityLabel("Slower")
+                    VStack(spacing: 0) {
+                        Text("\(Int(pattern.tempoBPM))").font(Theme.mono(16, .semibold))
+                        Text("bpm").font(Theme.mono(10)).foregroundStyle(Theme.secondary)
+                    }
+                    .frame(minWidth: 44)
+                    .accessibilityElement(children: .combine)
+                    Button { change { $0.tempoBPM = min(200, $0.tempoBPM + 4) } } label: { Text("+").stepperText() }
+                        .accessibilityLabel("Faster")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.text)
+                .padding(4)
+                .background(Theme.control, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.border))
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text("Ladder").font(Theme.body(11, .bold, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary)
+                    Text(ladderLabel).font(Theme.mono(13, .semibold))
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.top, 6)
+    }
+
+    /// Play, or Stop while this pattern plays; a ring pulses out while it does.
+    private var playButton: some View {
+        Button {
+            if previewing { player.stop(); return }
+            var e = exercise
+            e.pattern = pattern
+            selected = nil
+            Task { try? await player.preview(e) }
+        } label: {
+            ZStack {
+                if previewing {
+                    Circle().stroke(Theme.gold, lineWidth: 3)
+                        .phaseAnimator([false, true]) { v, out in
+                            v.scaleEffect(out ? 1.45 : 1).opacity(out ? 0 : 0.9)
+                        } animation: { out in out ? .easeOut(duration: 1.1) : .linear(duration: 0.01) }
+                }
+                Circle().fill(previewing ? Theme.text : Theme.gold)
+                    .overlay(Circle().stroke(Theme.ink, lineWidth: 3))
                 Image(systemName: previewing ? "stop.fill" : "play.fill")
                     .font(.system(size: 24, weight: .bold))
                     .foregroundStyle(Theme.ink)
-                    .frame(width: 64, height: 64)
-                    .background(Theme.gold, in: Circle())
-                    .overlay(Circle().stroke(Theme.ink, lineWidth: 3))
-                    .scaleEffect(previewing ? 1.06 : 1)
-                    .animation(.easeInOut(duration: 0.6).repeat(while: previewing), value: previewing)
+                    .contentTransition(.symbolEffect(.replace))
             }
-            .buttonStyle(.plain)
-            .disabled(pattern.notes.allSatisfy { $0.offset == nil })
-            .accessibilityLabel(previewing ? "Stop" : "Play the pattern")
-            HStack(spacing: 4) {
-                Button { change { $0.tempoBPM = max(40, $0.tempoBPM - 4) } } label: { Text("−").stepperText() }
-                    .accessibilityLabel("Slower")
-                VStack(spacing: 0) {
-                    Text("\(Int(pattern.tempoBPM))").font(Theme.mono(16, .semibold))
-                    Text("bpm").font(Theme.mono(10)).foregroundStyle(Theme.secondary)
-                }
-                .frame(minWidth: 44)
-                .accessibilityElement(children: .combine)
-                Button { change { $0.tempoBPM = min(200, $0.tempoBPM + 4) } } label: { Text("+").stepperText() }
-                    .accessibilityLabel("Faster")
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.text)
-            .padding(4)
-            .background(Theme.control, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.border))
-            Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: 0) {
-                Text("Ladder").font(Theme.body(11, .bold, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary)
-                Text(ladderLabel).font(Theme.mono(13, .semibold))
-            }
-            .accessibilityElement(children: .combine)
+            .frame(width: 68, height: 68)
         }
-        .padding(.top, 6)
+        .buttonStyle(.plain)
+        .disabled(!previewing && pattern.notes.allSatisfy { $0.offset == nil })
+        .accessibilityLabel(previewing ? "Stop" : "Play the pattern")
+    }
+
+    private func transportButton(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 18, weight: .bold))
+                .foregroundStyle(Theme.text)
+                .frame(width: 50, height: 50)
+                .background(Theme.control, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.border))
+        }
+        .buttonStyle(.plain)
+        .disabled(!previewing)
+        .opacity(previewing ? 1 : 0.4)
+        .accessibilityLabel(label)
     }
 
     private var ladderLabel: String {
@@ -388,6 +464,91 @@ private extension Text {
     }
 }
 
-private extension Animation {
-    func `repeat`(while on: Bool) -> Animation { on ? repeatForever(autoreverses: true) : self }
+/// "Cue", or "Key 3 of 12", over the ridges while the pattern plays.
+private struct PreviewStatus: View {
+    @Environment(Player.self) private var player
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.2)) { _ in
+            Text(text(player.position(at: player.playhead())))
+                .font(Theme.mono(11, .semibold))
+                .foregroundStyle(Theme.lightGold)
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(Theme.ink.opacity(0.8), in: Capsule())
+        }
+    }
+
+    private func text(_ pos: StepPosition?) -> String {
+        guard let pos else { return "Getting ready" }
+        guard pos.pass != nil || pos.beat > 0 else { return "Cue" }
+        return "Key \(pos.keyIndex + 1) of \(pos.keyCount)"
+    }
 }
+
+/// One octave of a piano, C to B. Keys in the pattern are gold, the one
+/// being changed is ringed, and the root's key carries a dot.
+struct PianoOctave: View {
+    var start: Int
+    var root: Int
+    var lit: Set<Int>
+    var selected: Int?
+    var allowed: ClosedRange<Int>
+    var degree: (Int) -> String
+    var label: (Int) -> String
+    var tap: (Int) -> Void
+
+    private static let whites = [0, 2, 4, 5, 7, 9, 11]
+    /// Black keys and the white key each sits after.
+    private static let blacks: [(pc: Int, after: Int)] = [(1, 0), (3, 1), (6, 3), (8, 4), (10, 5)]
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width / 7
+            ZStack(alignment: .topLeading) {
+                HStack(spacing: 0) {
+                    ForEach(Self.whites, id: \.self) { pc in
+                        key(start + pc, black: false).frame(width: w, height: g.size.height)
+                    }
+                }
+                ForEach(Self.blacks, id: \.pc) { b in
+                    key(start + b.pc, black: true)
+                        .frame(width: w * 0.62, height: g.size.height * 0.6)
+                        .offset(x: w * CGFloat(b.after + 1) - w * 0.31)
+                }
+            }
+        }
+        .padding(6)
+        .figure(radius: 16, incised: false)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Keyboard, \(Music.noteName(start)) to \(Music.noteName(start + 11))")
+    }
+
+    private func key(_ m: Int, black: Bool) -> some View {
+        let on = lit.contains(m), isSel = selected == m, ok = allowed.contains(m)
+        let isRoot = ((m - root) % 12 + 12) % 12 == 0
+        let fill: Color = on ? Theme.gold : black ? Theme.ink : Theme.text
+        let ink: Color = on || !black ? Theme.ink : Theme.text
+        let shape = RoundedRectangle(cornerRadius: black ? 6 : 8)
+        return Button { tap(m) } label: {
+            shape.fill(fill)
+                .overlay(shape.strokeBorder(isSel ? Theme.coral : Theme.ink, lineWidth: isSel ? 3 : 1.5))
+                .overlay(alignment: .bottom) {
+                    VStack(spacing: 2) {
+                        if isRoot { Circle().fill(on ? Theme.ink : Theme.gold).frame(width: 7, height: 7) }
+                        if !black { Text(Music.noteName(m)).font(Theme.mono(11, .semibold)) }
+                        Text(degree(m)).font(Theme.mono(black ? 9 : 10)).opacity(0.75)
+                    }
+                    .foregroundStyle(ink)
+                    .padding(.bottom, black ? 6 : 10)
+                }
+                .padding(.horizontal, black ? 0 : 2)
+                .opacity(ok ? 1 : 0.35)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!ok)
+        .accessibilityLabel(label(m))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
