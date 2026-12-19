@@ -13,6 +13,7 @@
 /ios-app/Ziren.xcodeproj/
 /ios-app/build/
 /ios-app/DerivedData/
+/ios-app/.release-env
 xcuserdata/
 *.xcuserstate
 

@@ -4,7 +4,7 @@ XCODEBUILD = xcodebuild -project ios-app/Ziren.xcodeproj -scheme Ziren \
 	-destination 'platform=iOS Simulator,name=$(IOS_SIM)' \
 	-derivedDataPath ios-app/build/DerivedData CODE_SIGNING_ALLOWED=NO
 
-.PHONY: help test contract-check web-test web-run ios-project ios-build ios-test
+.PHONY: help test contract-check web-test web-run ios-project ios-build ios-test ios-release
 
 help:
 	@echo "make test            contract check, Go tests and iOS tests"
@@ -14,6 +14,7 @@ help:
 	@echo "make ios-project     regenerate ios-app/Ziren.xcodeproj"
 	@echo "make ios-build       build the app for the simulator ($(IOS_SIM))"
 	@echo "make ios-test        run the app's tests on the simulator"
+	@echo "make ios-release     bump the build, test, archive and upload to TestFlight"
 
 test: contract-check web-test ios-test
 
@@ -36,3 +37,7 @@ ios-build: ios-project
 
 ios-test: ios-project
 	$(XCODEBUILD) test
+
+# Uploads with altool, never xcodebuild's "upload" destination: see the script.
+ios-release:
+	ios-app/scripts/release.sh $(ARGS)

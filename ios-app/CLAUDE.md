@@ -36,3 +36,9 @@ Read the root `CLAUDE.md` first. These rules add to it.
 - `make ios-test` runs the tests on the simulator (`IOS_SIM="iPhone 18 Pro"` by default). Signing is off for simulator builds.
 - Against a local server: `make web-run`, then launch the Debug app with `-ZirenDevSync YES` to sign in as the test singer and sync. Add `-ZirenAutoplay <routine id>` to start a routine, or `-ZirenDownloadBank <bank id>` to download a sound bank (add `-serverURL https://ziren.gnarhard.com`, since the local server has no R2). For screenshots: `-ZirenTab packs|routines|discover|exercises|settings`, `-ZirenOpenRoutine <id>`, `-ZirenOpenExercise <id>` (with `-ZirenTab exercises`), `-ZirenPatternEditor YES` and `-ZirenOpenSounds YES` (with `-ZirenTab settings`). These flags exist only in Debug builds.
 - Don't pass `-allowProvisioningUpdates` or register IDs in the developer account without the owner asking.
+
+## Releasing to TestFlight
+
+- Run `make ios-release`. It bumps `CURRENT_PROJECT_VERSION` in project.yml, runs the tests, archives, exports a signed IPA and uploads it with `xcrun altool`. Commit the project.yml bump afterwards. `ARGS="--no-bump"` re-uploads the current build number; `ARGS="--skip-tests"` skips the tests.
+- It needs `APPLE_ID` and `APPLE_APP_SPECIFIC_PASSWORD` in `ios-app/.release-env` (gitignored) or the shell. The script stops before any build step if either is missing.
+- Never upload with `xcodebuild -exportArchive` and `destination: upload`, and never with Xcode's account sign-in. On this team that path always fails at its upload-account step with `Unexpected nil property at path: 'Actor/relationships/providerId'`, and signing out and back in doesn't help. altool skips that sign-in. The gigabull and tipelodeon release scripts upload the same way.
