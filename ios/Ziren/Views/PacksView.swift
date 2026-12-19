@@ -71,6 +71,7 @@ struct PacksView: View {
                 path.removeAll()
                 undo = deleted
             }
+            .noTabBarMargin()
             .presentationDetents([.medium, .large])
         }
         .overlay(alignment: .bottom) {

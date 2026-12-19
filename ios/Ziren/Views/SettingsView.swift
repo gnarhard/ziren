@@ -36,7 +36,15 @@ struct SettingsView: View {
                         LabeledContent("Voice", value: VoicePickerView.currentName(store.settings))
                     }
                     VStack(alignment: .leading) {
-                        Text("Speaking speed")
+                        HStack {
+                            Text("Speaking speed")
+                            Spacer()
+                            Text(Self.speedLabel(store.settings.speechRate ?? 0.5))
+                                .font(Theme.mono(15, relativeTo: .body))
+                                .foregroundStyle(Theme.secondary)
+                                .monospacedDigit()
+                        }
+                        .accessibilityElement(children: .combine)
                         Slider(value: Binding(get: { store.settings.speechRate ?? 0.5 }, set: { v in
                             var s = store.settings
                             s.speechRate = v
@@ -132,6 +140,12 @@ struct SettingsView: View {
         .onAppear { name = sync.displayName ?? "" }
         .onChange(of: sync.displayName) { _, n in if !nameFocused { name = n ?? "" } }
         .onDisappear { tone.stop() }
+    }
+
+    /// The speech rate as a multiple of the normal rate (0.5): 0.6× to 1.3×.
+    static func speedLabel(_ rate: Double) -> String {
+        let x = (rate / 0.5 * 10).rounded() / 10
+        return x == 1 ? "1.0× (normal)" : String(format: "%.1f×", x)
     }
 
     private var nameShown: String {

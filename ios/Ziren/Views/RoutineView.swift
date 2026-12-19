@@ -91,6 +91,7 @@ struct RoutineView: View {
                 r.steps.append(Step(exerciseID: e.id))
                 save(r)
             }
+            .noTabBarMargin()
         }
         .confirmationDialog("Delete \(routine.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {

@@ -52,6 +52,7 @@ struct RangeNoteRow: View {
         .padding(.vertical, 4)
         .sheet(isPresented: $finding) {
             PitchFinderSheet(title: title, end: end, allowed: allowed, tone: tone) { set($0) }
+                .noTabBarMargin()
         }
     }
 

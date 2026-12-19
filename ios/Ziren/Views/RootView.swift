@@ -47,16 +47,22 @@ struct RootView: View {
     @State private var tab: Tab = .routines
     #endif
     @State private var showPlayer = false
+    /// Height of the tab bar plus the mini player, measured.
+    @State private var barHeight: CGFloat = 0
 
     var body: some View {
         TabView(selection: $tab) {
             ForEach(Tab.allCases, id: \.self) { t in
                 screen(t)
+                    // The bar floats over the tabs, and a safe-area inset doesn't
+                    // reach scroll views inside a tab's NavigationStack, so give
+                    // every scroll view in the tab room to scroll clear of it.
+                    .contentMargins(.bottom, barHeight, for: .scrollContent)
                     .toolbar(.hidden, for: .tabBar)
                     .tag(t)
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .overlay(alignment: .bottom) {
             VStack(spacing: 0) {
                 if player.isActive {
                     MiniPlayer { showPlayer = true }
@@ -64,6 +70,7 @@ struct RootView: View {
                 }
                 TabBar(selection: $tab)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
         }
         .background(Theme.background)
         .sheet(isPresented: $showPlayer) { PlayerView() }
@@ -87,6 +94,12 @@ struct RootView: View {
         case .settings: SettingsView()
         }
     }
+}
+
+extension View {
+    /// For a sheet shown from inside a tab: it covers the tab bar, so its
+    /// scroll views don't need the room the tabs keep for the bar.
+    func noTabBarMargin() -> some View { contentMargins(.bottom, 0, for: .scrollContent) }
 }
 
 struct TabBar: View {
@@ -196,7 +209,8 @@ struct MiniPlayer: View {
         .padding(.trailing, 6)
         .padding(.vertical, 6)
         .figure(radius: 16, incised: false)
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.ink, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.text, lineWidth: 1.5))
+        .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
         .padding(.horizontal, 10)
         .padding(.bottom, 6)
         .contentShape(Rectangle())

@@ -194,6 +194,7 @@ struct ExerciseEditor: View {
                 exercise.pattern = p
                 save()
             }
+            .noTabBarMargin()
         }
         .confirmationDialog(deleteMessage, isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
