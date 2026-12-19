@@ -26,7 +26,7 @@ struct SoundsView: View {
             } header: {
                 Eyebrow(text: "Each sound plays from")
             } footer: {
-                Text("Download a bank below to pick it here. A sound plays from the built-in voice whenever its bank isn't on this phone.")
+                GroundFooter("Download a bank below to pick it here. A sound plays from the built-in voice whenever its bank isn't on this phone.")
             }
             .listRowBackground(Theme.surface)
 
@@ -35,7 +35,7 @@ struct SoundsView: View {
             } header: {
                 Eyebrow(text: "Sound banks")
             } footer: {
-                Text("Banks are big. Download them on Wi-Fi. Once one is on your phone, it plays with no signal.")
+                GroundFooter("Banks are big. Download them on Wi-Fi. Once one is on your phone, it plays with no signal.")
             }
             .listRowBackground(Theme.surface)
 
@@ -44,8 +44,7 @@ struct SoundsView: View {
             }
             .listRowBackground(Theme.surface)
         }
-        .scrollContentBackground(.hidden)
-        .background(Theme.background)
+        .figureList()
         .font(Theme.body(16))
         .navigationTitle("Sounds")
         .navigationBarTitleDisplayMode(.inline)
@@ -170,8 +169,7 @@ struct CreditsView: View {
             }
             .listRowBackground(Theme.surface)
         }
-        .scrollContentBackground(.hidden)
-        .background(Theme.background)
+        .figureList()
         .navigationTitle("Credits")
         .navigationBarTitleDisplayMode(.inline)
     }

@@ -1,51 +1,70 @@
 import SwiftUI
 import UIKit
 
-/// The night-sea look: deep blue water, gold for what is live, coral for
-/// what can't be undone. Pack colours are the singer's own data and stay as
-/// they chose them.
+/// The black-figure look of an Attic vase: the clay is the ground, and
+/// cards, keys and controls are glaze-black figures on it. Text on the clay
+/// is ink; text on a figure is cream. Bright clay marks what is live, added
+/// red what is done, coral what can't be undone. Pack colours are the
+/// singer's own data and stay as they chose them.
 enum Theme {
     // MARK: Colours
 
-    static let background = Color(hex: 0x07141F)
-    static let surface = Color(hex: 0x0D2030)
-    static let ridge = Color(hex: 0x10273A)
-    static let border = Color(hex: 0x1C3A52)
-    /// Buttons and chips that sit on the background.
-    static let control = Color(hex: 0x0F2536)
-    static let controlBorder = Color(hex: 0x27506B)
-    static let divider = Color(hex: 0x112A3E)
-    static let tabBar = Color(hex: 0x05111B)
-    static let tabBorder = Color(hex: 0x17324A)
+    /// The clay ground every screen sits on.
+    static let background = Color(hex: 0xD9A060)
+    /// Cards: glaze-black figures on the clay.
+    static let surface = Color(hex: 0x1A1612)
+    static let ridge = Color(hex: 0x1A1612)
+    /// The incised line around and inside figures.
+    static let border = Color(hex: 0x9A6A3E)
+    /// Buttons and chips that sit on the clay.
+    static let control = Color(hex: 0x1A1612)
+    static let controlBorder = Color(hex: 0x9A6A3E)
+    /// Controls inside a card: a lighter black so they read on the glaze.
+    static let well = Color(hex: 0x2E251D)
+    static let divider = Color(hex: 0x4A3828)
+    static let tabBar = Color(hex: 0x1A1612)
+    static let tabBorder = Color(hex: 0x4A3828)
 
-    static let text = Color(hex: 0xEAF4F7)
-    static let secondary = Color(hex: 0x93AFC0)
+    /// Text on a figure.
+    static let text = Color(hex: 0xF4EAD8)
+    static let secondary = Color(hex: 0xCDA57A)
     /// Between text and secondary: descriptions, inactive labels.
-    static let tertiary = Color(hex: 0xC2D6E0)
+    static let tertiary = Color(hex: 0xE2CFB0)
 
-    static let gold = Color(hex: 0xE8C36A)
-    static let lightGold = Color(hex: 0xF2D27C)
-    static let ink = Color(hex: 0x1A1305)
-    static let goldBorder = Color(hex: 0x5A4A22)
+    /// Text on the clay ground.
+    static let onGround = Color(hex: 0x1A1612)
+    static let groundSecondary = Color(hex: 0x4A2E14)
 
-    static let finishedRidge = Color(hex: 0x6B5B33)
-    static let upcomingRidge = Color(hex: 0x2A4A60)
+    /// Bright clay: what is live, and the main action.
+    static let gold = Color(hex: 0xF2B56A)
+    static let lightGold = Color(hex: 0xF6C27F)
+    static let ink = Color(hex: 0x1A1612)
+    static let goldBorder = Color(hex: 0x5A3A22)
+
+    /// Added red.
+    static let finishedRidge = Color(hex: 0xA34A36)
+    static let upcomingRidge = Color(hex: 0x9A6A3E)
     /// Ridges in a thumbnail, where nothing is playing.
-    static let restingRidge = Color(hex: 0x4F7A95)
+    static let restingRidge = Color(hex: 0x9A6A3E)
+    /// Added white: the siren.
+    static let siren = Color(hex: 0xF4EAD8)
 
     static let coral = Color(hex: 0xF07C6A)
     static let coralBackground = Color(hex: 0x2A1418)
     static let coralBorder = Color(hex: 0x5A2A2E)
+    /// A warning written on the clay, where coral would not read.
+    static let coralOnGround = Color(hex: 0x6E1F14)
 
     // The piano strip.
-    static let pianoBackground = Color(hex: 0x04101A)
-    static let whiteKey = Color(hex: 0xDCE8EE)
-    static let keyTint = Color(hex: 0xBFE3EC)
-    static let blackKey = Color(hex: 0x0D2030)
+    static let pianoBackground = Color(hex: 0x1A1612)
+    static let whiteKey = Color(hex: 0xEBC48E)
+    static let keyTint = Color(hex: 0xF0D7AE)
+    static let blackKey = Color(hex: 0x1A1612)
 
-    // The editor's key pad.
-    static let padKey = Color(hex: 0x16344A)
-    static let padBlackKey = Color(hex: 0x091A27)
+    // The editor's key pad: black naturals, dark clay sharps, so a sharp
+    // never looks like a lit key.
+    static let padKey = Color(hex: 0x1A1612)
+    static let padBlackKey = Color(hex: 0xB98A55)
 
     // MARK: Fonts
     //
@@ -92,8 +111,9 @@ enum Theme {
         nav.configureWithOpaqueBackground()
         nav.backgroundColor = UIColor(background)
         nav.shadowColor = .clear
-        nav.titleTextAttributes = [.foregroundColor: UIColor(text), .font: uiFont("Manrope-Bold", 17, .headline)]
-        nav.largeTitleTextAttributes = [.foregroundColor: UIColor(text), .font: uiFont("CormorantGaramond-Bold", 34, .largeTitle)]
+        nav.titleTextAttributes = [.foregroundColor: UIColor(onGround), .font: uiFont("Manrope-Bold", 17, .headline)]
+        nav.largeTitleTextAttributes = [.foregroundColor: UIColor(onGround), .font: uiFont("CormorantGaramond-Bold", 34, .largeTitle)]
+        UINavigationBar.appearance().tintColor = UIColor(onGround)
         UINavigationBar.appearance().standardAppearance = nav
         UINavigationBar.appearance().scrollEdgeAppearance = nav
         UINavigationBar.appearance().compactAppearance = nav
@@ -115,23 +135,61 @@ extension Color {
     }
 }
 
-/// A card on the night sea: surface colour, thin border, rounded.
+/// A black figure on the clay: glaze, cream text, and an incised line just
+/// inside the edge.
 struct Card: ViewModifier {
     var radius: CGFloat = 16
     var padding: CGFloat = 12
     func body(content: Content) -> some View {
         content
             .padding(padding)
+            .figure(radius: radius)
+    }
+}
+
+/// The glaze and incised line of a card, for views that lay out their own padding.
+struct Figure: ViewModifier {
+    var radius: CGFloat = 16
+    var incised = true
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(Theme.text)
+            .tint(Theme.gold)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: radius))
-            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Theme.border))
+            .overlay {
+                if incised {
+                    RoundedRectangle(cornerRadius: max(0, radius - 4)).strokeBorder(Theme.border, lineWidth: 1).padding(4)
+                        .allowsHitTesting(false)
+                }
+            }
     }
 }
 
 extension View {
     func card(radius: CGFloat = 16, padding: CGFloat = 12) -> some View { modifier(Card(radius: radius, padding: padding)) }
+    func figure(radius: CGFloat = 16, incised: Bool = true) -> some View { modifier(Figure(radius: radius, incised: incised)) }
+
+    /// A form or list whose rows are black figures on the clay. Give each
+    /// section `.listRowBackground(Theme.surface)`, and its header and footer
+    /// their own ground colours: they would otherwise take the rows' cream.
+    func figureList() -> some View {
+        scrollContentBackground(.hidden)
+            .background(Theme.background)
+            .foregroundStyle(Theme.text)
+            .tint(Theme.gold)
+    }
 }
 
-/// Gold capsule: the main action on a screen.
+/// A form section's footer, written on the clay.
+struct GroundFooter: View {
+    var text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).font(Theme.body(13, relativeTo: .footnote)).foregroundStyle(Theme.groundSecondary)
+    }
+}
+
+/// Bright clay capsule ringed in black: the main action on a screen.
 struct GoldButtonStyle: ButtonStyle {
     /// Nil is a capsule.
     var radius: CGFloat?
@@ -146,12 +204,13 @@ struct GoldButtonStyle: ButtonStyle {
             .padding(.horizontal, 20)
             .frame(minHeight: height)
             .background(Theme.gold.opacity(configuration.isPressed ? 0.8 : 1), in: shape)
+            .overlay(shape.stroke(Theme.ink, lineWidth: 3))
             .opacity(enabled ? 1 : 0.45)
             .contentShape(shape)
     }
 }
 
-/// Dark rounded button with a thin border.
+/// Black rounded button with an incised border.
 struct QuietButtonStyle: ButtonStyle {
     var radius: CGFloat = 13
     func makeBody(configuration: Configuration) -> some View {
@@ -166,18 +225,32 @@ struct QuietButtonStyle: ButtonStyle {
     }
 }
 
-/// The small upper-case label over a group: "WARM UP NOW".
+/// The small upper-case label over a group: "WARM UP NOW". Ink on the
+/// clay; pass `onFigure` inside a card.
 struct Eyebrow: View {
     var text: String
+    var onFigure = false
     var body: some View {
         Text(text.uppercased())
-            .font(Theme.body(11, .bold, relativeTo: .caption))
+            .font(Theme.body(onFigure ? 11 : 12, .bold, relativeTo: .caption))
             .tracking(0.7)
-            .foregroundStyle(Theme.secondary)
+            .foregroundStyle(onFigure ? Theme.secondary : Theme.onGround)
     }
 }
 
-/// The Greek key band that edges the tab bar and screen headers.
+/// A plus in a bright clay circle ringed in black, for a screen's header.
+struct AddButtonFace: View {
+    var body: some View {
+        Image(systemName: "plus")
+            .font(.system(size: 20, weight: .bold))
+            .foregroundStyle(Theme.ink)
+            .frame(width: 44, height: 44)
+            .background(Theme.gold, in: Circle())
+            .overlay(Circle().stroke(Theme.ink, lineWidth: 3))
+    }
+}
+
+/// The Greek key band that edges the tab bar.
 struct MeanderBand: View {
     var color: Color = Theme.border
     var body: some View {

@@ -16,12 +16,13 @@ struct PlayerView: View {
             } else {
                 VStack {
                     Spacer()
-                    Text("Nothing playing").font(Theme.body(16)).foregroundStyle(Theme.secondary)
+                    Text("Nothing playing").font(Theme.body(16)).foregroundStyle(Theme.groundSecondary)
                     Spacer()
                 }
                 .frame(maxWidth: .infinity)
             }
         }
+        .foregroundStyle(Theme.onGround)
         .background(Theme.background)
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.background)
@@ -35,7 +36,7 @@ struct PlayerView: View {
                 progress
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.exercise.name).font(Theme.title(34)).lineLimit(2).accessibilityAddTraits(.isHeader)
-                    Text(item.exercise.cue.text).font(Theme.body(14)).foregroundStyle(Theme.secondary).lineLimit(2)
+                    Text(item.exercise.cue.text).font(Theme.body(14)).foregroundStyle(Theme.groundSecondary).lineLimit(2)
                     WaveBand().padding(.top, 8)
                 }
                 TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : 1.0 / 30, paused: !player.isPlaying)) { _ in
@@ -56,15 +57,14 @@ struct PlayerView: View {
                             }
                         }
                         .padding(10)
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.border))
+                        .figure(radius: 16)
                         PianoStrip(pattern: pattern, position: pos)
                     }
                 }
                 if player.isPreparing {
                     HStack(spacing: 8) {
-                        ProgressView().tint(Theme.gold)
-                        Text("Getting the next exercise ready…").font(Theme.body(13)).foregroundStyle(Theme.secondary)
+                        ProgressView().tint(Theme.onGround)
+                        Text("Getting the next exercise ready…").font(Theme.body(13)).foregroundStyle(Theme.groundSecondary)
                     }
                 }
                 transport
@@ -85,7 +85,7 @@ struct PlayerView: View {
     private func header(_ routine: Routine) -> some View {
         HStack(spacing: 8) {
             Button { dismiss() } label: {
-                Image(systemName: "chevron.down").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.text)
+                Image(systemName: "chevron.down").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.onGround)
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
@@ -94,12 +94,12 @@ struct PlayerView: View {
             Spacer(minLength: 0)
             (Text(routine.name).font(Theme.body(14, .bold))
              + Text(routine.id == "preview" ? "" : " · step \(player.index + 1) of \(player.items.count)")
-                .font(Theme.body(14, .semibold)).foregroundStyle(Theme.secondary))
+                .font(Theme.body(14, .semibold)).foregroundStyle(Theme.groundSecondary))
                 .lineLimit(1)
             Spacer(minLength: 0)
             Text(remaining)
                 .font(Theme.mono(13, relativeTo: .footnote))
-                .foregroundStyle(Theme.tertiary)
+                .foregroundStyle(Theme.groundSecondary)
                 .frame(width: 54, alignment: .trailing)
                 .accessibilityLabel("\(remaining) left in this exercise")
         }
@@ -111,8 +111,8 @@ struct PlayerView: View {
             ForEach(player.items.indices, id: \.self) { i in
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Theme.border)
-                        Capsule().fill(Theme.gold).frame(width: g.size.width * fill(i))
+                        Capsule().fill(Theme.onGround.opacity(0.22))
+                        Capsule().fill(Theme.onGround).frame(width: g.size.width * fill(i))
                     }
                 }
                 .frame(height: 4)
@@ -144,7 +144,7 @@ struct PlayerView: View {
                     .foregroundStyle(Theme.ink)
                     .frame(width: 72, height: 72)
                     .background(Theme.gold, in: Circle())
-                    .shadow(color: Theme.gold.opacity(0.35), radius: 12)
+                    .overlay(Circle().stroke(Theme.ink, lineWidth: 3))
             }
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
             Button { player.next() } label: {
@@ -178,7 +178,7 @@ struct NowCard: View {
         let key = position.flatMap { keys.indices.contains($0.keyIndex) ? keys[$0.keyIndex] : nil } ?? keys.first
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 0) {
-                Eyebrow(text: "Now")
+                Eyebrow(text: "Now", onFigure: true)
                 Text(position?.midi.map(Music.noteName) ?? key.map(Music.noteName) ?? "–")
                     .font(Theme.body(38, .heavy, relativeTo: .largeTitle))
                     .foregroundStyle(position?.midi != nil ? Theme.lightGold : Theme.text)
@@ -198,8 +198,7 @@ struct NowCard: View {
         }
         .padding(.horizontal, 18)
         .frame(minHeight: 80)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.border))
+        .figure(radius: 18)
         .accessibilityElement(children: .combine)
     }
 
@@ -247,15 +246,17 @@ struct PianoStrip: View {
                     let r = CGRect(x: CGFloat(wi) * ww + 0.5, y: 0, width: ww - 1, height: size.height)
                     let color = m == lit ? Theme.gold : (m == root || m == root + 12) ? Theme.keyTint : Theme.whiteKey
                     ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(color))
+                    if m == lit {
+                        // Bright clay is close to the keys' own clay, so the note sounding also gets a black dot.
+                        ctx.fill(Path(ellipseIn: CGRect(x: r.midX - 4, y: r.maxY - 16, width: 8, height: 8)), with: .color(Theme.ink))
+                    }
                     wi += 1
                 }
             }
             for b in blacks {
                 let r = CGRect(x: b.x, y: 0, width: 12, height: 50)
                 if b.on {
-                    var g = ctx
-                    g.addFilter(.shadow(color: Theme.gold.opacity(0.85), radius: 6))
-                    g.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Theme.gold))
+                    ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Theme.gold))
                 } else {
                     ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Theme.blackKey))
                 }
@@ -277,7 +278,7 @@ struct PianoStrip: View {
     }
 }
 
-/// A soft wave under the exercise title.
+/// A wave band under the exercise title, like the bands painted round a vase.
 struct WaveBand: View {
     var body: some View {
         Canvas { ctx, size in
@@ -289,7 +290,7 @@ struct WaveBand: View {
                 p.addQuadCurve(to: CGPoint(x: x + 16, y: size.height / 2), control: CGPoint(x: x + 12, y: size.height))
                 x += 16
             }
-            ctx.stroke(p, with: .color(Theme.border), lineWidth: 1.2)
+            ctx.stroke(p, with: .color(Theme.onGround), lineWidth: 1.2)
         }
         .frame(height: 10)
         .accessibilityHidden(true)

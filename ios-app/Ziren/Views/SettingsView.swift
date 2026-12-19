@@ -26,7 +26,7 @@ struct SettingsView: View {
                 } header: {
                     Eyebrow(text: "Your range")
                 } footer: {
-                    Text("Claude keeps every exercise it writes inside this range, and Ziren warns you when one leaves it.")
+                    GroundFooter("Claude keeps every exercise it writes inside this range, and Ziren warns you when one leaves it.")
                 }
                 .listRowBackground(Theme.surface)
                 Section {
@@ -61,7 +61,8 @@ struct SettingsView: View {
                     if api.isSignedIn {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Your name").font(Theme.body(13, .bold, relativeTo: .footnote)).foregroundStyle(Theme.tertiary)
-                            TextField("How other singers see you", text: $name)
+                            TextField("How other singers see you", text: $name,
+                                      prompt: Text("How other singers see you").foregroundStyle(Theme.secondary))
                                 .font(Theme.body(17))
                                 .textContentType(.name)
                                 .submitLabel(.done)
@@ -75,7 +76,7 @@ struct SettingsView: View {
                         .onChange(of: nameFocused) { _, f in if !f { sync.setDisplayName(name) } }
                         NavigationLink("Connect Claude") { ConnectClaudeView() }
                         LabeledContent("Synced", value: sync.lastSynced?.formatted(.relative(presentation: .named)) ?? "Not yet")
-                        if let e = sync.lastError { Text(e).font(.caption).foregroundStyle(.red) }
+                        if let e = sync.lastError { Text(e).font(.caption).foregroundStyle(Theme.coral) }
                         Button("Sync now") { Task { await sync.sync() } }.disabled(sync.isSyncing)
                         Button("Sign out", role: .destructive) { Task { await api.signOut() } }
                     } else {
@@ -86,6 +87,7 @@ struct SettingsView: View {
                         } onCompletion: { result in
                             Task { await finishSignIn(result) }
                         }
+                        .signInWithAppleButtonStyle(.white)
                         .frame(height: 48)
                         #if DEBUG
                         Button("Dev sign-in (local server)") {
@@ -94,28 +96,30 @@ struct SettingsView: View {
                             }
                         }
                         #endif
-                        if let signInError { Text(signInError).font(.caption).foregroundStyle(.red) }
+                        if let signInError { Text(signInError).font(.caption).foregroundStyle(Theme.coral) }
                     }
                 } header: {
                     Eyebrow(text: "Account")
                 } footer: {
-                    Text("Signing in backs up your warm-ups, keeps your devices in step, and lets Claude build routines for you. Ziren works fully without it.")
+                    GroundFooter("Signing in backs up your warm-ups, keeps your devices in step, and lets Claude build routines for you. Ziren works fully without it.")
                 }
                 .listRowBackground(Theme.surface)
                 #if DEBUG
-                Section("Developer") {
-                    TextField("Server URL (blank for default)", text: $serverURL)
+                Section {
+                    TextField("Server URL (blank for default)", text: $serverURL,
+                              prompt: Text("Server URL (blank for default)").foregroundStyle(Theme.secondary))
                         .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                     LabeledContent("Using", value: api.baseURL.absoluteString)
+                } header: {
+                    Eyebrow(text: "Developer")
                 }
                 .listRowBackground(Theme.surface)
                 #endif
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.background)
+            .figureList()
             .font(Theme.body(16))
             .safeAreaInset(edge: .top, spacing: 0) {
-                Text("Settings").font(Theme.title(34)).accessibilityAddTraits(.isHeader)
+                Text("Settings").font(Theme.title(34)).foregroundStyle(Theme.onGround).accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 4)
                     .background(Theme.background)
@@ -184,6 +188,7 @@ struct ConnectClaudeView: View {
                 }
                 .font(.callout)
             }
+            .listRowBackground(Theme.surface)
             Section {
                 if let code {
                     Text(code.code.map(String.init).joined(separator: " "))
@@ -199,8 +204,9 @@ struct ConnectClaudeView: View {
                         do { code = try await api.connectCode(); error = nil } catch { self.error = error.localizedDescription }
                     }
                 }
-                if let error { Text(error).font(.caption).foregroundStyle(.red) }
+                if let error { Text(error).font(.caption).foregroundStyle(Theme.coral) }
             }
+            .listRowBackground(Theme.surface)
             Section {
                 Button("Disconnect Claude", role: .destructive) {
                     Task {
@@ -209,7 +215,9 @@ struct ConnectClaudeView: View {
                 }
                 if disconnected { Text("Claude can't reach your warm-ups any more.").font(.caption) }
             }
+            .listRowBackground(Theme.surface)
         }
+        .figureList()
         .navigationTitle("Connect Claude")
     }
 }

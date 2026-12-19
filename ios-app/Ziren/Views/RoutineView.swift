@@ -131,9 +131,10 @@ struct RoutineView: View {
                 .accessibilityLabel("Name")
                 .padding(.bottom, 2)
                 .overlay(alignment: .bottom) { DashedLine() }
-            TextField("Add a description", text: descriptionBinding(routine), axis: .vertical)
+            TextField("Add a description", text: descriptionBinding(routine),
+                      prompt: Text("Add a description").foregroundStyle(Theme.groundSecondary.opacity(0.8)), axis: .vertical)
                 .font(Theme.body(15))
-                .foregroundStyle(Theme.tertiary)
+                .foregroundStyle(Theme.groundSecondary)
                 .lineLimit(2...4)
                 .accessibilityLabel("Description")
                 .padding(.bottom, 4)
@@ -270,11 +271,11 @@ struct Chip: View {
             if menu { Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)) }
         }
         .font(Theme.body(13, .bold, relativeTo: .footnote))
-        .foregroundStyle(on ? Theme.lightGold : Theme.text)
+        .foregroundStyle(on ? Theme.ink : Theme.text)
         .padding(.horizontal, 12)
         .frame(minHeight: 36)
-        .background(on ? Theme.gold.opacity(0.12) : Theme.control, in: Capsule())
-        .overlay(Capsule().strokeBorder(on ? Theme.goldBorder : Theme.border))
+        .background(on ? Theme.gold : Theme.control, in: Capsule())
+        .overlay(Capsule().strokeBorder(on ? Theme.ink : Theme.border, lineWidth: on ? 1.5 : 1))
         .frame(minHeight: 44)
         .contentShape(Rectangle())
     }
@@ -283,7 +284,7 @@ struct Chip: View {
 /// The dashed underline of a field you can type in.
 struct DashedLine: View {
     var body: some View {
-        Line().stroke(Theme.controlBorder, style: StrokeStyle(lineWidth: 1, dash: [4, 3])).frame(height: 1)
+        Line().stroke(Theme.groundSecondary, style: StrokeStyle(lineWidth: 1, dash: [4, 3])).frame(height: 1)
     }
 
     private nonisolated struct Line: Shape {
@@ -321,7 +322,7 @@ struct StepRow: View {
                 Text("\(number)").font(Theme.mono(14)).foregroundStyle(Theme.secondary)
                     .opacity(editing ? 0 : 1)
                 Button(action: onRemove) {
-                    Image(systemName: "minus.circle.fill").font(.title3).foregroundStyle(.white, .red)
+                    Image(systemName: "minus.circle.fill").font(.title3).foregroundStyle(Theme.text, Theme.coral)
                 }
                 .buttonStyle(.borderless)
                 .opacity(editing ? 1 : 0)
@@ -341,6 +342,7 @@ struct StepRow: View {
                 Text("×\(step.repeats)").font(Theme.mono(12)).foregroundStyle(Theme.secondary)
             }
         }
+        .foregroundStyle(Theme.text)
     }
 
     private func detail(_ e: Exercise) -> String {

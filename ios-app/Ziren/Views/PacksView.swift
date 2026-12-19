@@ -22,15 +22,11 @@ struct PacksView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 0) {
                             Text("Packs").font(Theme.title(34)).accessibilityAddTraits(.isHeader)
-                            Text(summary).font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                            Text(summary).font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary)
                         }
                         Spacer()
                         Button { editing = PackDraft(pack: nil) } label: {
-                            Image(systemName: "plus")
-                                .font(.system(size: 20, weight: .bold))
-                                .foregroundStyle(Theme.ink)
-                                .frame(width: 44, height: 44)
-                                .background(Theme.gold, in: Circle())
+                            AddButtonFace()
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("New pack")
@@ -133,7 +129,7 @@ struct PackRow: View {
         HStack(spacing: 12) {
             Image(systemName: pack == nil ? "tray" : "folder.fill")
                 .font(.system(size: 20))
-                .foregroundStyle(Theme.background)
+                .foregroundStyle(Theme.ink)
                 .frame(width: 48, height: 48)
                 .background(Color(hexString: pack?.color) ?? Theme.restingRidge, in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 1) {
@@ -170,26 +166,25 @@ struct PackDetail: View {
                 HStack(spacing: 14) {
                     Image(systemName: pack == nil ? "tray" : "folder.fill")
                         .font(.system(size: 26))
-                        .foregroundStyle(Theme.background)
+                        .foregroundStyle(Theme.ink)
                         .frame(width: 64, height: 64)
                         .background(Color(hexString: pack?.color) ?? Theme.restingRidge, in: RoundedRectangle(cornerRadius: 16))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(pack?.name ?? "No pack").font(Theme.title(32)).lineLimit(2)
                         if let pack {
                             Text(mine ? "by you" : "by \(pack.ownerName ?? "another singer")")
-                                .font(Theme.body(13, relativeTo: .footnote)).foregroundStyle(Theme.tertiary)
+                                .font(Theme.body(13, relativeTo: .footnote)).foregroundStyle(Theme.groundSecondary)
                         }
-                        Text(PackRow.meta(routines, store: store)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                        Text(PackRow.meta(routines, store: store)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary)
                     }
                 }
                 Eyebrow(text: "Routines")
-                VStack(spacing: 0) {
+                VStack(spacing: 8) {
                     ForEach(routines) { r in
-                        RoutineRow(routine: r, showPack: false)
-                        Divider().overlay(Theme.divider)
+                        RoutineRow(routine: r, showPack: false).routineTile()
                     }
                     if routines.isEmpty {
-                        Text("No routines yet.").font(Theme.body(14)).foregroundStyle(Theme.secondary)
+                        Text("No routines yet.").font(Theme.body(14)).foregroundStyle(Theme.groundSecondary)
                             .frame(maxWidth: .infinity, minHeight: 64)
                     }
                 }
@@ -200,7 +195,7 @@ struct PackDetail: View {
                     .buttonStyle(DashedButtonStyle())
                 } else if let pack {
                     Text("Saved from Discover. Only \(pack.ownerName ?? "its owner") can change it; their updates reach you when you sync.")
-                        .font(Theme.body(13)).foregroundStyle(Theme.secondary)
+                        .font(Theme.body(13)).foregroundStyle(Theme.groundSecondary)
                 }
             }
             .padding(16)
@@ -249,7 +244,7 @@ struct PackSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(spacing: 10) {
-                        Image(systemName: "folder.fill").foregroundStyle(Theme.background)
+                        Image(systemName: "folder.fill").foregroundStyle(Theme.ink)
                             .frame(width: 40, height: 40)
                             .background(Color(hexString: color) ?? Theme.restingRidge, in: RoundedRectangle(cornerRadius: 10))
                         Text(trimmed.isEmpty ? "New pack" : trimmed).font(Theme.body(17, .bold)).lineLimit(1)
@@ -257,10 +252,12 @@ struct PackSheet: View {
                     .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 6) {
                         Eyebrow(text: "Name")
-                        TextField("Name this pack", text: $name)
+                        TextField("Name this pack", text: $name, prompt: Text("Name this pack").foregroundStyle(Theme.secondary))
                             .font(Theme.body(17))
                             .padding(.horizontal, 14)
                             .frame(minHeight: 48)
+                            .foregroundStyle(Theme.text)
+                            .tint(Theme.gold)
                             .background(Theme.control, in: RoundedRectangle(cornerRadius: 12))
                             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
                             .onChange(of: name) { _, v in if v.count > 40 { name = String(v.prefix(40)) } }
@@ -275,10 +272,10 @@ struct PackSheet: View {
                                         .frame(width: 34, height: 34)
                                         .overlay {
                                             if color == s.hex {
-                                                Image(systemName: "checkmark").font(.system(size: 14, weight: .heavy)).foregroundStyle(Theme.background)
+                                                Image(systemName: "checkmark").font(.system(size: 14, weight: .heavy)).foregroundStyle(Theme.ink)
                                             }
                                         }
-                                        .overlay(Circle().strokeBorder(color == s.hex ? Theme.text : .clear, lineWidth: 2).padding(-4))
+                                        .overlay(Circle().strokeBorder(color == s.hex ? Theme.ink : .clear, lineWidth: 2).padding(-4))
                                         .frame(minWidth: 44, minHeight: 44)
                                 }
                                 .buttonStyle(.plain)
@@ -294,6 +291,7 @@ struct PackSheet: View {
                 }
                 .padding(20)
             }
+            .foregroundStyle(Theme.onGround)
             .background(Theme.background)
             .navigationTitle(draft.pack == nil ? "New pack" : "Edit pack")
             .navigationBarTitleDisplayMode(.inline)
@@ -367,7 +365,8 @@ struct UndoToast: View {
         }
         .padding(.leading, 16)
         .padding(.trailing, 6)
-        .background(Color(hex: 0x12304A), in: RoundedRectangle(cornerRadius: 14))
+        .foregroundStyle(Theme.text)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.controlBorder))
         .padding(.horizontal, 16)
         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -383,10 +382,10 @@ struct DashedButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.body(15, .bold))
-            .foregroundStyle(Theme.lightGold)
+            .foregroundStyle(Theme.onGround)
             .frame(minHeight: 52)
             .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.controlBorder, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+            .background(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.onGround, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
             .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(RoundedRectangle(cornerRadius: 14))
     }

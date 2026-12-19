@@ -67,7 +67,7 @@
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 	<key>UIUserInterfaceStyle</key>
-	<string>Dark</string>
+	<string>Light</string>
 	<key>ZirenServerURL</key>
 	<string>$(ZIREN_SERVER_URL)</string>
 </dict>

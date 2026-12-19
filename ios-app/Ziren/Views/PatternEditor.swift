@@ -44,6 +44,7 @@ struct PatternEditor: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 20)
             }
+            .foregroundStyle(Theme.onGround)
             .background(Theme.background)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -51,8 +52,9 @@ struct PatternEditor: View {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
                         Text(exercise.name).font(Theme.body(15, .heavy)).lineLimit(1)
-                        Text(Self.summary(pattern)).font(Theme.mono(11, relativeTo: .caption)).foregroundStyle(Theme.secondary).lineLimit(1)
+                        Text(Self.summary(pattern)).font(Theme.mono(11, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary).lineLimit(1)
                     }
+                    .foregroundStyle(Theme.onGround)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
@@ -95,8 +97,7 @@ struct PatternEditor: View {
         .background(Theme.ridge, in: RoundedRectangle(cornerRadius: 12))
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .padding(10)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.border))
+        .figure(radius: 16)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("The pattern on every key of the ladder")
         .accessibilityValue(Self.summary(pattern))
@@ -131,13 +132,13 @@ struct PatternEditor: View {
                         Button { selected = on ? nil : i } label: {
                             HStack(spacing: 4) {
                                 Text(n.offset.map { Music.noteName(root + $0) } ?? "rest").font(Theme.mono(13, .semibold))
-                                Text(Self.lengthLabel(n.beats)).font(Theme.mono(11)).foregroundStyle(on ? Theme.ink.opacity(0.7) : Theme.secondary)
+                                Text(Self.lengthLabel(n.beats)).font(Theme.mono(11)).foregroundStyle(on ? Color(hex: 0x5A4632) : Theme.secondary)
                             }
                             .foregroundStyle(on ? Theme.ink : Theme.text)
                             .padding(.horizontal, 10)
                             .frame(minHeight: 30)
-                            .background(on ? Theme.gold : Theme.control, in: Capsule())
-                            .overlay(Capsule().strokeBorder(on ? Theme.gold : Theme.border))
+                            .background(on ? Theme.text : Theme.control, in: Capsule())
+                            .overlay(Capsule().strokeBorder(Theme.ink))
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                         }
@@ -226,18 +227,18 @@ struct PatternEditor: View {
             if let selected, pattern.notes.indices.contains(selected) {
                 VStack(alignment: .leading, spacing: 0) {
                     (Text("Note \(selected + 1) of \(pattern.notes.count) · ")
-                     + Text(pattern.notes[selected].offset.map { Music.noteName(root + $0) } ?? "rest").foregroundStyle(Theme.lightGold))
+                     + Text(pattern.notes[selected].offset.map { Music.noteName(root + $0) } ?? "rest").foregroundStyle(Theme.finishedRidge))
                         .font(Theme.body(14, .bold))
-                    Text("Tap a key to change it").font(Theme.body(12)).foregroundStyle(Theme.secondary)
+                    Text("Tap a key to change it").font(Theme.body(12)).foregroundStyle(Theme.groundSecondary)
                 }
                 Spacer()
                 Button("Done") { self.selected = nil }
                     .buttonStyle(QuietButtonStyle())
             } else {
-                Text("Tap to add").font(Theme.body(13, .bold)).foregroundStyle(Theme.tertiary)
+                Text("Tap to add").font(Theme.body(13, .bold)).foregroundStyle(Theme.onGround)
                 Spacer()
                 Text("30 notes · \(Music.noteName(root))–\(Music.noteName(root + 29)) · root \(Music.noteName(root))")
-                    .font(Theme.mono(11, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                    .font(Theme.mono(11, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary)
             }
         }
         .frame(minHeight: 44)
@@ -271,11 +272,11 @@ struct PatternEditor: View {
                 Text(Music.noteName(m)).font(Theme.mono(13, .semibold))
                 Text(Self.degrees[o % 12]).font(Theme.mono(10)).opacity(0.75)
             }
-            .foregroundStyle(lit ? Theme.ink : Theme.text)
+            .foregroundStyle(lit || black ? Theme.ink : Theme.text)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(lit ? Theme.gold : black ? Theme.padBlackKey : Theme.padKey, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(isSelected ? Color.white : isRoot ? Theme.gold : Theme.border,
-                                                                   lineWidth: isSelected || isRoot ? 1.5 : 1))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(isSelected ? (black || lit ? Theme.ink : Theme.text) : isRoot ? Theme.gold : Theme.ink,
+                                                                   lineWidth: isSelected ? 2.5 : isRoot ? 1.5 : 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -305,7 +306,7 @@ struct PatternEditor: View {
                     .foregroundStyle(Theme.ink)
                     .frame(width: 64, height: 64)
                     .background(Theme.gold, in: Circle())
-                    .shadow(color: Theme.gold.opacity(previewing ? 0.6 : 0.25), radius: previewing ? 14 : 8)
+                    .overlay(Circle().stroke(Theme.ink, lineWidth: 3))
                     .scaleEffect(previewing ? 1.06 : 1)
                     .animation(.easeInOut(duration: 0.6).repeat(while: previewing), value: previewing)
             }
@@ -325,12 +326,13 @@ struct PatternEditor: View {
                     .accessibilityLabel("Faster")
             }
             .buttonStyle(.plain)
+            .foregroundStyle(Theme.text)
             .padding(4)
             .background(Theme.control, in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.border))
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 0) {
-                Text("Ladder").font(Theme.body(11, .bold, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                Text("Ladder").font(Theme.body(11, .bold, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary)
                 Text(ladderLabel).font(Theme.mono(13, .semibold))
             }
             .accessibilityElement(children: .combine)

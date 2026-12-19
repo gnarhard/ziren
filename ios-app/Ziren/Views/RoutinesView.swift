@@ -19,15 +19,14 @@ struct RoutinesView: View {
                     header
                     if let hero = store.defaultRoutine { HeroCard(routine: hero) }
                     filters
-                    LazyVStack(spacing: 0) {
+                    LazyVStack(spacing: 8) {
                         ForEach(shown) { r in
-                            RoutineRow(routine: r)
-                            Divider().overlay(Theme.divider)
+                            RoutineRow(routine: r).routineTile()
                         }
                         if shown.isEmpty {
                             Text("No routines here yet.")
                                 .font(Theme.body(14))
-                                .foregroundStyle(Theme.secondary)
+                                .foregroundStyle(Theme.groundSecondary)
                                 .frame(maxWidth: .infinity, minHeight: 80)
                         }
                     }
@@ -51,11 +50,7 @@ struct RoutinesView: View {
             Text("Routines").font(Theme.title(34)).accessibilityAddTraits(.isHeader)
             Spacer()
             Button { addRoutine() } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 44, height: 44)
-                    .background(Theme.gold, in: Circle())
+                AddButtonFace()
             }
             .buttonStyle(.plain)
             .accessibilityLabel("New routine")
@@ -86,13 +81,13 @@ struct RoutinesView: View {
                 if let color { Circle().fill(color).frame(width: 8, height: 8) }
                 Text(label).font(Theme.body(13, .bold, relativeTo: .footnote))
                 Text("\(count)").font(Theme.body(13, .semibold, relativeTo: .footnote))
-                    .foregroundStyle(on ? Color(hex: 0x4A687A) : Theme.secondary)
+                    .foregroundStyle(on ? Color(hex: 0x5A4632) : Theme.secondary)
             }
-            .foregroundStyle(on ? Theme.background : Theme.text)
+            .foregroundStyle(on ? Theme.ink : Theme.text)
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
             .background(on ? Theme.text : Theme.control, in: Capsule())
-            .overlay(Capsule().strokeBorder(on ? Theme.text : Theme.border))
+            .overlay(Capsule().strokeBorder(Theme.ink))
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -138,7 +133,7 @@ struct HeroCard: View {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
             layout {
                 VStack(alignment: .leading, spacing: 2) {
-                    Eyebrow(text: "Warm up now")
+                    Eyebrow(text: "Warm up now", onFigure: true)
                     (Text(routine.name).font(Theme.body(18, .heavy, relativeTo: .title3))
                      + Text("  · \(meta)").font(Theme.body(14, .semibold, relativeTo: .subheadline)).foregroundStyle(Theme.secondary))
                     if let d = routine.description {
@@ -227,5 +222,14 @@ struct RoutineRow: View {
         var parts = ["\(Estimate.label(store.seconds(routine)))", "\(routine.steps.count) exercises"]
         if showPack { parts.append(pack?.name ?? "No pack") }
         return parts.joined(separator: " · ")
+    }
+}
+
+extension View {
+    /// A routine row as a black tile on the clay.
+    func routineTile() -> some View {
+        padding(.leading, 10)
+            .padding(.trailing, 12)
+            .figure(radius: 14, incised: false)
     }
 }

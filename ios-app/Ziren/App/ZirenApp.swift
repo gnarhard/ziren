@@ -24,8 +24,9 @@ struct ZirenApp: App {
                 .environment(player)
                 .environment(sync)
                 .environment(api)
-                .tint(Theme.gold)
-                .preferredColorScheme(.dark)
+                .tint(Theme.onGround)
+                .foregroundStyle(Theme.onGround)
+                .preferredColorScheme(.light)
                 .onOpenURL { url in handle(url) }
                 #if DEBUG
                 .task { await debugLaunch() }

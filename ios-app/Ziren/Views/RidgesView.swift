@@ -28,9 +28,9 @@ struct Playhead: Equatable {
     var beat: Double
 }
 
-/// Stacked ridges on the night sea. Rows before `current` are finished,
-/// `current` is gold and drawn again on top, later rows are upcoming. With
-/// no current row every ridge is drawn in the resting colour.
+/// Stacked ridges on black glaze. Rows before `current` are finished (added
+/// red), `current` is bright clay and drawn again on top, later rows are
+/// incised. With no current row every ridge is drawn in the resting colour.
 struct RidgeCanvas: View {
     var rows: [RidgeRow]
     var style: RidgeStyle
@@ -65,10 +65,8 @@ struct RidgeCanvas: View {
             ctx.stroke(Path { $0.addLines(l.line(current, samples: samples)) }, with: .color(Theme.gold),
                        style: StrokeStyle(lineWidth: style.currentLine, lineCap: .round, lineJoin: .round))
             if let highlight {
-                var glow = ctx
-                glow.addFilter(.shadow(color: Theme.gold.opacity(0.9), radius: 4))
-                glow.stroke(Path { $0.addLines(l.line(current, from: highlight.lowerBound, to: highlight.upperBound, samples: samples)) },
-                            with: .color(.white), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
+                ctx.stroke(Path { $0.addLines(l.line(current, from: highlight.lowerBound, to: highlight.upperBound, samples: samples)) },
+                           with: .color(Theme.siren), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
             }
             if let playhead, rows.indices.contains(playhead.row) {
                 let c = rows[playhead.row].contour
@@ -77,51 +75,120 @@ struct RidgeCanvas: View {
                     let bob = bobbing ? sin(time * 7) * 0.8 : 0
                     Siren.draw(in: &ctx, at: CGPoint(x: p.x, y: p.y + bob), singing: bobbing && Int(time * 3) % 2 == 0)
                 } else {
-                    var dot = ctx
-                    dot.addFilter(.shadow(color: Theme.gold.opacity(0.85), radius: 4))
-                    dot.fill(Path(ellipseIn: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)), with: .color(Theme.lightGold))
+                    ctx.fill(Path(ellipseIn: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)), with: .color(Theme.lightGold))
                 }
             }
         }
     }
 }
 
-/// The little siren who rides the ridge: a 24-point glyph whose tail sits on
-/// the line.
+/// The siren who rides the ridge, in added white: the archaic half-bird
+/// woman of black-figure vases, standing on the line and facing the way the
+/// ladder climbs. Drawn from a 120 by 100 figure whose feet rest at (78, 91),
+/// about 19 points tall.
 enum Siren {
+    static let scale: CGFloat = 0.22
+
     static func draw(in ctx: inout GraphicsContext, at p: CGPoint, singing: Bool) {
-        var g = ctx
-        g.translateBy(x: p.x - 12, y: p.y - 15.5)
-        g.addFilter(.shadow(color: Color(red: 232 / 255, green: 195 / 255, blue: 106 / 255).opacity(0.85), radius: 5))
-        let white = GraphicsContext.Shading.color(.white)
-        var hair = Path()
-        hair.move(to: CGPoint(x: 14.4, y: 3.1))
-        hair.addCurve(to: CGPoint(x: 10, y: 9.2), control1: CGPoint(x: 11, y: 2.7), control2: CGPoint(x: 9.4, y: 5.6))
-        g.stroke(hair, with: white, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-        g.fill(Path(ellipseIn: CGRect(x: 15 - 2.4, y: 5.2 - 2.4, width: 4.8, height: 4.8)), with: white)
-        var body = Path()
-        body.move(to: CGPoint(x: 15.2, y: 7.9))
-        body.addCurve(to: CGPoint(x: 12.2, y: 16), control1: CGPoint(x: 17, y: 10.6), control2: CGPoint(x: 16, y: 14))
-        body.addCurve(to: CGPoint(x: 6, y: 16.6), control1: CGPoint(x: 9.8, y: 17.3), control2: CGPoint(x: 7.7, y: 17.4))
-        g.stroke(body, with: white, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-        var tail = Path()
-        tail.move(to: CGPoint(x: 6, y: 16.6)); tail.addLine(to: CGPoint(x: 3.5, y: 14.6))
-        tail.move(to: CGPoint(x: 6, y: 16.6)); tail.addLine(to: CGPoint(x: 4, y: 19.3))
-        g.stroke(tail, with: white, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-        // Song: two arcs, the far one only every other beat.
+        var outer = ctx
+        outer.translateBy(x: p.x, y: p.y - 1.3)
+        var g = outer
+        g.scaleBy(x: scale, y: scale)
+        g.translateBy(x: -78, y: -91)
+        let white = GraphicsContext.Shading.color(Theme.siren)
+        for part in [tail, body, hair, head] { g.fill(part, with: white) }
+        g.stroke(legs, with: white, style: StrokeStyle(lineWidth: 4.4, lineCap: .round, lineJoin: .round))
+        g.stroke(feet, with: white, style: StrokeStyle(lineWidth: 3.8, lineCap: .round))
+        // Incised in the glaze colour: wing bands, breast, the fillet in her hair.
+        g.stroke(incise, with: .color(Theme.ridge), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+        // Song: two arcs at her mouth, the far one only every other beat.
+        let song = GraphicsContext.Shading.color(Theme.lightGold)
         var near = Path()
-        near.addArc(center: CGPoint(x: 17.03, y: 5.3), radius: 2.6, startAngle: .degrees(-40.8), endAngle: .degrees(40.8), clockwise: false)
-        g.stroke(near, with: .color(Theme.lightGold), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+        near.addArc(center: CGPoint(x: 6.306, y: -14.5), radius: 2.4, startAngle: .degrees(-45.1), endAngle: .degrees(45.1), clockwise: false)
+        outer.stroke(near, with: song, style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
         if singing {
             var far = Path()
-            far.addArc(center: CGPoint(x: 17.8, y: 5.3), radius: 4.6, startAngle: .degrees(-42.4), endAngle: .degrees(42.4), clockwise: false)
-            g.stroke(far, with: .color(Theme.lightGold), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+            far.addArc(center: CGPoint(x: 7.078, y: -14.5), radius: 4.4, startAngle: .degrees(-44.8), endAngle: .degrees(44.8), clockwise: false)
+            outer.stroke(far, with: song, style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
         }
+    }
+
+    static let tail = Path { p in
+        p.move(to: sirenPoint(52, 57))
+        p.addLine(to: sirenPoint(22, 59))
+        p.addQuadCurve(to: sirenPoint(15.5, 63.5), control: sirenPoint(14, 59.5))
+        p.addQuadCurve(to: sirenPoint(16.5, 68.5), control: sirenPoint(11.5, 66.5))
+        p.addQuadCurve(to: sirenPoint(19.5, 73.5), control: sirenPoint(14, 72.5))
+        p.addQuadCurve(to: sirenPoint(24.5, 76.5), control: sirenPoint(18.5, 77.5))
+        p.addLine(to: sirenPoint(54, 67))
+        p.closeSubpath()
+    }
+    static let body = Path { p in
+        p.move(to: sirenPoint(86, 34))
+        p.addCurve(to: sirenPoint(98, 56), control1: sirenPoint(98, 37), control2: sirenPoint(103, 47))
+        p.addCurve(to: sirenPoint(78, 65), control1: sirenPoint(94, 62), control2: sirenPoint(87, 65))
+        p.addLine(to: sirenPoint(48, 64))
+        p.addCurve(to: sirenPoint(5, 25), control1: sirenPoint(34, 60), control2: sirenPoint(18, 44))
+        p.addCurve(to: sirenPoint(68, 37), control1: sirenPoint(26, 32), control2: sirenPoint(50, 37))
+        p.addCurve(to: sirenPoint(86, 34), control1: sirenPoint(76, 37), control2: sirenPoint(81, 35))
+        p.closeSubpath()
+    }
+    static let hair = Path { p in
+        p.move(to: sirenPoint(86, 6))
+        p.addCurve(to: sirenPoint(76, 18), control1: sirenPoint(80, 7), control2: sirenPoint(76, 12))
+        p.addCurve(to: sirenPoint(76, 28), control1: sirenPoint(76, 22), control2: sirenPoint(78, 24))
+        p.addCurve(to: sirenPoint(75, 39), control1: sirenPoint(74, 32), control2: sirenPoint(77, 35))
+        p.addCurve(to: sirenPoint(74, 51), control1: sirenPoint(73, 43), control2: sirenPoint(76, 47))
+        p.addLine(to: sirenPoint(88, 50))
+        p.addLine(to: sirenPoint(90, 20))
+        p.closeSubpath()
+    }
+    static let head = Path { p in
+        p.move(to: sirenPoint(86, 6))
+        p.addCurve(to: sirenPoint(101.5, 13), control1: sirenPoint(93, 4), control2: sirenPoint(100, 7))
+        p.addLine(to: sirenPoint(102, 16))
+        p.addLine(to: sirenPoint(105.5, 21.5))
+        p.addLine(to: sirenPoint(102.3, 22.7))
+        p.addLine(to: sirenPoint(103.3, 24.8))
+        p.addLine(to: sirenPoint(101.6, 25.8))
+        p.addLine(to: sirenPoint(102.2, 28.6))
+        p.addCurve(to: sirenPoint(94, 33), control1: sirenPoint(100.5, 31.5), control2: sirenPoint(97, 33))
+        p.addLine(to: sirenPoint(94.5, 38))
+        p.addLine(to: sirenPoint(82, 40))
+        p.addLine(to: sirenPoint(80, 12))
+        p.addCurve(to: sirenPoint(86, 6), control1: sirenPoint(81, 9), control2: sirenPoint(83, 7))
+        p.closeSubpath()
+    }
+    static let legs = Path { p in
+        p.move(to: sirenPoint(85, 62))
+        p.addLine(to: sirenPoint(79.5, 76))
+        p.addLine(to: sirenPoint(85, 88.5))
+        p.move(to: sirenPoint(70, 63))
+        p.addLine(to: sirenPoint(64, 76))
+        p.addLine(to: sirenPoint(68.5, 88.5))
+    }
+    static let feet = Path { p in
+        p.move(to: sirenPoint(78.5, 90))
+        p.addLine(to: sirenPoint(94, 90))
+        p.move(to: sirenPoint(61.5, 90))
+        p.addLine(to: sirenPoint(75.5, 90))
+    }
+    static let incise = Path { p in
+        p.move(to: sirenPoint(66, 39))
+        p.addLine(to: sirenPoint(61, 62))
+        p.move(to: sirenPoint(61, 39))
+        p.addLine(to: sirenPoint(56, 61.5))
+        p.move(to: sirenPoint(88, 37.5))
+        p.addCurve(to: sirenPoint(94, 53), control1: sirenPoint(93, 41), control2: sirenPoint(95.5, 47))
+        p.move(to: sirenPoint(83.5, 9.5))
+        p.addCurve(to: sirenPoint(100, 10.5), control1: sirenPoint(89, 7), control2: sirenPoint(95, 7.5))
     }
 }
 
+private nonisolated func sirenPoint(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+
 /// An exercise's ridges, one per key, for the player and the exercise screen.
-/// While the player plays this step, the current key is gold and the siren
+/// While the player plays this step, the current key is bright clay and the siren
 /// rides it; Reduce Motion moves her note to note.
 struct ExerciseRidges: View {
     @Environment(Player.self) private var player

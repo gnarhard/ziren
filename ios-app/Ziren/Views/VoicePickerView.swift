@@ -29,21 +29,27 @@ struct VoicePickerView: View {
                     choose(nil)
                 }
             } footer: {
-                Text("Uses the best voice on this phone: a Siri voice if there is one, then Premium, then Enhanced.")
+                GroundFooter("Uses the best voice on this phone: a Siri voice if there is one, then Premium, then Enhanced.")
             }
+            .listRowBackground(Theme.surface)
             ForEach(groups, id: \.language) { group in
-                Section(Self.languageName(group.language)) {
+                Section {
                     ForEach(group.voices) { v in
                         row(title: v.name, detail: v.qualityLabel, selected: store.settings.voiceID == v.id) { choose(v.id) }
                     }
+                } header: {
+                    Eyebrow(text: Self.languageName(group.language))
                 }
+                .listRowBackground(Theme.surface)
             }
             Section {
                 Text("Get more voices in iOS Settings → Accessibility → Read & Speak → Voices. Premium and Siri voices sound most natural. New downloads show up here.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondary)
             }
+            .listRowBackground(Theme.surface)
         }
+        .figureList()
         .navigationTitle("Voice")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { voices = VoiceInfo.installed().filter { $0.language.hasPrefix("en") } }
@@ -54,8 +60,8 @@ struct VoicePickerView: View {
         Button(action: action) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(Color.primary)
-                    if let detail { Text(detail).font(.caption).foregroundStyle(Color.secondary) }
+                    Text(title).foregroundStyle(Theme.text)
+                    if let detail { Text(detail).font(.caption).foregroundStyle(Theme.secondary) }
                 }
                 Spacer()
                 if selected { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.gold) }

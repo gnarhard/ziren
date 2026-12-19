@@ -14,7 +14,7 @@ struct ExerciseListView: View {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Exercises").font(Theme.title(34)).accessibilityAddTraits(.isHeader)
-                        Text("\(store.exercises.count) exercises").font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                        Text("\(store.exercises.count) exercises").font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary)
                     }
                     Spacer()
                     Menu {
@@ -22,11 +22,7 @@ struct ExerciseListView: View {
                             Button(t.name) { creating = newExercise(from: t) }
                         }
                     } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundStyle(Theme.ink)
-                            .frame(width: 44, height: 44)
-                            .background(Theme.gold, in: Circle())
+                        AddButtonFace()
                     }
                     .accessibilityLabel("New exercise")
                 }
@@ -43,12 +39,15 @@ struct ExerciseListView: View {
                     .padding(.vertical, 6)
                 }
                 .padding(.horizontal, -16)
-                LazyVStack(spacing: 0) {
+                LazyVStack(spacing: 8) {
                     ForEach(shown) { e in
                         ExerciseRow(exercise: e)
-                        Divider().overlay(Theme.divider)
+                            .padding(.leading, 10)
+                            .padding(.trailing, 12)
+                            .figure(radius: 14, incised: false)
                     }
                 }
+                .padding(.top, 6)
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -76,13 +75,13 @@ struct ExerciseListView: View {
         return Button { filter = c } label: {
             HStack(spacing: 5) {
                 Text(label).font(Theme.body(13, .bold, relativeTo: .footnote))
-                Text("\(n)").font(Theme.body(13, .semibold, relativeTo: .footnote)).foregroundStyle(on ? Color(hex: 0x4A687A) : Theme.secondary)
+                Text("\(n)").font(Theme.body(13, .semibold, relativeTo: .footnote)).foregroundStyle(on ? Color(hex: 0x5A4632) : Theme.secondary)
             }
-            .foregroundStyle(on ? Theme.background : Theme.text)
+            .foregroundStyle(on ? Theme.ink : Theme.text)
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
             .background(on ? Theme.text : Theme.control, in: Capsule())
-            .overlay(Capsule().strokeBorder(on ? Theme.text : Theme.border))
+            .overlay(Capsule().strokeBorder(Theme.ink))
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -165,11 +164,11 @@ struct ExerciseEditor: View {
                         .overlay(alignment: .bottom) { DashedLine() }
                         .accessibilityLabel("Name")
                     Text("\(Wire.categoryName(exercise.category)) · \(instrumentName) · \(keys.count) keys")
-                        .font(Theme.mono(13, relativeTo: .footnote)).foregroundStyle(Theme.secondary)
+                        .font(Theme.mono(13, relativeTo: .footnote)).foregroundStyle(Theme.groundSecondary)
                 }
                 if let problem = exercise.pattern.rangeProblem(low: store.settings.vocalLow, high: store.settings.vocalHigh) {
                     Label(problem, systemImage: "exclamationmark.triangle.fill")
-                        .font(Theme.body(14)).foregroundStyle(Theme.coral)
+                        .font(Theme.body(14, .semibold)).foregroundStyle(Theme.coralOnGround)
                 }
                 wholeRun
                 patternCard
@@ -177,7 +176,7 @@ struct ExerciseEditor: View {
                 keysSection
                 cueSection
                 if exercise.origin == "claude" {
-                    Label("Made by Claude", systemImage: "sparkles").font(Theme.body(13)).foregroundStyle(Theme.secondary)
+                    Label("Made by Claude", systemImage: "sparkles").font(Theme.body(13)).foregroundStyle(Theme.groundSecondary)
                 }
                 Button("Delete exercise", role: .destructive) { confirmDelete = true }
                     .buttonStyle(DestructiveButtonStyle())
@@ -244,13 +243,12 @@ struct ExerciseEditor: View {
                     Text(PatternEditor.summary(exercise.pattern)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                Text("Edit").font(Theme.body(14, .heavy)).foregroundStyle(Theme.background)
+                Text("Edit").font(Theme.body(14, .heavy)).foregroundStyle(Theme.ink)
                     .padding(.horizontal, 14).frame(minHeight: 36).background(Theme.text, in: Capsule())
             }
             .padding(.horizontal, 14)
             .frame(minHeight: 76)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.border))
+            .figure(radius: 18)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -280,8 +278,7 @@ struct ExerciseEditor: View {
                     SoundPreviewButton(instrumentID: exercise.instrumentID).padding(.trailing, 6)
                 }
             }
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.border))
+            .figure(radius: 18, incised: false)
         }
     }
 
@@ -306,8 +303,7 @@ struct ExerciseEditor: View {
                 Segmented(label: "Before each key", options: [("none", "None"), ("root", "Root"), ("fifth", "Fifth"), ("triad", "Chord")],
                           selection: Binding(get: { exercise.pattern.prelude ?? "none" }, set: { exercise.pattern.prelude = $0 }), last: true)
             }
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.border))
+            .figure(radius: 18, incised: false)
         }
     }
 
@@ -316,7 +312,8 @@ struct ExerciseEditor: View {
             Eyebrow(text: "Cue").padding(.leading, 4)
             VStack(alignment: .leading, spacing: 10) {
                 Text("Spoken before the exercise").font(Theme.body(12, .bold, relativeTo: .caption)).foregroundStyle(Theme.tertiary)
-                TextField("What to say before it", text: $exercise.cue.text, axis: .vertical)
+                TextField("What to say before it", text: $exercise.cue.text,
+                          prompt: Text("What to say before it").foregroundStyle(Theme.secondary), axis: .vertical)
                     .font(Theme.body(16))
                     .lineLimit(1...4)
                 if recorder.isRecording {
@@ -341,7 +338,7 @@ struct ExerciseEditor: View {
             }
             .card(radius: 18, padding: 14)
             Text("Ziren says this before the exercise. If you record your own, Ziren plays your recording instead.")
-                .font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.secondary).padding(.horizontal, 4)
+                .font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary).padding(.horizontal, 4)
         }
     }
 
@@ -415,7 +412,7 @@ private extension Text {
         self.font(Theme.body(20, .bold))
             .foregroundStyle(Theme.text)
             .frame(width: 44, height: 44)
-            .background(Color(hex: 0x12304A), in: RoundedRectangle(cornerRadius: 12))
+            .background(Theme.well, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
@@ -443,7 +440,7 @@ struct Segmented: View {
                 }
             }
             .padding(2)
-            .background(Theme.background, in: RoundedRectangle(cornerRadius: 12))
+            .background(Theme.well, in: RoundedRectangle(cornerRadius: 12))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)

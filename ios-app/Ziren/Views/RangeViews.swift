@@ -28,7 +28,7 @@ struct RangeNoteRow: View {
                 } label: {
                     Text(Music.noteName(midi))
                         .font(.title3.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(Color.primary)
+                        .foregroundStyle(Theme.text)
                         .frame(minWidth: 52)
                 }
                 .accessibilityLabel("\(title), \(Music.noteName(midi))")
@@ -38,7 +38,7 @@ struct RangeNoteRow: View {
             }
             .buttonStyle(.bordered)
             .buttonBorderShape(.circle)
-            .tint(.secondary)
+            .tint(Theme.secondary)
             HStack(spacing: 8) {
                 Button { tone.play(midi) } label: { Label("Hear it", systemImage: "speaker.wave.2.fill") }
                 Button { finding = true } label: { Label("Sing to find it", systemImage: "mic.fill") }
@@ -46,8 +46,8 @@ struct RangeNoteRow: View {
             .font(.subheadline)
             .buttonStyle(.bordered)
             .controlSize(.small)
-            .tint(.secondary)
-            .foregroundStyle(Color.primary)
+            .tint(Theme.secondary)
+            .foregroundStyle(Theme.text)
         }
         .padding(.vertical, 4)
         .sheet(isPresented: $finding) {
