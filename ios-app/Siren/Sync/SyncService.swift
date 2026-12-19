@@ -1,0 +1,102 @@
+import Foundation
+import Observation
+
+/// Pull, push, pull again if anything was refused: the order contract/README.md
+/// gives. Runs on launch, on coming to the foreground and shortly after edits.
+/// Everything works without it; it only keeps devices and Claude in step.
+@Observable
+final class SyncService {
+    static let shared = SyncService()
+
+    private(set) var isSyncing = false
+    private(set) var lastSynced: Date?
+    private(set) var lastError: String?
+
+    @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private var api: API { .shared }
+    @ObservationIgnored private var store: LibraryStore { .shared }
+
+    private static let userKey = "syncedUserID"
+    private static let uploadedKey = "uploadedCues"
+
+    /// Sync a couple of seconds from now, so a burst of edits goes up once.
+    func soon() {
+        pending?.cancel()
+        pending = Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            await sync()
+        }
+    }
+
+    func sync() async {
+        guard api.isSignedIn, !isSyncing else { return }
+        isSyncing = true
+        defer { isSyncing = false }
+        do {
+            // A different account than last time: start over from the seed.
+            let user = api.tokens?.userID
+            if let last = UserDefaults.standard.string(forKey: Self.userKey), last != user {
+                store.reset()
+            }
+            UserDefaults.standard.set(user, forKey: Self.userKey)
+
+            try await pullAll()
+            await uploadCues()
+            let changes = store.dirtyChanges()
+            if !changes.isEmpty {
+                let resp = try await api.push(changes)
+                store.markPushed(changes)
+                if !resp.rejected.isEmpty {
+                    for r in resp.rejected where r.reason != "stale" {
+                        print("sync: \(r.type) \(r.id) refused: \(r.message ?? r.reason)")
+                    }
+                    try await pullAll()
+                }
+            }
+            await downloadCues()
+            lastSynced = Date()
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    private func pullAll() async throws {
+        var more = true
+        var pages = 0
+        while more, pages < 100 {
+            let page = try await api.pull(since: store.cursor)
+            store.applyPulled(page.changes, cursor: page.cursor)
+            more = page.hasMore
+            pages += 1
+        }
+    }
+
+    /// Recorded cues go up before the exercises that point at them.
+    private func uploadCues() async {
+        var uploaded = Set(UserDefaults.standard.stringArray(forKey: Self.uploadedKey) ?? [])
+        for e in store.dirtyChanges().exercises {
+            guard let sha = e.cue.audioSHA256, !uploaded.contains(sha) else { continue }
+            let file = Cues.file(for: sha)
+            guard FileManager.default.fileExists(atPath: file.path) else { continue }
+            do {
+                try await api.uploadBlob(file, sha: sha)
+                uploaded.insert(sha)
+            } catch {
+                print("sync: cue upload failed: \(error)")
+            }
+        }
+        UserDefaults.standard.set(Array(uploaded), forKey: Self.uploadedKey)
+    }
+
+    /// Fetch recordings made on another device.
+    private func downloadCues() async {
+        for e in store.exercises {
+            guard let sha = e.cue.audioSHA256 else { continue }
+            let file = Cues.file(for: sha)
+            if FileManager.default.fileExists(atPath: file.path) { continue }
+            try? await api.downloadBlob(sha: sha, to: file)
+        }
+    }
+}

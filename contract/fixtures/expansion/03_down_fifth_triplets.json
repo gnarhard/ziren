@@ -1,0 +1,25 @@
+{
+  "about": "A down ladder that stops before passing its end, a fifth prelude, triplet-length notes and a full gate.",
+  "pattern": {
+    "notes": [{"offset": 2, "beats": 0.333333333333}, {"offset": 0, "beats": 0.666666666667}],
+    "tempo_bpm": 90,
+    "ladder": {"start": 50, "end": 47, "step": 2, "direction": "down"},
+    "prelude": "fifth",
+    "prelude_beats": 2,
+    "rest_beats": 0.5,
+    "gate": 1
+  },
+  "keys": [50, 48],
+  "events": [
+    {"kind": "note", "midi": 50, "start": 0, "beats": 2, "velocity": 80},
+    {"kind": "note", "midi": 57, "start": 0, "beats": 2, "velocity": 80},
+    {"kind": "note", "midi": 52, "start": 2, "beats": 0.333333, "velocity": 96},
+    {"kind": "note", "midi": 50, "start": 2.333333, "beats": 0.666667, "velocity": 96},
+    {"kind": "note", "midi": 48, "start": 3.5, "beats": 2, "velocity": 80},
+    {"kind": "note", "midi": 55, "start": 3.5, "beats": 2, "velocity": 80},
+    {"kind": "note", "midi": 50, "start": 5.5, "beats": 0.333333, "velocity": 96},
+    {"kind": "note", "midi": 48, "start": 5.833333, "beats": 0.666667, "velocity": 96}
+  ],
+  "total_beats": 6.5,
+  "seconds": 4.333333
+}

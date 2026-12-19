@@ -1,0 +1,84 @@
+// Package server puts the API, the OAuth server and the MCP server on one
+// mux, with the limits and headers every response gets.
+package server
+
+import (
+	"log/slog"
+	"net/http"
+	"runtime/debug"
+	"time"
+
+	"github.com/gnarhard/siren/web/internal/api"
+	"github.com/gnarhard/siren/web/internal/contract"
+	"github.com/gnarhard/siren/web/internal/mcpserver"
+	"github.com/gnarhard/siren/web/internal/r2"
+	"github.com/gnarhard/siren/web/internal/store"
+)
+
+// Config is everything the server needs.
+type Config struct {
+	BaseURL  string // public origin, such as https://siren.fly.dev
+	Store    *store.Store
+	Apple    api.Verifier
+	Bucket   *r2.Bucket
+	Seed     contract.Seed
+	Log      *slog.Logger
+	DevLogin bool
+}
+
+// New returns the whole HTTP handler.
+func New(c Config) http.Handler {
+	mux := http.NewServeMux()
+	(&api.API{Store: c.Store, Apple: c.Apple, Bucket: c.Bucket, Seed: c.Seed, Log: c.Log, DevLogin: c.DevLogin}).Routes(mux)
+	oauth := mcpserver.NewOAuth(c.BaseURL, c.Store, c.Log)
+	oauth.Routes(mux)
+	mcp := (&mcpserver.Server{Store: c.Store, Seed: c.Seed, Log: c.Log}).Handler()
+	mux.Handle("/mcp", oauth.Protect(mcp))
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Write([]byte("Siren: vocal warm-ups. This is the app's server.\n"))
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		api.Error(w, http.StatusNotFound, "not_found", "There is nothing here.")
+	})
+	return logged(c.Log, secure(mux))
+}
+
+func secure(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		h.ServeHTTP(w, r)
+	})
+}
+
+type recorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *recorder) WriteHeader(s int) { r.status = s; r.ResponseWriter.WriteHeader(s) }
+func (r *recorder) Flush() {
+	if f, ok := r.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+func (r *recorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
+func logged(log *slog.Logger, h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		rec := &recorder{ResponseWriter: w, status: http.StatusOK}
+		defer func() {
+			if p := recover(); p != nil {
+				log.Error("panic", "path", r.URL.Path, "panic", p, "stack", string(debug.Stack()))
+				api.Error(rec, http.StatusInternalServerError, "server_error", "Something went wrong on the server.")
+			}
+			if r.URL.Path != "/healthz" {
+				log.Info("http", "method", r.Method, "path", r.URL.Path, "status", rec.status, "ms", time.Since(start).Milliseconds())
+			}
+		}()
+		h.ServeHTTP(rec, r)
+	})
+}

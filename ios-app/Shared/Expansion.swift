@@ -1,0 +1,185 @@
+import Foundation
+
+// Pattern expansion and duration estimates, exactly as contract/README.md
+// says. SirenTests checks this against contract/fixtures/expansion.
+
+nonisolated struct NoteEvent: Equatable, Sendable {
+    enum Kind: String, Sendable { case note, click }
+    var kind: Kind
+    var midi: Int
+    /// In beats.
+    var start: Double
+    var beats: Double
+    var velocity: Int
+}
+
+nonisolated struct Expansion: Sendable {
+    var keys: [Int]
+    var events: [NoteEvent]
+    var totalBeats: Double
+    var seconds: Double
+    var tempoBPM: Double
+
+    func seconds(beats: Double) -> Double { beats * 60 / tempoBPM }
+}
+
+nonisolated enum ExpansionError: Error, Equatable, LocalizedError {
+    case noKeys, badStep, badDirection(String), badTempo
+
+    var code: String {
+        switch self {
+        case .noKeys: "no_keys"
+        case .badStep: "bad_step"
+        case .badDirection: "bad_direction"
+        case .badTempo: "bad_tempo"
+        }
+    }
+
+    var errorDescription: String? {
+        switch self {
+        case .noKeys: "The ladder has no keys: check its start, end and direction."
+        case .badStep: "The ladder step must be at least 1 semitone."
+        case .badDirection(let d): "Ladder direction \(d) is not up, down or up and down."
+        case .badTempo: "The tempo must be above 0."
+        }
+    }
+}
+
+nonisolated enum Music {
+    static let preludeChords: [String: [Int]] = ["root": [0], "fifth": [0, 7], "triad": [0, 4, 7]]
+    static let clickMIDI = 76
+    static let defaultGate = 0.95
+
+    static func round6(_ x: Double) -> Double { (x * 1e6).rounded() / 1e6 }
+
+    private static let names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+    /// 60 is C4, middle C.
+    static func noteName(_ midi: Int) -> String {
+        "\(names[((midi % 12) + 12) % 12])\(midi / 12 - 1)"
+    }
+}
+
+nonisolated extension Ladder {
+    func keys() throws(ExpansionError) -> [Int] {
+        guard step >= 1 else { throw .badStep }
+        var up: [Int] = []
+        switch direction {
+        case "up", "up_down":
+            var k = start
+            while k <= end { up.append(k); k += step }
+        case "down":
+            var k = start
+            while k >= end { up.append(k); k -= step }
+        default:
+            throw .badDirection(direction)
+        }
+        guard !up.isEmpty else { throw .noKeys }
+        if direction == "up_down" {
+            up += up.dropLast().reversed()
+        }
+        return up
+    }
+}
+
+nonisolated extension Pattern {
+    var gateOrDefault: Double { (gate ?? 0) > 0 ? gate! : Music.defaultGate }
+
+    func withOverrides(_ s: Step) -> Pattern {
+        var p = self
+        if let t = s.tempoBPM { p.tempoBPM = t }
+        if let a = s.ladderStart { p.ladder.start = a }
+        if let b = s.ladderEnd { p.ladder.end = b }
+        return p
+    }
+
+    func expand() throws(ExpansionError) -> Expansion {
+        let keys = try ladder.keys()
+        guard tempoBPM > 0 else { throw .badTempo }
+        let gate = gateOrDefault
+        let countIn = countIn ?? 0
+        let preludeBeats = preludeBeats ?? 0
+        let restBeats = restBeats ?? 0
+        let chord = Music.preludeChords[prelude ?? "none"]
+        var ev: [NoteEvent] = []
+        for i in 0..<max(0, countIn) {
+            ev.append(NoteEvent(kind: .click, midi: Music.clickMIDI, start: Double(i), beats: 0.5, velocity: 80))
+        }
+        var t = Double(max(0, countIn))
+        for (ki, k) in keys.enumerated() {
+            if let chord {
+                for iv in chord {
+                    ev.append(NoteEvent(kind: .note, midi: k + iv, start: t, beats: preludeBeats * gate, velocity: 80))
+                }
+                t += preludeBeats
+            }
+            for n in notes {
+                if let o = n.offset {
+                    ev.append(NoteEvent(kind: .note, midi: k + o, start: t, beats: n.beats * gate, velocity: 96))
+                }
+                t += n.beats
+            }
+            if ki < keys.count - 1 { t += restBeats }
+        }
+        for i in ev.indices {
+            ev[i].start = Music.round6(ev[i].start)
+            ev[i].beats = Music.round6(ev[i].beats)
+        }
+        // Stable sort by start, then pitch.
+        let sorted = ev.enumerated().sorted { a, b in
+            if a.element.start != b.element.start { return a.element.start < b.element.start }
+            if a.element.midi != b.element.midi { return a.element.midi < b.element.midi }
+            return a.offset < b.offset
+        }.map(\.element)
+        return Expansion(keys: keys, events: sorted, totalBeats: Music.round6(t),
+                         seconds: Music.round6(t * 60 / tempoBPM), tempoBPM: tempoBPM)
+    }
+
+    /// The lowest and highest sung notes, leaving out preludes and clicks.
+    func sungRange() -> ClosedRange<Int>? {
+        guard let x = try? expand() else { return nil }
+        let sung = x.events.filter { $0.kind == .note && $0.velocity >= 96 }.map(\.midi)
+        guard let lo = sung.min(), let hi = sung.max() else { return nil }
+        return lo...hi
+    }
+
+    /// Why this pattern leaves the singer's range, or nil if it doesn't.
+    func rangeProblem(low: Int, high: Int) -> String? {
+        guard let r = sungRange() else { return nil }
+        if r.lowerBound < low {
+            return "It goes down to \(Music.noteName(r.lowerBound)), below your low note \(Music.noteName(low))."
+        }
+        if r.upperBound > high {
+            return "It goes up to \(Music.noteName(r.upperBound)), above your high note \(Music.noteName(high))."
+        }
+        return nil
+    }
+}
+
+nonisolated enum Estimate {
+    static func cueSeconds(_ c: Cue) -> Double {
+        if c.audioSHA256 != nil, let ms = c.audioMS { return Double(ms) / 1000 }
+        let words = c.text.split(whereSeparator: \.isWhitespace).count
+        return 0.6 + 0.35 * Double(words)
+    }
+
+    static func stepSeconds(_ s: Step, _ e: Exercise) -> Double? {
+        guard let x = try? e.pattern.withOverrides(s).expand() else { return nil }
+        return cueSeconds(e.cue) + x.seconds * Double(s.repeats) + (s.restSeconds ?? 0)
+    }
+
+    static func routineSeconds(_ r: Routine, exercises: [String: Exercise]) -> Double {
+        var total = 0.0
+        for s in r.steps {
+            guard let e = exercises[s.exerciseID], e.deletedAt == nil, let sec = stepSeconds(s, e) else { continue }
+            total += sec
+        }
+        return Music.round6(total)
+    }
+
+    /// "4 min", "45 sec".
+    static func label(_ seconds: Double) -> String {
+        if seconds < 60 { return "\(Int(seconds.rounded())) sec" }
+        return "\(Int((seconds / 60).rounded())) min"
+    }
+}

@@ -1,0 +1,119 @@
+name: Siren
+options:
+  bundleIdPrefix: com.gnarhard
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: 434U4RYP38
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: "YES"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+
+targets:
+  Siren:
+    type: application
+    platform: iOS
+    sources:
+      - path: Siren
+      - path: Shared
+      # The contract's seed, by reference: the app starts with exactly what the server seeds.
+      - path: ../contract/seed
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gnarhard.siren
+        INFOPLIST_KEY_CFBundleDisplayName: Siren
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+      configs:
+        Debug:
+          SIREN_SERVER_URL: http://localhost:8080
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+        Release:
+          SIREN_SERVER_URL: https://siren.fly.dev
+    info:
+      path: Siren/Info.plist
+      properties:
+        CFBundleDisplayName: Siren
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSMicrophoneUsageDescription: Siren records your own spoken cues so you hear your voice before each exercise.
+        SirenServerURL: $(SIREN_SERVER_URL)
+        CFBundleURLTypes:
+          - CFBundleURLName: com.gnarhard.siren
+            CFBundleURLSchemes: [siren]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    entitlements:
+      path: Siren/Siren.entitlements
+      properties:
+        com.apple.developer.applesignin: [Default]
+        com.apple.security.application-groups: [group.com.gnarhard.siren]
+    dependencies:
+      - target: SirenWidget
+
+  SirenWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: SirenWidget
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gnarhard.siren.widget
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: WIDGET
+        INFOPLIST_KEY_CFBundleDisplayName: Siren
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG WIDGET
+    info:
+      path: SirenWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Siren
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: SirenWidget/SirenWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.gnarhard.siren]
+
+  SirenTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: SirenTests
+      # The whole contract, by reference: fixtures and seed are read, never copied.
+      - path: ../contract
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gnarhard.siren.tests
+        GENERATE_INFOPLIST_FILE: "YES"
+    dependencies:
+      - target: Siren
+
+schemes:
+  Siren:
+    build:
+      targets:
+        Siren: all
+        SirenTests: [test]
+    test:
+      config: Debug
+      targets:
+        - SirenTests
+    run:
+      config: Debug

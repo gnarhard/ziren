@@ -1,0 +1,249 @@
+openapi: 3.1.0
+info:
+  title: Siren API
+  version: "1"
+  description: |
+    The app's API. Record shapes live in schema/records.schema.json and are
+    referenced from here. Every error has the shape in components.schemas.Error.
+    Times are UTC RFC 3339 with milliseconds. /api/v1 never breaks: add, don't change.
+servers:
+  - url: https://siren.fly.dev
+  - url: http://localhost:8080
+security:
+  - app: []
+
+paths:
+  /healthz:
+    get:
+      summary: The server and its database are up.
+      security: []
+      responses:
+        "200": { description: OK }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/apple:
+    post:
+      summary: Sign in with Apple. Makes the singer on first sign-in and gives them the seed library.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identity_token, nonce]
+              properties:
+                identity_token: { type: string, description: Apple's identity token (JWT). }
+                nonce: { type: string, description: The raw nonce; the token carries its SHA-256 in hex. }
+      responses:
+        "200": { $ref: "#/components/responses/Tokens" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/dev:
+    post:
+      summary: Signs in a fixed test singer. Exists only when the server runs with SIREN_DEV_LOGIN=1.
+      security: []
+      responses:
+        "200": { $ref: "#/components/responses/Tokens" }
+
+  /api/v1/auth/refresh:
+    post:
+      summary: Trade a refresh token for a new pair. Each refresh token works once; reusing one ends the sign-in.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Tokens" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/signout:
+    post:
+      summary: End this device's sign-in.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: { type: string }
+      responses:
+        "204": { description: Signed out. }
+
+  /api/v1/catalog:
+    get:
+      summary: Instruments and pattern templates, the same file as seed/catalog.json.
+      security: []
+      responses:
+        "200":
+          description: The catalog.
+          content:
+            application/json:
+              schema: { type: object }
+
+  /api/v1/sync:
+    get:
+      summary: Records changed after the cursor, deletes included, oldest first.
+      parameters:
+        - name: since
+          in: query
+          required: false
+          description: The cursor from the last pull. Leave out to get everything.
+          schema: { type: string }
+      responses:
+        "200":
+          description: One page of changes.
+          content:
+            application/json:
+              schema: { $ref: "schema/records.schema.json#/$defs/pull_response" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Send local changes. Last write wins per record by updated_at; older copies are refused as stale.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "schema/records.schema.json#/$defs/changes" }
+      responses:
+        "200":
+          description: What was accepted and refused. No cursor; keep the one from the last pull.
+          content:
+            application/json:
+              schema: { $ref: "schema/records.schema.json#/$defs/push_response" }
+        "401": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+
+  /api/v1/blobs:
+    post:
+      summary: Ask to upload a recorded cue. Returns a presigned R2 PUT URL, or exists true.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sha256, size, content_type]
+              properties:
+                sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+                size: { type: integer, minimum: 1, maximum: 5242880 }
+                content_type: { type: string, enum: [audio/mp4, audio/x-m4a, audio/m4a, audio/aac] }
+      responses:
+        "200":
+          description: Where to upload, or that the server has it already.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exists]
+                properties:
+                  exists: { type: boolean }
+                  upload_url: { type: string, format: uri }
+                  headers: { type: object, additionalProperties: { type: string } }
+                  expires_at: { $ref: "schema/records.schema.json#/$defs/timestamp" }
+        "400": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /api/v1/blobs/{sha256}:
+    get:
+      summary: A presigned R2 GET URL for one of the singer's recordings.
+      parameters:
+        - name: sha256
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-f]{64}$" }
+      responses:
+        "200":
+          description: Where to download it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expires_at]
+                properties:
+                  url: { type: string, format: uri }
+                  expires_at: { $ref: "schema/records.schema.json#/$defs/timestamp" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /api/v1/exercises/{id}.mid:
+    get:
+      summary: An exercise as a Standard MIDI File, expanded the same way the app plays it.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: "schema/records.schema.json#/$defs/uuid" }
+      responses:
+        "200":
+          description: SMF type 0.
+          content:
+            audio/midi:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/v1/connect-codes:
+    post:
+      summary: A six-character code that connects Claude to this singer. Ten minutes, one use.
+      responses:
+        "201":
+          description: The code.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, expires_at]
+                properties:
+                  code: { type: string, pattern: "^[A-HJ-NP-Z2-9]{6}$" }
+                  expires_at: { $ref: "schema/records.schema.json#/$defs/timestamp" }
+
+  /api/v1/connections:
+    delete:
+      summary: Disconnect every Claude connector from this singer.
+      responses:
+        "204": { description: Disconnected. }
+
+components:
+  securitySchemes:
+    app:
+      type: http
+      scheme: bearer
+      description: The app's access token from /api/v1/auth/*. Claude's tokens are refused here; they work only on /mcp.
+  responses:
+    Tokens:
+      description: A new sign-in.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [access_token, refresh_token, expires_in, user_id]
+            properties:
+              access_token: { type: string }
+              refresh_token: { type: string }
+              expires_in: { type: integer, description: Seconds the access token lasts. }
+              user_id: { $ref: "schema/records.schema.json#/$defs/uuid" }
+    Error:
+      description: Something went wrong; see the code.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, description: Stable and machine-readable, such as stale or signed_out. }
+            message: { type: string, description: For people. }

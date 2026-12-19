@@ -1,0 +1,9 @@
+{
+  "about": "An up ladder whose end is below its start has no keys and must be refused.",
+  "pattern": {
+    "notes": [{"offset": 0, "beats": 1}],
+    "tempo_bpm": 100,
+    "ladder": {"start": 60, "end": 50, "step": 1, "direction": "up"}
+  },
+  "error": "no_keys"
+}

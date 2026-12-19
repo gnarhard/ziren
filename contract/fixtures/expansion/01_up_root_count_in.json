@@ -1,0 +1,26 @@
+{
+  "about": "Two keys up a whole step, a root prelude, a rest note, two count-in clicks and a short gate.",
+  "pattern": {
+    "notes": [{"offset": 0, "beats": 1}, {"offset": 4, "beats": 1}, {"offset": null, "beats": 1}],
+    "tempo_bpm": 120,
+    "ladder": {"start": 60, "end": 62, "step": 2, "direction": "up"},
+    "count_in": 2,
+    "prelude": "root",
+    "prelude_beats": 1,
+    "rest_beats": 1,
+    "gate": 0.5
+  },
+  "keys": [60, 62],
+  "events": [
+    {"kind": "click", "midi": 76, "start": 0, "beats": 0.5, "velocity": 80},
+    {"kind": "click", "midi": 76, "start": 1, "beats": 0.5, "velocity": 80},
+    {"kind": "note", "midi": 60, "start": 2, "beats": 0.5, "velocity": 80},
+    {"kind": "note", "midi": 60, "start": 3, "beats": 0.5, "velocity": 96},
+    {"kind": "note", "midi": 64, "start": 4, "beats": 0.5, "velocity": 96},
+    {"kind": "note", "midi": 62, "start": 7, "beats": 0.5, "velocity": 80},
+    {"kind": "note", "midi": 62, "start": 8, "beats": 0.5, "velocity": 96},
+    {"kind": "note", "midi": 66, "start": 9, "beats": 0.5, "velocity": 96}
+  ],
+  "total_beats": 11,
+  "seconds": 5.5
+}

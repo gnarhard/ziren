@@ -1,0 +1,673 @@
+{
+  "version": 1,
+  "instruments": [
+    {
+      "id": "piano",
+      "name": "Piano",
+      "gm_program": 0
+    },
+    {
+      "id": "electric_piano",
+      "name": "Electric piano",
+      "gm_program": 4
+    },
+    {
+      "id": "soft_synth",
+      "name": "Soft synth",
+      "gm_program": 89
+    },
+    {
+      "id": "organ",
+      "name": "Organ",
+      "gm_program": 16
+    },
+    {
+      "id": "guitar",
+      "name": "Guitar",
+      "gm_program": 24
+    }
+  ],
+  "click": {
+    "gm_bank": "percussion",
+    "midi": 76,
+    "name": "Hi wood block"
+  },
+  "templates": [
+    {
+      "id": "major_scale",
+      "name": "Major scale",
+      "category": "scale",
+      "cue": "Major scale.",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 5,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 9,
+            "beats": 0.5
+          },
+          {
+            "offset": 11,
+            "beats": 0.5
+          },
+          {
+            "offset": 12,
+            "beats": 0.5
+          },
+          {
+            "offset": 11,
+            "beats": 0.5
+          },
+          {
+            "offset": 9,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 5,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 48,
+          "end": 55,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 2,
+        "rest_beats": 1,
+        "gate": 0.95
+      }
+    },
+    {
+      "id": "five_note_scale",
+      "name": "Five-note scale",
+      "category": "scale",
+      "cue": "Five-note scale.",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 5,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 5,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 48,
+          "end": 55,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 2,
+        "rest_beats": 1,
+        "gate": 0.95
+      }
+    },
+    {
+      "id": "arpeggio_1358531",
+      "name": "Arpeggio 1-3-5-8-5-3-1",
+      "category": "arpeggio",
+      "cue": "Arpeggio.",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 12,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 48,
+          "end": 55,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 1.5,
+        "rest_beats": 0.5,
+        "gate": 0.95
+      }
+    },
+    {
+      "id": "arpeggio_ladder",
+      "name": "1-2-3-2-1-3-5-3-1-5-8-5-1",
+      "category": "arpeggio",
+      "cue": "Arpeggio ladder.",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 12,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 120,
+        "ladder": {
+          "start": 48,
+          "end": 55,
+          "step": 2,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "triad",
+        "prelude_beats": 1,
+        "rest_beats": 0,
+        "gate": 0.95
+      }
+    },
+    {
+      "id": "octave_jump",
+      "name": "Octave jump",
+      "category": "arpeggio",
+      "cue": "Octave jumps.",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 1
+          },
+          {
+            "offset": 12,
+            "beats": 1
+          },
+          {
+            "offset": 0,
+            "beats": 2
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 48,
+          "end": 55,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 2,
+        "rest_beats": 1,
+        "gate": 0.95
+      }
+    },
+    {
+      "id": "siren",
+      "name": "Siren 1-8-1",
+      "category": "siren",
+      "cue": "Siren.",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 2
+          },
+          {
+            "offset": 12,
+            "beats": 2
+          },
+          {
+            "offset": 0,
+            "beats": 2
+          }
+        ],
+        "tempo_bpm": 90,
+        "ladder": {
+          "start": 48,
+          "end": 55,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 2,
+        "rest_beats": 1,
+        "gate": 0.95
+      }
+    },
+    {
+      "id": "slide_151",
+      "name": "Slide 1-5-1",
+      "category": "siren",
+      "cue": "Slide.",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 2
+          },
+          {
+            "offset": 7,
+            "beats": 2
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 48,
+          "end": 55,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 2,
+        "rest_beats": 1,
+        "gate": 0.95
+      }
+    },
+    {
+      "id": "lip_trill_151",
+      "name": "Lip trill 1-5-1",
+      "category": "lip_trill",
+      "cue": "Lip trills.",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 2
+          },
+          {
+            "offset": 7,
+            "beats": 2
+          },
+          {
+            "offset": 0,
+            "beats": 2
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 48,
+          "end": 55,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 2,
+        "rest_beats": 1,
+        "gate": 0.95
+      }
+    },
+    {
+      "id": "sustain",
+      "name": "Sustain one note",
+      "category": "sustain",
+      "cue": "Sustain.",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 8
+          }
+        ],
+        "tempo_bpm": 60,
+        "ladder": {
+          "start": 48,
+          "end": 55,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 1,
+        "rest_beats": 1,
+        "gate": 0.95
+      }
+    },
+    {
+      "id": "staccato_ha",
+      "name": "Staccato ha",
+      "category": "staccato",
+      "cue": "Staccato ha.",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": null,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 100,
+        "ladder": {
+          "start": 48,
+          "end": 55,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 2,
+        "rest_beats": 1,
+        "gate": 0.95
+      }
+    },
+    {
+      "id": "descending_octave_scale",
+      "name": "Scale down from the octave",
+      "category": "scale",
+      "cue": "Down the scale.",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 12,
+            "beats": 0.5
+          },
+          {
+            "offset": 11,
+            "beats": 0.5
+          },
+          {
+            "offset": 9,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 5,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 2.5
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 55,
+          "end": 48,
+          "step": 1,
+          "direction": "down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 2,
+        "rest_beats": 1,
+        "gate": 0.95
+      }
+    },
+    {
+      "id": "turn_run",
+      "name": "Turn run",
+      "category": "scale",
+      "cue": "Runs.",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 12,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 14,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 12,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 11,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 12,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 11,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 9,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 11,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 9,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 7,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 9,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 7,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 5,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 7,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 5,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 4,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 5,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 4,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 2,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 4,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 2,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 95,
+        "ladder": {
+          "start": 48,
+          "end": 55,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "triad",
+        "prelude_beats": 4,
+        "rest_beats": 0,
+        "gate": 0.95
+      }
+    }
+  ]
+}

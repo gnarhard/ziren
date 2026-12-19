@@ -1,0 +1,1117 @@
+{
+  "about": "Starting library, transcribed from the recording \"vocal warmups v12\" (21:15). Each exercise's source_time is where it starts in that recording. Ladders sit in a male singing octave, an octave below the recording's piano where the coach also sings; boop sits where the recording plays it. The slides on shoo go B-G-C#-G in the recording and are simplified to up_down G2-C#3.",
+  "version": 1,
+  "source_times": {
+    "422090f1-0b55-5ae3-8720-84c342231b1e": "0:00",
+    "17e6cb32-3fde-5f98-9a52-b6dd7d680b31": "1:20",
+    "d05db9f8-cdde-5362-a38c-24b7032dc7d2": "2:57",
+    "a1091963-756b-50e7-836c-4f30d6c474ff": "4:17",
+    "35a95915-69e4-532a-bc2e-0ec199bbf205": "5:55",
+    "59e56666-793f-527f-a81d-a9ce937dff53": "7:15",
+    "047c2436-ddb6-5524-9e6b-805bf67a099c": "9:28",
+    "027090a1-1095-564c-a11f-f1ead1c87d00": "12:10",
+    "89bdfd26-0350-566e-92c0-941ddc2fc0c9": "13:06",
+    "8264db14-0b61-5ace-b4be-92b0d2ba2005": "15:20",
+    "a22ff25f-246e-555a-bd8b-5fe069ab1c5d": "17:08",
+    "3b1732ec-3a5a-58a7-bcae-247a2fb4789e": "17:47",
+    "d7af2452-8720-58ab-97c6-b9dfc86fcca9": "18:35",
+    "6a3c4246-1237-5bd5-80ca-570c0c5bf91e": "20:02"
+  },
+  "projects": [
+    {
+      "id": "d2118722-4eaf-5328-8ae4-e584cc2d5c94",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Vocal Warmups v12",
+      "color": "#E0457B",
+      "sort": 0
+    }
+  ],
+  "routines": [
+    {
+      "id": "29bfffdf-c808-5520-96cd-8e4e058225ff",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "project_id": "d2118722-4eaf-5328-8ae4-e584cc2d5c94",
+      "name": "Quick",
+      "kind": "quick",
+      "target_minutes": 5,
+      "widget_pinned": true,
+      "sort": 0,
+      "origin": "seed",
+      "steps": [
+        {
+          "exercise_id": "422090f1-0b55-5ae3-8720-84c342231b1e",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "d05db9f8-cdde-5362-a38c-24b7032dc7d2",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "027090a1-1095-564c-a11f-f1ead1c87d00",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "a22ff25f-246e-555a-bd8b-5fe069ab1c5d",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "3b1732ec-3a5a-58a7-bcae-247a2fb4789e",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        }
+      ]
+    },
+    {
+      "id": "2b2f6306-12e6-52e7-9c4f-9cb61e36d13d",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "project_id": "d2118722-4eaf-5328-8ae4-e584cc2d5c94",
+      "name": "Giggable",
+      "kind": "giggable",
+      "target_minutes": 10,
+      "widget_pinned": true,
+      "sort": 1,
+      "origin": "seed",
+      "steps": [
+        {
+          "exercise_id": "422090f1-0b55-5ae3-8720-84c342231b1e",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "d05db9f8-cdde-5362-a38c-24b7032dc7d2",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "59e56666-793f-527f-a81d-a9ce937dff53",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "047c2436-ddb6-5524-9e6b-805bf67a099c",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "a22ff25f-246e-555a-bd8b-5fe069ab1c5d",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "3b1732ec-3a5a-58a7-bcae-247a2fb4789e",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "d7af2452-8720-58ab-97c6-b9dfc86fcca9",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        }
+      ]
+    },
+    {
+      "id": "bef80735-c852-5eb2-b086-5cecea79154a",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "project_id": "d2118722-4eaf-5328-8ae4-e584cc2d5c94",
+      "name": "Full",
+      "kind": "full",
+      "target_minutes": 21,
+      "widget_pinned": true,
+      "sort": 2,
+      "origin": "seed",
+      "steps": [
+        {
+          "exercise_id": "422090f1-0b55-5ae3-8720-84c342231b1e",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "17e6cb32-3fde-5f98-9a52-b6dd7d680b31",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "d05db9f8-cdde-5362-a38c-24b7032dc7d2",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "a1091963-756b-50e7-836c-4f30d6c474ff",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "35a95915-69e4-532a-bc2e-0ec199bbf205",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "59e56666-793f-527f-a81d-a9ce937dff53",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "047c2436-ddb6-5524-9e6b-805bf67a099c",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "027090a1-1095-564c-a11f-f1ead1c87d00",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "89bdfd26-0350-566e-92c0-941ddc2fc0c9",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "8264db14-0b61-5ace-b4be-92b0d2ba2005",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "a22ff25f-246e-555a-bd8b-5fe069ab1c5d",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "3b1732ec-3a5a-58a7-bcae-247a2fb4789e",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "d7af2452-8720-58ab-97c6-b9dfc86fcca9",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "6a3c4246-1237-5bd5-80ca-570c0c5bf91e",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "422090f1-0b55-5ae3-8720-84c342231b1e",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Five-note hum",
+      "category": "scale",
+      "tags": [
+        "hum",
+        "gentle"
+      ],
+      "instrument_id": "piano",
+      "origin": "seed",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 5,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 5,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 45,
+          "end": 53,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 2,
+        "rest_beats": 1,
+        "gate": 0.95
+      },
+      "cue": {
+        "text": "Hum on five notes.",
+        "audio_sha256": null,
+        "audio_ms": null
+      }
+    },
+    {
+      "id": "17e6cb32-3fde-5f98-9a52-b6dd7d680b31",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Five-note mum",
+      "category": "scale",
+      "tags": [
+        "mum",
+        "gentle"
+      ],
+      "instrument_id": "piano",
+      "origin": "seed",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 5,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 5,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 46,
+          "end": 56,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 2,
+        "rest_beats": 1,
+        "gate": 0.95
+      },
+      "cue": {
+        "text": "Mum on five notes.",
+        "audio_sha256": null,
+        "audio_ms": null
+      }
+    },
+    {
+      "id": "d05db9f8-cdde-5362-a38c-24b7032dc7d2",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Lip roll arpeggio",
+      "category": "lip_trill",
+      "tags": [
+        "lip roll",
+        "arpeggio"
+      ],
+      "instrument_id": "piano",
+      "origin": "seed",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 12,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 46,
+          "end": 57,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 1.5,
+        "rest_beats": 0.5,
+        "gate": 0.95
+      },
+      "cue": {
+        "text": "Lip roll the arpeggio.",
+        "audio_sha256": null,
+        "audio_ms": null
+      }
+    },
+    {
+      "id": "a1091963-756b-50e7-836c-4f30d6c474ff",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Downward slides on shoo",
+      "category": "siren",
+      "tags": [
+        "shoo",
+        "slide"
+      ],
+      "instrument_id": "piano",
+      "origin": "seed",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 12,
+            "beats": 2.5
+          },
+          {
+            "offset": 0,
+            "beats": 2.5
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 43,
+          "end": 49,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "triad",
+        "prelude_beats": 4,
+        "rest_beats": 1,
+        "gate": 0.95
+      },
+      "cue": {
+        "text": "Downward slides on shoo.",
+        "audio_sha256": null,
+        "audio_ms": null
+      }
+    },
+    {
+      "id": "35a95915-69e4-532a-bc2e-0ec199bbf205",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Arpeggio on goog",
+      "category": "arpeggio",
+      "tags": [
+        "goog"
+      ],
+      "instrument_id": "piano",
+      "origin": "seed",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 12,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 46,
+          "end": 57,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 1.5,
+        "rest_beats": 0.5,
+        "gate": 0.95
+      },
+      "cue": {
+        "text": "Arpeggio on goog.",
+        "audio_sha256": null,
+        "audio_ms": null
+      }
+    },
+    {
+      "id": "59e56666-793f-527f-a81d-a9ce937dff53",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Slides on nay",
+      "category": "siren",
+      "tags": [
+        "nay",
+        "slide",
+        "one-five-one"
+      ],
+      "instrument_id": "piano",
+      "origin": "seed",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 2
+          },
+          {
+            "offset": 7,
+            "beats": 2
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 46,
+          "end": 60,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 2,
+        "rest_beats": 1,
+        "gate": 0.95
+      },
+      "cue": {
+        "text": "Slide on nay.",
+        "audio_sha256": null,
+        "audio_ms": null
+      }
+    },
+    {
+      "id": "047c2436-ddb6-5524-9e6b-805bf67a099c",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Runs on ee and ah",
+      "category": "scale",
+      "tags": [
+        "runs",
+        "agility",
+        "ee",
+        "ah"
+      ],
+      "instrument_id": "piano",
+      "origin": "seed",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 12,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 14,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 12,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 11,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 12,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 11,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 9,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 11,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 9,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 7,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 9,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 7,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 5,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 7,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 5,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 4,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 5,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 4,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 2,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 4,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 2,
+            "beats": 0.333333333333
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 95,
+        "ladder": {
+          "start": 41,
+          "end": 51,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "triad",
+        "prelude_beats": 4,
+        "rest_beats": 0,
+        "gate": 0.95
+      },
+      "cue": {
+        "text": "Runs on ee and ah.",
+        "audio_sha256": null,
+        "audio_ms": null
+      }
+    },
+    {
+      "id": "027090a1-1095-564c-a11f-f1ead1c87d00",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Descending gah",
+      "category": "scale",
+      "tags": [
+        "gah",
+        "descending"
+      ],
+      "instrument_id": "piano",
+      "origin": "seed",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 12,
+            "beats": 0.5
+          },
+          {
+            "offset": 11,
+            "beats": 0.5
+          },
+          {
+            "offset": 9,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 5,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 2.5
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 50,
+          "end": 41,
+          "step": 1,
+          "direction": "down"
+        },
+        "count_in": 0,
+        "prelude": "fifth",
+        "prelude_beats": 2,
+        "rest_beats": 1,
+        "gate": 0.95
+      },
+      "cue": {
+        "text": "Gah, down the scale.",
+        "audio_sha256": null,
+        "audio_ms": null
+      }
+    },
+    {
+      "id": "89bdfd26-0350-566e-92c0-941ddc2fc0c9",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Ng slides",
+      "category": "siren",
+      "tags": [
+        "ng",
+        "slide",
+        "one-five-one"
+      ],
+      "instrument_id": "piano",
+      "origin": "seed",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 2
+          },
+          {
+            "offset": 7,
+            "beats": 2
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 120,
+        "ladder": {
+          "start": 48,
+          "end": 64,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "triad",
+        "prelude_beats": 2,
+        "rest_beats": 1,
+        "gate": 0.95
+      },
+      "cue": {
+        "text": "Slide on ng.",
+        "audio_sha256": null,
+        "audio_ms": null
+      }
+    },
+    {
+      "id": "8264db14-0b61-5ace-b4be-92b0d2ba2005",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Boop arpeggio",
+      "category": "arpeggio",
+      "tags": [
+        "boop",
+        "light"
+      ],
+      "instrument_id": "piano",
+      "origin": "seed",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 12,
+            "beats": 1
+          },
+          {
+            "offset": 7,
+            "beats": 1
+          },
+          {
+            "offset": 4,
+            "beats": 1
+          },
+          {
+            "offset": 0,
+            "beats": 3
+          }
+        ],
+        "tempo_bpm": 180,
+        "ladder": {
+          "start": 47,
+          "end": 63,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "triad",
+        "prelude_beats": 3,
+        "rest_beats": 0,
+        "gate": 0.95
+      },
+      "cue": {
+        "text": "Boop, down the arpeggio.",
+        "audio_sha256": null,
+        "audio_ms": null
+      }
+    },
+    {
+      "id": "a22ff25f-246e-555a-bd8b-5fe069ab1c5d",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Yeah, five notes down",
+      "category": "scale",
+      "tags": [
+        "yeah",
+        "descending"
+      ],
+      "instrument_id": "piano",
+      "origin": "seed",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 5,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 110,
+        "ladder": {
+          "start": 50,
+          "end": 58,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "triad",
+        "prelude_beats": 1,
+        "rest_beats": 0,
+        "gate": 0.95
+      },
+      "cue": {
+        "text": "Yeah, down five notes.",
+        "audio_sha256": null,
+        "audio_ms": null
+      }
+    },
+    {
+      "id": "3b1732ec-3a5a-58a7-bcae-247a2fb4789e",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Ah arpeggio ladder",
+      "category": "arpeggio",
+      "tags": [
+        "ah",
+        "one-two-three"
+      ],
+      "instrument_id": "piano",
+      "origin": "seed",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 2,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 4,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 12,
+            "beats": 0.5
+          },
+          {
+            "offset": 7,
+            "beats": 0.5
+          },
+          {
+            "offset": 0,
+            "beats": 1
+          }
+        ],
+        "tempo_bpm": 120,
+        "ladder": {
+          "start": 48,
+          "end": 58,
+          "step": 2,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "triad",
+        "prelude_beats": 1,
+        "rest_beats": 0,
+        "gate": 0.95
+      },
+      "cue": {
+        "text": "Ah. One two three, up to the octave.",
+        "audio_sha256": null,
+        "audio_ms": null
+      }
+    },
+    {
+      "id": "d7af2452-8720-58ab-97c6-b9dfc86fcca9",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Ah leaps",
+      "category": "arpeggio",
+      "tags": [
+        "ah",
+        "leaps"
+      ],
+      "instrument_id": "piano",
+      "origin": "seed",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 7,
+            "beats": 2
+          },
+          {
+            "offset": 12,
+            "beats": 2
+          },
+          {
+            "offset": 0,
+            "beats": 2
+          }
+        ],
+        "tempo_bpm": 120,
+        "ladder": {
+          "start": 43,
+          "end": 53,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "triad",
+        "prelude_beats": 2,
+        "rest_beats": 0,
+        "gate": 0.95
+      },
+      "cue": {
+        "text": "Ah. Five, eight, one.",
+        "audio_sha256": null,
+        "audio_ms": null
+      }
+    },
+    {
+      "id": "6a3c4246-1237-5bd5-80ca-570c0c5bf91e",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "name": "Long arpeggio, any vowel",
+      "category": "arpeggio",
+      "tags": [
+        "any vowel",
+        "range"
+      ],
+      "instrument_id": "piano",
+      "origin": "seed",
+      "pattern": {
+        "notes": [
+          {
+            "offset": 0,
+            "beats": 1
+          },
+          {
+            "offset": 4,
+            "beats": 1
+          },
+          {
+            "offset": 7,
+            "beats": 1
+          },
+          {
+            "offset": 12,
+            "beats": 1
+          },
+          {
+            "offset": 16,
+            "beats": 1
+          },
+          {
+            "offset": 19,
+            "beats": 1
+          },
+          {
+            "offset": 17,
+            "beats": 1
+          },
+          {
+            "offset": 14,
+            "beats": 1
+          },
+          {
+            "offset": 11,
+            "beats": 1
+          },
+          {
+            "offset": 7,
+            "beats": 1
+          },
+          {
+            "offset": 5,
+            "beats": 1
+          },
+          {
+            "offset": 2,
+            "beats": 1
+          },
+          {
+            "offset": 0,
+            "beats": 1.5
+          }
+        ],
+        "tempo_bpm": 180,
+        "ladder": {
+          "start": 43,
+          "end": 48,
+          "step": 1,
+          "direction": "up_down"
+        },
+        "count_in": 0,
+        "prelude": "root",
+        "prelude_beats": 2.5,
+        "rest_beats": 1,
+        "gate": 0.95
+      },
+      "cue": {
+        "text": "Long arpeggio. Pick any vowel.",
+        "audio_sha256": null,
+        "audio_ms": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,189 @@
+import Foundation
+import Testing
+@testable import Siren
+
+private final class Marker {}
+
+/// contract/, bundled into the test target by folder reference (see project.yml).
+private func contractURL(_ path: String) throws -> URL {
+    let root = try #require(Bundle(for: Marker.self).url(forResource: "contract", withExtension: nil), "contract/ is not in the test bundle")
+    return root.appending(path: path)
+}
+
+private func files(in dir: String) throws -> [URL] {
+    try FileManager.default.contentsOfDirectory(at: contractURL(dir), includingPropertiesForKeys: nil)
+        .filter { $0.pathExtension == "json" }
+        .sorted { $0.lastPathComponent < $1.lastPathComponent }
+}
+
+struct ExpansionFixture: Decodable {
+    struct Event: Decodable { var kind: String; var midi: Int; var start: Double; var beats: Double; var velocity: Int }
+    var pattern: Pattern
+    var keys: [Int]?
+    var events: [Event]?
+    var totalBeats: Double?
+    var seconds: Double?
+    var error: String?
+
+    enum CodingKeys: String, CodingKey { case pattern, keys, events, error, seconds, totalBeats = "total_beats" }
+}
+
+@Suite struct ExpansionTests {
+    @Test func matchesEveryFixture() throws {
+        let fixtures = try files(in: "fixtures/expansion")
+        #expect(!fixtures.isEmpty)
+        for url in fixtures {
+            let f = try JSONDecoder().decode(ExpansionFixture.self, from: Data(contentsOf: url))
+            let name = url.lastPathComponent
+            if let code = f.error {
+                #expect(throws: (any Error).self, "\(name) should fail") { try f.pattern.expand() }
+                do { _ = try f.pattern.expand() } catch { #expect(error.code == code, "\(name)") }
+                continue
+            }
+            let x = try f.pattern.expand()
+            #expect(x.keys == f.keys, "\(name) keys")
+            let want = try #require(f.events)
+            #expect(x.events.count == want.count, "\(name) event count")
+            for (got, w) in zip(x.events, want) {
+                #expect(got.kind.rawValue == w.kind && got.midi == w.midi && got.velocity == w.velocity, "\(name) \(got) vs \(w)")
+                #expect(abs(got.start - w.start) < 1e-9 && abs(got.beats - w.beats) < 1e-9, "\(name) timing \(got) vs \(w)")
+            }
+            if let tb = f.totalBeats { #expect(abs(x.totalBeats - tb) < 1e-9, "\(name) total beats") }
+            if let s = f.seconds { #expect(abs(x.seconds - s) < 1e-9, "\(name) seconds") }
+        }
+    }
+
+    @Test func noteNames() {
+        #expect(Music.noteName(60) == "C4")
+        #expect(Music.noteName(45) == "A2")
+        #expect(Music.noteName(71) == "B4")
+    }
+}
+
+@Suite struct SeedTests {
+    func library() throws -> Library {
+        try Wire.decoder().decode(Library.self, from: Data(contentsOf: contractURL("seed/library.json")))
+    }
+
+    @Test func libraryDecodesAndPlays() throws {
+        let lib = try library()
+        #expect(lib.routines.count == 3)
+        #expect(lib.exercises.count == 14)
+        let byID = Dictionary(uniqueKeysWithValues: lib.exercises.map { ($0.id, $0) })
+        for e in lib.exercises {
+            #expect(throws: Never.self) { try e.pattern.expand() }
+        }
+        for r in lib.routines {
+            for s in r.steps { #expect(byID[s.exerciseID] != nil, "\(r.name) points at a missing exercise") }
+            let minutes = Estimate.routineSeconds(r, exercises: byID) / 60
+            let target = try #require(r.targetMinutes)
+            #expect(abs(minutes - target) / target <= 0.15, "\(r.name) runs \(minutes) min, target \(target)")
+        }
+    }
+
+    @Test func libraryRoundTrips() throws {
+        let lib = try library()
+        let c = { var c = Changes(); c.projects = lib.projects; c.routines = lib.routines; c.exercises = lib.exercises; return c }()
+        let again = try Wire.decoder().decode(Changes.self, from: Wire.encoder().encode(c))
+        #expect(again == c)
+        let json = String(decoding: try Wire.encoder().encode(c.exercises[0]), as: UTF8.self)
+        #expect(json.contains("\"updated_at\":\"2026-12-18T00:00:00.000Z\""), "times go out with milliseconds: \(json)")
+    }
+
+    @Test func catalogDecodes() throws {
+        let c = try Wire.decoder().decode(Catalog.self, from: Data(contentsOf: contractURL("seed/catalog.json")))
+        #expect(c.instruments.contains { $0.id == "piano" })
+        for t in c.templates { #expect(throws: Never.self) { try t.pattern.expand() } }
+    }
+}
+
+@Suite struct SyncWireTests {
+    /// Every record in the sync fixtures is something the app must be able to read.
+    @Test func fixturesDecode() throws {
+        for url in try files(in: "fixtures/sync") {
+            let obj = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+            for step in obj["steps"] as? [[String: Any]] ?? [] {
+                guard let push = step["push"] else { continue }
+                let data = try JSONSerialization.data(withJSONObject: push)
+                let c = try Wire.decoder().decode(Changes.self, from: data)
+                #expect(c.count > 0, "\(url.lastPathComponent)")
+            }
+        }
+    }
+}
+
+@Suite @MainActor struct StoreTests {
+    func store() throws -> LibraryStore {
+        let lib = try Wire.decoder().decode(Library.self, from: Data(contentsOf: contractURL("seed/library.json")))
+        return LibraryStore(url: nil, seed: lib)
+    }
+
+    @Test func seedStartsClean() throws {
+        let s = try store()
+        #expect(s.routines.count == 3)
+        #expect(s.dirtyChanges().isEmpty)
+    }
+
+    @Test func newerLocalEditSurvivesPull() throws {
+        let s = try store()
+        var r = try #require(s.routines.first)
+        let serverCopy = r
+        r.name = "Mine"
+        s.save(r)
+        var c = Changes()
+        c.routines = [serverCopy] // older than the local edit
+        s.applyPulled(c, cursor: "5")
+        #expect(s.routine(r.id)?.name == "Mine")
+        #expect(s.dirtyChanges().routines.count == 1)
+        #expect(s.cursor == "5")
+    }
+
+    @Test func newerServerCopyWins() throws {
+        let s = try store()
+        var r = try #require(s.routines.first)
+        r.name = "Mine"
+        s.save(r)
+        var server = r
+        server.name = "From Claude"
+        server.updatedAt = Date().addingTimeInterval(60)
+        var c = Changes()
+        c.routines = [server]
+        s.applyPulled(c, cursor: nil)
+        #expect(s.routine(r.id)?.name == "From Claude")
+        #expect(s.dirtyChanges().isEmpty)
+    }
+
+    @Test func pushClearsOnlyWhatWasSent() throws {
+        let s = try store()
+        var r = try #require(s.routines.first)
+        r.name = "One"
+        s.save(r)
+        let sent = s.dirtyChanges()
+        r.name = "Two"
+        s.save(r) // edited again while the push was in flight
+        s.markPushed(sent)
+        #expect(s.dirtyChanges().routines.first?.name == "Two")
+    }
+
+    @Test func deleteIsATombstone() throws {
+        let s = try store()
+        let r = try #require(s.routines.first)
+        s.delete(routine: r.id)
+        #expect(s.routine(r.id) == nil)
+        #expect(s.dirtyChanges().routines.first?.deletedAt != nil)
+    }
+}
+
+@Suite struct SoundTests {
+    @Test func rendersEveryInstrument() throws {
+        let p = Pattern(notes: [Note(offset: 0, beats: 1), Note(offset: nil, beats: 0.5), Note(offset: 7, beats: 1)], tempoBPM: 120,
+                        ladder: Ladder(start: 48, end: 50, step: 1, direction: "up"), countIn: 2, prelude: "triad", preludeBeats: 1)
+        let x = try p.expand()
+        for inst in ["piano", "electric_piano", "soft_synth", "organ", "guitar", "unknown"] {
+            let s = Synth.render(x, instrument: inst)
+            #expect(s.count >= Int(x.seconds * Synth.sampleRate), "\(inst)")
+            let peak = s.map(abs).max() ?? 0
+            #expect(peak > 0.01 && peak <= 1, "\(inst) peak \(peak)")
+        }
+    }
+}

@@ -1,0 +1,159 @@
+import AuthenticationServices
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(LibraryStore.self) private var store
+    @Environment(API.self) private var api
+    @Environment(SyncService.self) private var sync
+    @Environment(\.dismiss) private var dismiss
+    @State private var nonce = API.makeNonce()
+    @State private var signInError: String?
+    #if DEBUG
+    @AppStorage("serverURL") private var serverURL = ""
+    #endif
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    NotePicker(title: "Lowest note", midi: setting(\.vocalLow))
+                    NotePicker(title: "Highest note", midi: setting(\.vocalHigh))
+                } header: {
+                    Text("Your range")
+                } footer: {
+                    Text("Claude keeps every exercise it writes inside this range, and Siren warns you when one leaves it.")
+                }
+                Section("Spoken cues") {
+                    VStack(alignment: .leading) {
+                        Text("Speaking speed")
+                        Slider(value: Binding(get: { store.settings.speechRate ?? 0.5 }, set: { v in
+                            var s = store.settings
+                            s.speechRate = v
+                            store.save(s)
+                        }), in: 0.3...0.65)
+                    }
+                    Text("For a more natural voice, download an Enhanced or Premium voice in iOS Settings → Accessibility → Spoken Content → Voices.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Section {
+                    if api.isSignedIn {
+                        NavigationLink("Connect Claude") { ConnectClaudeView() }
+                        LabeledContent("Synced", value: sync.lastSynced?.formatted(.relative(presentation: .named)) ?? "Not yet")
+                        if let e = sync.lastError { Text(e).font(.caption).foregroundStyle(.red) }
+                        Button("Sync now") { Task { await sync.sync() } }.disabled(sync.isSyncing)
+                        Button("Sign out", role: .destructive) { Task { await api.signOut() } }
+                    } else {
+                        SignInWithAppleButton(.signIn) { req in
+                            nonce = API.makeNonce()
+                            req.requestedScopes = []
+                            req.nonce = nonce.hashed
+                        } onCompletion: { result in
+                            Task { await finishSignIn(result) }
+                        }
+                        .frame(height: 48)
+                        #if DEBUG
+                        Button("Dev sign-in (local server)") {
+                            Task {
+                                do { try await api.signInDev(); await sync.sync() } catch { signInError = error.localizedDescription }
+                            }
+                        }
+                        #endif
+                        if let signInError { Text(signInError).font(.caption).foregroundStyle(.red) }
+                    }
+                } header: {
+                    Text("Account")
+                } footer: {
+                    Text("Signing in backs up your warm-ups, keeps your devices in step, and lets Claude build routines for you. Siren works fully without it.")
+                }
+                #if DEBUG
+                Section("Developer") {
+                    TextField("Server URL (blank for default)", text: $serverURL)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                    LabeledContent("Using", value: api.baseURL.absoluteString)
+                }
+                #endif
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+
+    private func setting(_ path: WritableKeyPath<Settings, Int>) -> Binding<Int> {
+        Binding(get: { store.settings[keyPath: path] }, set: { v in
+            var s = store.settings
+            s[keyPath: path] = v
+            if s.vocalLow >= s.vocalHigh { return }
+            store.save(s)
+            SyncService.shared.soon()
+        })
+    }
+
+    private func finishSignIn(_ result: Result<ASAuthorization, Error>) async {
+        switch result {
+        case .success(let auth):
+            guard let cred = auth.credential as? ASAuthorizationAppleIDCredential,
+                  let data = cred.identityToken, let token = String(data: data, encoding: .utf8) else {
+                signInError = "Apple didn't send a sign-in token. Try again."
+                return
+            }
+            do {
+                try await api.signInWithApple(identityToken: token, nonce: nonce.raw)
+                signInError = nil
+                await sync.sync()
+            } catch {
+                signInError = error.localizedDescription
+            }
+        case .failure(let error):
+            if (error as? ASAuthorizationError)?.code != .canceled { signInError = error.localizedDescription }
+        }
+    }
+}
+
+struct ConnectClaudeView: View {
+    @Environment(API.self) private var api
+    @State private var code: API.ConnectCode?
+    @State private var error: String?
+    @State private var disconnected = false
+
+    var body: some View {
+        Form {
+            Section {
+                Text("Claude can build and change your warm-ups: ask it for “a 10-minute routine for a rock gig” and it shows up here.")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("1. In Claude, open Settings → Connectors → Add custom connector.")
+                    Text("2. Paste this address:")
+                    Text(api.baseURL.appending(path: "mcp").absoluteString).font(.callout.monospaced()).textSelection(.enabled)
+                    Text("3. When Claude asks for a code, type the one below.")
+                }
+                .font(.callout)
+            }
+            Section {
+                if let code {
+                    Text(code.code.map(String.init).joined(separator: " "))
+                        .font(.system(size: 40, weight: .bold, design: .monospaced))
+                        .frame(maxWidth: .infinity)
+                        .textSelection(.enabled)
+                        .accessibilityLabel("Code \(code.code.map(String.init).joined(separator: " "))")
+                    Text("Works once, until \(code.expiresAt.formatted(date: .omitted, time: .shortened)).")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Button(code == nil ? "Get a code" : "Get a new code") {
+                    Task {
+                        do { code = try await api.connectCode(); error = nil } catch { self.error = error.localizedDescription }
+                    }
+                }
+                if let error { Text(error).font(.caption).foregroundStyle(.red) }
+            }
+            Section {
+                Button("Disconnect Claude", role: .destructive) {
+                    Task {
+                        do { try await api.disconnectClaude(); disconnected = true } catch { self.error = error.localizedDescription }
+                    }
+                }
+                if disconnected { Text("Claude can't reach your warm-ups any more.").font(.caption) }
+            }
+        }
+        .navigationTitle("Connect Claude")
+    }
+}

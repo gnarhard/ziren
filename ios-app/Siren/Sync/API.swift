@@ -1,0 +1,202 @@
+import CryptoKit
+import Foundation
+import Security
+
+/// The server's /api/v1, as contract/openapi.yaml describes it.
+@Observable
+final class API {
+    static let shared = API()
+
+    struct Tokens: Codable {
+        var accessToken: String
+        var refreshToken: String
+        var userID: String
+
+        enum CodingKeys: String, CodingKey {
+            case accessToken = "access_token", refreshToken = "refresh_token", userID = "user_id"
+        }
+    }
+
+    struct Failure: LocalizedError {
+        var status: Int
+        var code: String
+        var message: String
+        var errorDescription: String? { message }
+    }
+
+    private(set) var tokens: Tokens? = Keychain.load()
+    var isSignedIn: Bool { tokens != nil }
+
+    var baseURL: URL {
+        if let s = UserDefaults.standard.string(forKey: "serverURL"), !s.isEmpty, let u = URL(string: s) { return u }
+        let s = Bundle.main.object(forInfoDictionaryKey: "SirenServerURL") as? String ?? "https://siren.fly.dev"
+        return URL(string: s) ?? URL(string: "https://siren.fly.dev")!
+    }
+
+    // MARK: Sign-in
+
+    /// A random nonce for Sign in with Apple, and its SHA-256 for Apple's request.
+    static func makeNonce() -> (raw: String, hashed: String) {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        let raw = Data(bytes).base64EncodedString()
+        let hashed = SHA256.hash(data: Data(raw.utf8)).map { String(format: "%02x", $0) }.joined()
+        return (raw, hashed)
+    }
+
+    func signInWithApple(identityToken: String, nonce: String) async throws {
+        let t: Tokens = try await send("POST", "/api/v1/auth/apple", body: ["identity_token": identityToken, "nonce": nonce], auth: false)
+        setTokens(t)
+    }
+
+    #if DEBUG
+    func signInDev() async throws {
+        let t: Tokens = try await send("POST", "/api/v1/auth/dev", auth: false)
+        setTokens(t)
+    }
+    #endif
+
+    func signOut() async {
+        if let r = tokens?.refreshToken {
+            let _: Empty? = try? await send("POST", "/api/v1/auth/signout", body: ["refresh_token": r], auth: false)
+        }
+        setTokens(nil)
+    }
+
+    private func setTokens(_ t: Tokens?) {
+        tokens = t
+        Keychain.save(t)
+    }
+
+    private func refresh() async throws {
+        guard let r = tokens?.refreshToken else { throw Failure(status: 401, code: "signed_out", message: "Sign in first.") }
+        do {
+            let t: Tokens = try await send("POST", "/api/v1/auth/refresh", body: ["refresh_token": r], auth: false)
+            setTokens(t)
+        } catch let f as Failure where f.status == 401 {
+            setTokens(nil)
+            throw f
+        }
+    }
+
+    // MARK: Endpoints
+
+    func pull(since: String?) async throws -> PullResponse {
+        var path = "/api/v1/sync"
+        if let since, let q = since.addingPercentEncoding(withAllowedCharacters: .alphanumerics) { path += "?since=\(q)" }
+        return try await send("GET", path)
+    }
+
+    func push(_ c: Changes) async throws -> PushResponse {
+        try await send("POST", "/api/v1/sync", raw: try Wire.encoder().encode(c))
+    }
+
+    struct ConnectCode: Decodable {
+        var code: String
+        var expiresAt: Date
+        enum CodingKeys: String, CodingKey { case code, expiresAt = "expires_at" }
+    }
+
+    func connectCode() async throws -> ConnectCode { try await send("POST", "/api/v1/connect-codes") }
+
+    func disconnectClaude() async throws {
+        let _: Empty? = try await send("DELETE", "/api/v1/connections")
+    }
+
+    struct Upload: Decodable {
+        var exists: Bool
+        var uploadURL: URL?
+        var headers: [String: String]?
+        enum CodingKeys: String, CodingKey { case exists, uploadURL = "upload_url", headers }
+    }
+
+    func uploadBlob(_ file: URL, sha: String) async throws {
+        let data = try Data(contentsOf: file)
+        let u: Upload = try await send("POST", "/api/v1/blobs", body: ["sha256": sha, "size": data.count, "content_type": "audio/mp4"])
+        guard !u.exists, let url = u.uploadURL else { return }
+        var req = URLRequest(url: url)
+        req.httpMethod = "PUT"
+        for (k, v) in u.headers ?? [:] { req.setValue(v, forHTTPHeaderField: k) }
+        let (_, resp) = try await URLSession.shared.upload(for: req, from: data)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else {
+            throw Failure(status: (resp as? HTTPURLResponse)?.statusCode ?? 0, code: "upload_failed", message: "The recording didn't upload.")
+        }
+    }
+
+    func downloadBlob(sha: String, to file: URL) async throws {
+        struct Link: Decodable { var url: URL }
+        let link: Link = try await send("GET", "/api/v1/blobs/\(sha)")
+        let (tmp, resp) = try await URLSession.shared.download(from: link.url)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { return }
+        try? FileManager.default.removeItem(at: file)
+        try FileManager.default.moveItem(at: tmp, to: file)
+    }
+
+    // MARK: Plumbing
+
+    private struct Empty: Decodable {}
+    private struct ErrorBody: Decodable {
+        struct E: Decodable { var code: String; var message: String }
+        var error: E
+    }
+
+    private func send<T: Decodable>(_ method: String, _ path: String, body: [String: Any]? = nil, raw: Data? = nil,
+                                    auth: Bool = true, retried: Bool = false) async throws -> T {
+        var req = URLRequest(url: baseURL.appending(path: path.components(separatedBy: "?")[0]))
+        if let q = path.components(separatedBy: "?").dropFirst().first {
+            req.url = URL(string: req.url!.absoluteString + "?" + q)
+        }
+        req.httpMethod = method
+        req.timeoutInterval = 30
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let body {
+            req.httpBody = try JSONSerialization.data(withJSONObject: body)
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        } else if let raw {
+            req.httpBody = raw
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        if auth {
+            guard let t = tokens else { throw Failure(status: 401, code: "signed_out", message: "Sign in first.") }
+            req.setValue("Bearer \(t.accessToken)", forHTTPHeaderField: "Authorization")
+        }
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401, auth, !retried {
+            try await refresh()
+            return try await send(method, path, body: body, raw: raw, auth: auth, retried: true)
+        }
+        guard (200..<300).contains(status) else {
+            let e = try? JSONDecoder().decode(ErrorBody.self, from: data)
+            throw Failure(status: status, code: e?.error.code ?? "http_\(status)", message: e?.error.message ?? "The server answered \(status).")
+        }
+        if T.self == Empty?.self || data.isEmpty, let none = Empty?.none as? T { return none }
+        return try Wire.decoder().decode(T.self, from: data)
+    }
+}
+
+/// The sign-in tokens, in the Keychain, readable after first unlock so a
+/// warm-up started from the lock screen can still sync.
+enum Keychain {
+    private static let service = "com.gnarhard.siren"
+    private static let account = "tokens"
+
+    static func load() -> API.Tokens? {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                kSecAttrAccount as String: account, kSecReturnData as String: true]
+        var out: AnyObject?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        return try? JSONDecoder().decode(API.Tokens.self, from: data)
+    }
+
+    static func save(_ t: API.Tokens?) {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                kSecAttrAccount as String: account]
+        SecItemDelete(q as CFDictionary)
+        guard let t, let data = try? JSONEncoder().encode(t) else { return }
+        var add = q
+        add[kSecValueData as String] = data
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(add as CFDictionary, nil)
+    }
+}

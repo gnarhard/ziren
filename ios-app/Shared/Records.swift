@@ -1,0 +1,300 @@
+import Foundation
+
+// The synced records, exactly as contract/schema/records.schema.json describes
+// them. Change the contract first, then the Go types, then these.
+
+nonisolated enum Wire {
+    static let settingsID = "00000000-0000-0000-0000-000000000000"
+    static let categories = ["scale", "arpeggio", "lip_trill", "siren", "sustain", "staccato", "grit", "other"]
+    static let kinds = ["quick", "giggable", "full", "custom"]
+
+    static func formatter() -> ISO8601DateFormatter {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        f.timeZone = TimeZone(identifier: "UTC")
+        return f
+    }
+
+    /// Now, cut to whole milliseconds so it survives the trip through JSON.
+    static func now() -> Date {
+        Date(timeIntervalSince1970: (Date().timeIntervalSince1970 * 1000).rounded(.down) / 1000)
+    }
+
+    static func encoder() -> JSONEncoder {
+        let e = JSONEncoder()
+        e.outputFormatting = [.sortedKeys]
+        e.dateEncodingStrategy = .custom { date, enc in
+            var c = enc.singleValueContainer()
+            try c.encode(formatter().string(from: date))
+        }
+        return e
+    }
+
+    static func decoder() -> JSONDecoder {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .custom { dec in
+            let c = try dec.singleValueContainer()
+            let s = try c.decode(String.self)
+            if let date = formatter().date(from: s) { return date }
+            let plain = ISO8601DateFormatter()
+            if let date = plain.date(from: s) { return date }
+            throw DecodingError.dataCorruptedError(in: c, debugDescription: "not an RFC 3339 time: \(s)")
+        }
+        return d
+    }
+}
+
+/// Every synced record has an id and the time it last changed.
+nonisolated protocol Record: Codable, Identifiable, Equatable, Sendable {
+    var id: String { get }
+    var updatedAt: Date { get set }
+    var deletedAt: Date? { get set }
+}
+
+nonisolated struct Project: Record, Hashable {
+    var id: String
+    var updatedAt: Date
+    var deletedAt: Date?
+    var name: String
+    var color: String?
+    var sort: Int
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, color, sort
+        case updatedAt = "updated_at", deletedAt = "deleted_at"
+    }
+}
+
+nonisolated struct Step: Codable, Equatable, Hashable, Sendable {
+    var exerciseID: String
+    var repeatCount: Int?
+    var restSeconds: Double?
+    var tempoBPM: Double?
+    var ladderStart: Int?
+    var ladderEnd: Int?
+
+    var repeats: Int { max(1, repeatCount ?? 1) }
+
+    init(exerciseID: String, repeatCount: Int? = 1, restSeconds: Double? = 0) {
+        self.exerciseID = exerciseID
+        self.repeatCount = repeatCount
+        self.restSeconds = restSeconds
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case exerciseID = "exercise_id", repeatCount = "repeat_count", restSeconds = "rest_seconds"
+        case tempoBPM = "tempo_bpm", ladderStart = "ladder_start", ladderEnd = "ladder_end"
+    }
+}
+
+nonisolated struct Routine: Record, Hashable {
+    var id: String
+    var updatedAt: Date
+    var deletedAt: Date?
+    var projectID: String?
+    var name: String
+    var kind: String
+    var targetMinutes: Double?
+    var widgetPinned: Bool
+    var sort: Int
+    var origin: String?
+    var steps: [Step]
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, kind, sort, origin, steps
+        case updatedAt = "updated_at", deletedAt = "deleted_at", projectID = "project_id"
+        case targetMinutes = "target_minutes", widgetPinned = "widget_pinned"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+        deletedAt = try c.decodeIfPresent(Date.self, forKey: .deletedAt)
+        projectID = try c.decodeIfPresent(String.self, forKey: .projectID)
+        name = try c.decode(String.self, forKey: .name)
+        kind = try c.decode(String.self, forKey: .kind)
+        targetMinutes = try c.decodeIfPresent(Double.self, forKey: .targetMinutes)
+        widgetPinned = try c.decodeIfPresent(Bool.self, forKey: .widgetPinned) ?? false
+        sort = try c.decodeIfPresent(Int.self, forKey: .sort) ?? 0
+        origin = try c.decodeIfPresent(String.self, forKey: .origin)
+        steps = try c.decodeIfPresent([Step].self, forKey: .steps) ?? []
+    }
+
+    init(id: String = UUID().uuidString.lowercased(), name: String, kind: String = "custom", projectID: String? = nil,
+         steps: [Step] = [], sort: Int = 0) {
+        self.id = id
+        self.updatedAt = Wire.now()
+        self.name = name
+        self.kind = kind
+        self.projectID = projectID
+        self.steps = steps
+        self.sort = sort
+        self.widgetPinned = false
+        self.origin = "user"
+    }
+}
+
+nonisolated struct Note: Codable, Equatable, Hashable, Sendable {
+    /// Semitones above the key's root; nil is a rest.
+    var offset: Int?
+    var beats: Double
+
+    enum CodingKeys: String, CodingKey { case offset, beats }
+
+    init(offset: Int?, beats: Double) {
+        self.offset = offset
+        self.beats = beats
+    }
+
+    // offset is required on the wire but may be null, so encode it explicitly.
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        if let offset { try c.encode(offset, forKey: .offset) } else { try c.encodeNil(forKey: .offset) }
+        try c.encode(beats, forKey: .beats)
+    }
+}
+
+nonisolated struct Ladder: Codable, Equatable, Hashable, Sendable {
+    var start: Int
+    var end: Int
+    var step: Int
+    var direction: String
+}
+
+nonisolated struct Pattern: Codable, Equatable, Hashable, Sendable {
+    var notes: [Note]
+    var tempoBPM: Double
+    var ladder: Ladder
+    var countIn: Int?
+    var prelude: String?
+    var preludeBeats: Double?
+    var restBeats: Double?
+    var gate: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case notes, ladder, prelude, gate
+        case tempoBPM = "tempo_bpm", countIn = "count_in", preludeBeats = "prelude_beats", restBeats = "rest_beats"
+    }
+}
+
+nonisolated struct Cue: Codable, Equatable, Hashable, Sendable {
+    var text: String
+    var audioSHA256: String?
+    var audioMS: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case text, audioSHA256 = "audio_sha256", audioMS = "audio_ms"
+    }
+}
+
+nonisolated struct Exercise: Record, Hashable {
+    var id: String
+    var updatedAt: Date
+    var deletedAt: Date?
+    var name: String
+    var category: String
+    var tags: [String]?
+    var instrumentID: String
+    var origin: String?
+    var pattern: Pattern
+    var cue: Cue
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, category, tags, origin, pattern, cue
+        case updatedAt = "updated_at", deletedAt = "deleted_at", instrumentID = "instrument_id"
+    }
+}
+
+nonisolated struct Settings: Record {
+    var id: String = Wire.settingsID
+    var updatedAt: Date = .distantPast
+    var deletedAt: Date?
+    var vocalLow: Int = 45
+    var vocalHigh: Int = 71
+    var voiceID: String?
+    var speechRate: Double? = 0.5
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case updatedAt = "updated_at", deletedAt = "deleted_at", vocalLow = "vocal_low", vocalHigh = "vocal_high"
+        case voiceID = "voice_id", speechRate = "speech_rate"
+    }
+}
+
+/// The body of a push, and most of a pull.
+nonisolated struct Changes: Codable, Sendable, Equatable {
+    var projects: [Project] = []
+    var routines: [Routine] = []
+    var exercises: [Exercise] = []
+    var settings: [Settings] = []
+
+    var isEmpty: Bool { projects.isEmpty && routines.isEmpty && exercises.isEmpty && settings.isEmpty }
+    var count: Int { projects.count + routines.count + exercises.count + settings.count }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        projects = try c.decodeIfPresent([Project].self, forKey: .projects) ?? []
+        routines = try c.decodeIfPresent([Routine].self, forKey: .routines) ?? []
+        exercises = try c.decodeIfPresent([Exercise].self, forKey: .exercises) ?? []
+        settings = try c.decodeIfPresent([Settings].self, forKey: .settings) ?? []
+    }
+}
+
+nonisolated struct PullResponse: Decodable, Sendable {
+    var changes: Changes
+    var cursor: String
+    var hasMore: Bool
+
+    enum CodingKeys: String, CodingKey { case cursor, hasMore = "has_more" }
+
+    init(from decoder: Decoder) throws {
+        changes = try Changes(from: decoder)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        cursor = try c.decode(String.self, forKey: .cursor)
+        hasMore = try c.decodeIfPresent(Bool.self, forKey: .hasMore) ?? false
+    }
+}
+
+nonisolated struct PushResponse: Decodable, Sendable {
+    struct Rejected: Decodable, Sendable {
+        var type: String
+        var id: String
+        var reason: String
+        var message: String?
+    }
+    var accepted: Int
+    var rejected: [Rejected]
+}
+
+/// The seed library: contract/seed/library.json.
+nonisolated struct Library: Decodable, Sendable {
+    var version: Int
+    var projects: [Project]
+    var routines: [Routine]
+    var exercises: [Exercise]
+}
+
+nonisolated struct Instrument: Decodable, Sendable, Hashable, Identifiable {
+    var id: String
+    var name: String
+    var gmProgram: Int
+
+    enum CodingKeys: String, CodingKey { case id, name, gmProgram = "gm_program" }
+}
+
+nonisolated struct Template: Decodable, Sendable, Identifiable {
+    var id: String
+    var name: String
+    var category: String
+    var cue: String
+    var pattern: Pattern
+}
+
+nonisolated struct Catalog: Decodable, Sendable {
+    var version: Int
+    var instruments: [Instrument]
+    var templates: [Template]
+}

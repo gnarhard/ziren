@@ -1,0 +1,34 @@
+{
+  "description": "A delete is a record with deleted_at set; it comes back on pull so other devices drop it. Pulling from the last cursor returns only what changed after it.",
+  "steps": [
+    {
+      "push": {
+        "projects": [
+          { "id": "22222222-2222-4222-8222-222222222222", "updated_at": "2026-12-02T08:00:00.000Z", "deleted_at": null, "name": "Tour", "color": "#3366FF", "sort": 0 },
+          { "id": "33333333-3333-4333-8333-333333333333", "updated_at": "2026-12-02T08:00:00.000Z", "deleted_at": null, "name": "Solo", "color": "#33AA66", "sort": 1 }
+        ]
+      },
+      "expect": { "accepted": 2, "rejected": [] }
+    },
+    {
+      "pull": { "since": null },
+      "expect": { "projects": ["22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"], "has_more": false }
+    },
+    {
+      "push": {
+        "projects": [
+          { "id": "33333333-3333-4333-8333-333333333333", "updated_at": "2026-12-02T09:00:00.000Z", "deleted_at": "2026-12-02T09:00:00.000Z", "name": "Solo", "color": "#33AA66", "sort": 1 }
+        ]
+      },
+      "expect": { "accepted": 1, "rejected": [] }
+    },
+    {
+      "pull": { "since": "last" },
+      "expect": { "projects": ["33333333-3333-4333-8333-333333333333"], "deleted": ["33333333-3333-4333-8333-333333333333"], "has_more": false }
+    },
+    {
+      "pull": { "since": "last" },
+      "expect": { "projects": [], "has_more": false }
+    }
+  ]
+}

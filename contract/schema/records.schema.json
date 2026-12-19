@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siren.gnarhard.com/contract/records.schema.json",
+  "title": "Siren synced records",
+  "description": "Every record that syncs between the app and the server. See contract/README.md for the rules behind each field.",
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "midi": { "type": "integer", "minimum": 0, "maximum": 127 },
+    "origin": { "enum": ["seed", "user", "claude"] },
+    "base": {
+      "type": "object",
+      "required": ["id", "updated_at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "updated_at": { "$ref": "#/$defs/timestamp" },
+        "deleted_at": { "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] }
+      }
+    },
+    "note": {
+      "type": "object",
+      "required": ["beats"],
+      "properties": {
+        "offset": { "oneOf": [{ "type": "integer", "minimum": -24, "maximum": 36 }, { "type": "null" }] },
+        "beats": { "type": "number", "exclusiveMinimum": 0, "maximum": 32 }
+      }
+    },
+    "ladder": {
+      "type": "object",
+      "required": ["start", "end", "step", "direction"],
+      "properties": {
+        "start": { "$ref": "#/$defs/midi" },
+        "end": { "$ref": "#/$defs/midi" },
+        "step": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "direction": { "enum": ["up", "down", "up_down"] }
+      }
+    },
+    "pattern": {
+      "type": "object",
+      "required": ["notes", "tempo_bpm", "ladder"],
+      "properties": {
+        "notes": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "#/$defs/note" } },
+        "tempo_bpm": { "type": "number", "minimum": 30, "maximum": 240 },
+        "ladder": { "$ref": "#/$defs/ladder" },
+        "count_in": { "type": "integer", "minimum": 0, "maximum": 8, "default": 0 },
+        "prelude": { "enum": ["none", "root", "fifth", "triad"], "default": "none" },
+        "prelude_beats": { "type": "number", "minimum": 0, "maximum": 8, "default": 0 },
+        "rest_beats": { "type": "number", "minimum": 0, "maximum": 16, "default": 0 },
+        "gate": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.95 }
+      }
+    },
+    "cue": {
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "audio_sha256": { "oneOf": [{ "type": "string", "pattern": "^[0-9a-f]{64}$" }, { "type": "null" }] },
+        "audio_ms": { "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["exercise_id"],
+      "properties": {
+        "exercise_id": { "$ref": "#/$defs/uuid" },
+        "repeat_count": { "type": "integer", "minimum": 1, "maximum": 10, "default": 1 },
+        "rest_seconds": { "type": "number", "minimum": 0, "maximum": 300, "default": 0 },
+        "tempo_bpm": { "oneOf": [{ "type": "number", "minimum": 30, "maximum": 240 }, { "type": "null" }] },
+        "ladder_start": { "oneOf": [{ "$ref": "#/$defs/midi" }, { "type": "null" }] },
+        "ladder_end": { "oneOf": [{ "$ref": "#/$defs/midi" }, { "type": "null" }] }
+      }
+    },
+    "project": {
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "default": "#E0457B" },
+        "sort": { "type": "integer", "default": 0 }
+      }
+    },
+    "routine": {
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "type": "object",
+      "required": ["name", "kind", "steps"],
+      "properties": {
+        "project_id": { "oneOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kind": { "enum": ["quick", "giggable", "full", "custom"] },
+        "target_minutes": { "oneOf": [{ "type": "number", "minimum": 1, "maximum": 120 }, { "type": "null" }] },
+        "widget_pinned": { "type": "boolean", "default": false },
+        "sort": { "type": "integer", "default": 0 },
+        "origin": { "$ref": "#/$defs/origin" },
+        "steps": { "type": "array", "maxItems": 60, "items": { "$ref": "#/$defs/step" } }
+      }
+    },
+    "exercise": {
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "type": "object",
+      "required": ["name", "category", "instrument_id", "pattern", "cue"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "enum": ["scale", "arpeggio", "lip_trill", "siren", "sustain", "staccato", "grit", "other"] },
+        "tags": { "type": "array", "maxItems": 12, "items": { "type": "string", "maxLength": 30 } },
+        "instrument_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "origin": { "$ref": "#/$defs/origin" },
+        "pattern": { "$ref": "#/$defs/pattern" },
+        "cue": { "$ref": "#/$defs/cue" }
+      }
+    },
+    "settings": {
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "type": "object",
+      "properties": {
+        "id": { "const": "00000000-0000-0000-0000-000000000000" },
+        "vocal_low": { "$ref": "#/$defs/midi", "default": 45 },
+        "vocal_high": { "$ref": "#/$defs/midi", "default": 71 },
+        "voice_id": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+        "speech_rate": { "type": "number", "minimum": 0.3, "maximum": 0.7, "default": 0.5 }
+      }
+    },
+    "changes": {
+      "type": "object",
+      "properties": {
+        "projects": { "type": "array", "items": { "$ref": "#/$defs/project" } },
+        "routines": { "type": "array", "items": { "$ref": "#/$defs/routine" } },
+        "exercises": { "type": "array", "items": { "$ref": "#/$defs/exercise" } },
+        "settings": { "type": "array", "maxItems": 1, "items": { "$ref": "#/$defs/settings" } }
+      }
+    },
+    "pull_response": {
+      "allOf": [{ "$ref": "#/$defs/changes" }],
+      "type": "object",
+      "required": ["cursor", "has_more"],
+      "properties": {
+        "cursor": { "type": "string" },
+        "has_more": { "type": "boolean" }
+      }
+    },
+    "push_request": { "$ref": "#/$defs/changes" },
+    "push_response": {
+      "type": "object",
+      "required": ["accepted", "rejected"],
+      "properties": {
+        "accepted": { "type": "integer", "minimum": 0 },
+        "rejected": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "id", "reason"],
+            "properties": {
+              "type": { "enum": ["project", "routine", "exercise", "settings"] },
+              "id": { "$ref": "#/$defs/uuid" },
+              "reason": { "enum": ["stale", "invalid"] },
+              "message": { "type": "string" },
+              "current": { "type": ["object", "null"] }
+            }
+          }
+        }
+      }
+    }
+  }
+}
