@@ -23,7 +23,6 @@ import (
 const (
 	maxBody      = 4 << 20
 	maxPushItems = 2000
-	maxAudio     = 5 << 20
 	uploadLife   = 15 * time.Minute
 	downloadLife = time.Hour
 )
@@ -327,9 +326,14 @@ func (a *API) push(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-var audioTypes = map[string]bool{"audio/mp4": true, "audio/x-m4a": true, "audio/m4a": true, "audio/aac": true}
-
-func blobKey(user, sha string) string { return "users/" + user + "/blobs/" + sha + ".m4a" }
+// blobKey is where a singer's file lives in R2: .mp4 for video, .m4a for audio.
+func blobKey(user, sha, contentType string) string {
+	ext := ".m4a"
+	if contentType == "video/mp4" {
+		ext = ".mp4"
+	}
+	return "users/" + user + "/blobs/" + sha + ext
+}
 
 func (a *API) newBlob(w http.ResponseWriter, r *http.Request) {
 	if !a.Bucket.Configured() {
@@ -344,19 +348,20 @@ func (a *API) newBlob(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
+	limit, allowed := contract.MediaLimit(in.ContentType)
 	switch {
 	case !contract.ValidSHA256(in.SHA256):
 		Error(w, http.StatusBadRequest, "bad_sha256", "sha256 must be 64 lowercase hex characters.")
 		return
-	case in.Size <= 0 || in.Size > maxAudio:
-		Error(w, http.StatusBadRequest, "bad_size", "Recordings must be between 1 byte and 5 MB.")
+	case !allowed:
+		Error(w, http.StatusBadRequest, "bad_type", "content_type must be audio/mp4 or video/mp4.")
 		return
-	case !audioTypes[in.ContentType]:
-		Error(w, http.StatusBadRequest, "bad_type", "content_type must be audio/mp4 (AAC in .m4a).")
+	case in.Size <= 0 || in.Size > limit:
+		Error(w, http.StatusBadRequest, "bad_size", "Files must be between 1 byte and 25 MB for audio or 200 MB for video.")
 		return
 	}
 	ctx, user := r.Context(), User(r.Context())
-	key := blobKey(user, in.SHA256)
+	key := blobKey(user, in.SHA256, in.ContentType)
 	if has, err := a.Store.HasBlob(ctx, user, in.SHA256); err != nil {
 		a.fail(w, r, err)
 		return
@@ -390,14 +395,15 @@ func (a *API) getBlob(w http.ResponseWriter, r *http.Request) {
 	}
 	sha := r.PathValue("sha256")
 	user := User(r.Context())
-	if has, err := a.Store.HasBlob(r.Context(), user, sha); err != nil {
+	contentType, has, err := a.Store.BlobType(r.Context(), user, sha)
+	if err != nil {
 		a.fail(w, r, err)
 		return
 	} else if !has || !contract.ValidSHA256(sha) {
-		Error(w, http.StatusNotFound, "not_found", "There is no recording with that hash.")
+		Error(w, http.StatusNotFound, "not_found", "There is no file with that hash.")
 		return
 	}
-	u, err := a.Bucket.Presign(http.MethodGet, blobKey(user, sha), downloadLife, "", 0)
+	u, err := a.Bucket.Presign(http.MethodGet, blobKey(user, sha, contentType), downloadLife, "", 0)
 	if err != nil {
 		a.fail(w, r, err)
 		return

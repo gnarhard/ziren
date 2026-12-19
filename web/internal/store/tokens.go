@@ -190,6 +190,17 @@ func (s *Store) AddBlob(ctx context.Context, user, sha, contentType string, size
 	return err
 }
 
+// BlobType is the content type the singer's file was uploaded with, and
+// whether they have it at all.
+func (s *Store) BlobType(ctx context.Context, user, sha string) (string, bool, error) {
+	var ct string
+	err := s.db.QueryRowContext(ctx, `SELECT content_type FROM blobs WHERE user_id = ? AND sha256 = ?`, user, sha).Scan(&ct)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return ct, err == nil, err
+}
+
 // HasBlob reports whether the singer has this audio file.
 func (s *Store) HasBlob(ctx context.Context, user, sha string) (bool, error) {
 	var n int
