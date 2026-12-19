@@ -1,4 +1,4 @@
-# ios-app: rules for the Swift side
+# ios: rules for the Swift side
 
 Read the root `CLAUDE.md` first. These rules add to it.
 
@@ -40,5 +40,5 @@ Read the root `CLAUDE.md` first. These rules add to it.
 ## Releasing to TestFlight
 
 - Run `make ios-release`. It bumps `CURRENT_PROJECT_VERSION` in project.yml, runs the tests, archives, exports a signed IPA and uploads it with `xcrun altool`. Commit the project.yml bump afterwards. `ARGS="--no-bump"` re-uploads the current build number; `ARGS="--skip-tests"` skips the tests.
-- It needs `APPLE_ID` and `APPLE_APP_SPECIFIC_PASSWORD` in `ios-app/.release-env` (gitignored) or the shell. The script stops before any build step if either is missing.
+- It needs `APPLE_ID` and `APPLE_APP_SPECIFIC_PASSWORD` in `ios/.release-env` (gitignored) or the shell. The script stops before any build step if either is missing.
 - Never upload with `xcodebuild -exportArchive` and `destination: upload`, and never with Xcode's account sign-in. On this team that path always fails at its upload-account step with `Unexpected nil property at path: 'Actor/relationships/providerId'`, and signing out and back in doesn't help. altool skips that sign-in. The gigabull and tipelodeon release scripts upload the same way.

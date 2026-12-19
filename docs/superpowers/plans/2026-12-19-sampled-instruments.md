@@ -35,10 +35,10 @@
 ### Task 1: Trimmed sound bank
 
 **Files:**
-- Create: `ios-app/scripts/trim_sf2.py`
-- Create: `ios-app/Ziren/Resources/Sounds/Ziren.sf2` (generated once, checked in)
-- Create: `ios-app/Ziren/Resources/Sounds/README.md`
-- Create: `ios-app/Ziren/Resources/Sounds/LICENSE.txt`
+- Create: `ios/scripts/trim_sf2.py`
+- Create: `ios/Ziren/Resources/Sounds/Ziren.sf2` (generated once, checked in)
+- Create: `ios/Ziren/Resources/Sounds/README.md`
+- Create: `ios/Ziren/Resources/Sounds/LICENSE.txt`
 
 **Interfaces:**
 - Produces: bundle resource `Ziren.sf2` (melodic bank 0, presets 0, 4, 16, 24, 89) and `LICENSE.txt`, both found with `Bundle.main.url(forResource:withExtension:)`. XcodeGen adds both as resources through `path: Ziren`.
@@ -49,7 +49,7 @@ Get `MuseScore_General.sf2` (v0.2) from MuseScore's mirror: `https://ftp.osuosl.
 
 - [ ] **Step 2: Write `trim_sf2.py`**
 
-Usage: `python3 -I ios-app/scripts/trim_sf2.py SRC.sf2 OUT.sf2 0:0 0:4 0:16 0:24 0:89`, where each argument is `bank:preset`. Stdlib only (`struct`).
+Usage: `python3 -I ios/scripts/trim_sf2.py SRC.sf2 OUT.sf2 0:0 0:4 0:16 0:24 0:89`, where each argument is `bank:preset`. Stdlib only (`struct`).
 
 Algorithm:
 1. Parse the RIFF `sfbk`: `INFO`, `sdta` (`smpl`, optional `sm24`), and `pdta` (`phdr pbag pmod pgen inst ibag imod igen shdr`).
@@ -62,7 +62,7 @@ Print each kept preset's name and the output size.
 
 - [ ] **Step 3: Generate and check the bank**
 
-Run the script into `ios-app/Ziren/Resources/Sounds/Ziren.sf2`.
+Run the script into `ios/Ziren/Resources/Sounds/Ziren.sf2`.
 Expected: five presets printed (a piano, an electric piano, an organ, a nylon guitar, a warm pad), size ≤ 40 MB.
 If it's over 40 MB, stop and report the size. Don't drop layers without the owner's say.
 
@@ -73,7 +73,7 @@ README: the source URL, version, sha256 and size, the license, the exact trim co
 - [ ] **Step 5: Commit**
 
 ```bash
-git add ios-app/scripts/trim_sf2.py ios-app/Ziren/Resources/Sounds
+git add ios/scripts/trim_sf2.py ios/Ziren/Resources/Sounds
 git commit -m "feat(ios): add a trimmed MIT sound bank for the five sounds"
 ```
 
@@ -82,12 +82,12 @@ git commit -m "feat(ios): add a trimmed MIT sound bank for the five sounds"
 ### Task 2: Render from the bank, fall back to the synth
 
 **Files:**
-- Create: `ios-app/Ziren/Playback/SampleBank.swift`
-- Create: `ios-app/Ziren/Playback/Sound.swift`
-- Modify: `ios-app/Ziren/Playback/Synth.swift` (sample rate; expose clicks)
-- Modify: `ios-app/Ziren/Playback/Player.swift:211-227` (`render` calls `Sound.render`)
-- Modify: `ios-app/Ziren/Playback/Pitch.swift:178-197` (range tone from `Sound.tone`)
-- Modify: `ios-app/ZirenTests/ContractTests.swift` (`SoundTests`, `PitchTests.findsPianoPitch`)
+- Create: `ios/Ziren/Playback/SampleBank.swift`
+- Create: `ios/Ziren/Playback/Sound.swift`
+- Modify: `ios/Ziren/Playback/Synth.swift` (sample rate; expose clicks)
+- Modify: `ios/Ziren/Playback/Player.swift:211-227` (`render` calls `Sound.render`)
+- Modify: `ios/Ziren/Playback/Pitch.swift:178-197` (range tone from `Sound.tone`)
+- Modify: `ios/ZirenTests/ContractTests.swift` (`SoundTests`, `PitchTests.findsPianoPitch`)
 - Modify: `docs/spec.md` (the departure row and the voices line under "Built")
 
 **Interfaces:**
@@ -166,7 +166,7 @@ Build to the simulator with `make ios-build` and run it. Play the Quick routine 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add ios-app/Ziren/Playback ios-app/ZirenTests/ContractTests.swift docs/spec.md
+git add ios/Ziren/Playback ios/ZirenTests/ContractTests.swift docs/spec.md
 git commit -m "feat(ios): play sounds from the sample bank, synth as fallback"
 ```
 
@@ -175,11 +175,11 @@ git commit -m "feat(ios): play sounds from the sample bank, synth as fallback"
 ### Task 3: Hear a sound before picking it; credits
 
 **Files:**
-- Modify: `ios-app/Ziren/Playback/Player.swift` (add `previewSound`)
-- Modify: `ios-app/Ziren/Views/ExerciseViews.swift:77-79` (button next to the "Sound" picker)
-- Modify: `ios-app/Ziren/Views/SettingsView.swift` (a "Credits" row)
-- Create: `ios-app/Ziren/Views/CreditsView.swift`
-- Test: `ios-app/ZirenTests/ContractTests.swift` (`SoundTests.previewPhrase`)
+- Modify: `ios/Ziren/Playback/Player.swift` (add `previewSound`)
+- Modify: `ios/Ziren/Views/ExerciseViews.swift:77-79` (button next to the "Sound" picker)
+- Modify: `ios/Ziren/Views/SettingsView.swift` (a "Credits" row)
+- Create: `ios/Ziren/Views/CreditsView.swift`
+- Test: `ios/ZirenTests/ContractTests.swift` (`SoundTests.previewPhrase`)
 
 **Interfaces:**
 - Consumes: `Sound.render` from Task 2.
@@ -213,6 +213,6 @@ On the simulator, tap the speaker for each of the five sounds; each plays its ph
 - [ ] **Step 5: Commit**
 
 ```bash
-git add ios-app/Ziren/Playback/Player.swift ios-app/Ziren/Views ios-app/ZirenTests/ContractTests.swift
+git add ios/Ziren/Playback/Player.swift ios/Ziren/Views ios/ZirenTests/ContractTests.swift
 git commit -m "feat(ios): hear a sound before picking it, credit the sample bank"
 ```

@@ -2,7 +2,7 @@
 
 ## Why
 
-The five sounds are synthesized on the phone (`ios-app/Ziren/Playback/Synth.swift`) and sound thin. A singer pitching to them wants something that sounds like a real instrument. Some singers want the best sound there is and are glad to download a big file for it; that's their choice. This reverses the "SoundFont instruments" departure in `docs/spec.md`.
+The five sounds are synthesized on the phone (`ios/Ziren/Playback/Synth.swift`) and sound thin. A singer pitching to them wants something that sounds like a real instrument. Some singers want the best sound there is and are glad to download a big file for it; that's their choice. This reverses the "SoundFont instruments" departure in `docs/spec.md`.
 
 ## Goals
 
@@ -75,7 +75,7 @@ The builder reads each license before uploading. If a license forbids redistribu
 - Upload each bank once as `sound-banks/<sha256>.sf2`, `Content-Type: application/octet-stream`, then check the hash after upload.
 - Keep each bank's source URL, version, sha256 and license in `contract/seed/SOUND_BANKS.md`.
 
-### App (`ios-app/`)
+### App (`ios/`)
 
 - **Rendering.** A `SampleBank` actor holds one `AVAudioEngine` in offline manual-rendering mode with an `AVAudioUnitSampler`. It renders an `Expansion`'s note events to `[Float]` at 44.1 kHz. It reloads the instrument only when the bank file or preset changes, so a routine pays the load once per sound. The count-in click stays synthesized. `Synth.sampleRate` goes to 44.1 kHz.
 - **Choice.** A device-local map from instrument id to bank id, in the App Group's `UserDefaults`, so intents and widgets that start playback see the same choice. Default: `builtin` for every sound.

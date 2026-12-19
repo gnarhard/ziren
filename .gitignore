@@ -9,11 +9,11 @@
 /web/*.db-*
 /web/.env
 
-# Xcode (ios-app/)
-/ios-app/Ziren.xcodeproj/
-/ios-app/build/
-/ios-app/DerivedData/
-/ios-app/.release-env
+# Xcode (ios/)
+/ios/Ziren.xcodeproj/
+/ios/build/
+/ios/DerivedData/
+/ios/.release-env
 xcuserdata/
 *.xcuserstate
 

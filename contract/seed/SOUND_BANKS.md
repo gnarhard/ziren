@@ -8,13 +8,13 @@ The five sounds are the catalog's GM programs: 0 piano, 4 electric piano, 16 org
 
 ## builtin (in the app)
 
-Not a download. Meant to ship in the app as `ios-app/Ziren/Resources/Sounds/Ziren.sf2`, cut down from MuseScore General v0.2 with `ios-app/scripts/trim_sf2.py`. The app plays it when the file is in the bundle and falls back to its synth when it isn't, so adding the file needs no code change.
+Not a download. Meant to ship in the app as `ios/Ziren/Resources/Sounds/Ziren.sf2`, cut down from MuseScore General v0.2 with `ios/scripts/trim_sf2.py`. The app plays it when the file is in the bundle and falls back to its synth when it isn't, so adding the file needs no code change.
 
 | | |
 |---|---|
 | Source | MuseScore General v0.2 (see `musescore_general`) |
-| Command | `python3 -I ios-app/scripts/trim_sf2.py MuseScore_General.sf2 ios-app/Ziren/Resources/Sounds/Ziren.sf2 0:0 0:4 0:16 0:24 0:89` |
-| License | MIT (`ios-app/Ziren/Resources/Sounds/licenses/musescore_general.txt`) |
+| Command | `python3 -I ios/scripts/trim_sf2.py MuseScore_General.sf2 ios/Ziren/Resources/Sounds/Ziren.sf2 0:0 0:4 0:16 0:24 0:89` |
+| License | MIT (`ios/Ziren/Resources/Sounds/licenses/musescore_general.txt`) |
 | Attribution | Instrument sounds from MuseScore General by Frank Wen, Michael Cowgill and S. Christian Collins. MIT license. |
 | Presets | `0:0` Grand Piano, `0:4` Tine Electric Piano, `0:16` Drawbar Organ, `0:24` Nylon String Guitar, `0:89` Warm Pad |
 
@@ -37,7 +37,7 @@ Until then the app ships with no built-in bank, and a sound with no downloaded b
 | Size | 215,614,036 bytes |
 | License | MIT (FluidR3 by Frank Wen; FluidR3Mono by Michael Cowgill; MuseScore General by S. Christian Collins) |
 | Attribution | MuseScore General by S. Christian Collins, based on FluidR3Mono by Michael Cowgill and FluidR3 by Frank Wen. Temple Blocks by Ethan Winer; Drumline Cymbals by Michael Schorsch. MIT license. |
-| License text | `ios-app/Ziren/Resources/Sounds/licenses/musescore_general.txt` |
+| License text | `ios/Ziren/Resources/Sounds/licenses/musescore_general.txt` |
 | Redistribution | Allowed. MIT permits copying and distributing, in an app or from our server, as long as the copyright and permission notice go with it. The license file also says its acknowledgements and copyright notices must be included in any derivative work, so the Credits screen shows the file in full. |
 
 | GM | Preset | Name |
@@ -61,7 +61,7 @@ Other presets at these program numbers: `8:0` Mellow Grand Piano, `128:0` Standa
 | Size | 148,398,306 bytes |
 | License | MIT |
 | Attribution | Fluid (R3) SoundFont, copyright (c) 2000-2002, 2008 Frank Wen. MIT license. |
-| License text | `ios-app/Ziren/Resources/Sounds/licenses/fluidr3_gm.txt` |
+| License text | `ios/Ziren/Resources/Sounds/licenses/fluidr3_gm.txt` |
 | Redistribution | Allowed, with the copyright and permission notice. |
 
 | GM | Preset | Name |
@@ -85,7 +85,7 @@ Other presets at these program numbers: `128:0` Standard; `8:4` Detuned EP 1, `1
 | Size | 32,319,396 bytes |
 | License | GeneralUser GS License v2.0 |
 | Attribution | GeneralUser GS by S. Christian Collins. |
-| License text | `ios-app/Ziren/Resources/Sounds/licenses/generaluser_gs.txt` |
+| License text | `ios/Ziren/Resources/Sounds/licenses/generaluser_gs.txt` |
 | Redistribution | Allowed. The license says "Please feel free to use it in your software projects, and to modify the SoundFont bank or its packaging to suit your needs", and asks sites not to link to the author's download files but to "provide your own local copy instead", which is what serving it from our bucket does. Caveat, in the license itself: the author can't be 100% sure where every sample came from, though none came from commercial packages, and he has had no complaint since 2000. |
 
 | GM | Preset | Name |
@@ -111,7 +111,7 @@ One sample header is slightly off: "Orchestra Hit-2xt" has its loop end one poin
 | Size | 1,266,462,334 bytes (1.18 GiB, 16-bit, 960 samples) |
 | License | Creative Commons Attribution 3.0 Unported (CC BY 3.0) |
 | Attribution | Salamander Grand Piano by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). SF2 version by the FreePats project. |
-| License text | `ios-app/Ziren/Resources/Sounds/licenses/salamander_grand.txt`: the archive's `readme.txt`, then the CC BY 3.0 legal code from https://creativecommons.org/licenses/by/3.0/legalcode.txt |
+| License text | `ios/Ziren/Resources/Sounds/licenses/salamander_grand.txt`: the archive's `readme.txt`, then the CC BY 3.0 legal code from https://creativecommons.org/licenses/by/3.0/legalcode.txt |
 | Redistribution | Allowed. CC BY 3.0 lets anyone copy and redistribute the work, commercially too, if they credit the author and title, give the license or its URI with every copy, keep notices intact and add no terms or DRM that limit the recipient's rights. Serving the unchanged file from our bucket, with the license shown in Credits, meets that. It is a download, not part of the app bundle, so App Store DRM never wraps it. |
 
 | GM | Preset | Name |

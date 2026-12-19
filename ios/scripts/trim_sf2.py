@@ -2,7 +2,7 @@
 """Trim a SoundFont 2 bank down to a few presets.
 
 Usage:
-    python3 -I ios-app/scripts/trim_sf2.py SRC.sf2 OUT.sf2 0:0 0:4 0:16 0:24 0:89
+    python3 -I ios/scripts/trim_sf2.py SRC.sf2 OUT.sf2 0:0 0:4 0:16 0:24 0:89
 
 Each argument after the paths is bank:preset. The script keeps those presets,
 the instruments they use, the samples those instruments use and the stereo

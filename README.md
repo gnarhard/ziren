@@ -10,7 +10,7 @@ Claude can build routines too. Connect Ziren as a custom connector, ask for "a 7
 |---|---|
 | [`contract/`](contract/README.md) | How the app and server talk: OpenAPI, record schema, the seed library, golden fixtures |
 | [`web/`](web/README.md) | Go server: sync API, recorded cues in R2, MCP server for Claude. SQLite on Fly.io |
-| `ios-app/` | SwiftUI app, widgets and App Intents. The Xcode project comes from `project.yml` via XcodeGen |
+| `ios/` | SwiftUI app, widgets and App Intents. The Xcode project comes from `project.yml` via XcodeGen |
 | [`docs/spec.md`](docs/spec.md) | What we're building, and where it differs from the original spec |
 
 The starting library comes from *Vocal Warmups v12*. It has 14 exercises, arranged as three routines:
@@ -26,7 +26,7 @@ You need Go 1.27, Xcode 27 and XcodeGen (`brew install xcodegen`).
 ```sh
 make test          # contract check, Go tests, iOS tests on the simulator
 make web-run       # local server on :8080 with a test sign-in
-make ios-project   # then open ios-app/Ziren.xcodeproj
+make ios-project   # then open ios/Ziren.xcodeproj
 ```
 
 Run the Debug app against the local server with the launch argument `-ZirenDevSync YES`.

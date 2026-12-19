@@ -15,7 +15,7 @@
 # however often the account is signed out and back in. altool doesn't use
 # that session, and it is how the gigabull and tipelodeon releases upload.
 #
-# Setup, once: ios-app/.release-env (gitignored), sourced by this script:
+# Setup, once: ios/.release-env (gitignored), sourced by this script:
 #   APPLE_ID="you@example.com"
 #   APPLE_APP_SPECIFIC_PASSWORD="xxxx-xxxx-xxxx-xxxx"   # appleid.apple.com > Sign-In and Security
 # Or export both in your shell.

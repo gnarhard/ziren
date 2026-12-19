@@ -1,6 +1,6 @@
 # The contract
 
-Everything the Go server (`web/`) and the iOS app (`ios-app/`) must agree on lives here. Neither side may change a shape, a rule or a number in this folder without changing the other side in the same commit.
+Everything the Go server (`web/`) and the iOS app (`ios/`) must agree on lives here. Neither side may change a shape, a rule or a number in this folder without changing the other side in the same commit.
 
 | File | What it fixes |
 | --- | --- |
@@ -13,7 +13,7 @@ Everything the Go server (`web/`) and the iOS app (`ios-app/`) must agree on liv
 | `fixtures/sync/*.json` | Golden sync scenarios: pushes and pulls in order, with what each must return |
 | `fixtures/sound_banks/*.json` | A sound bank download answer, as the app reads it |
 
-Both test suites read these files directly: `web/` from `../contract`, `ios-app/` as bundled test resources. If a fixture changes, both suites must still pass.
+Both test suites read these files directly: `web/` from `../contract`, `ios/` as bundled test resources. If a fixture changes, both suites must still pass.
 
 ## Wire rules
 
