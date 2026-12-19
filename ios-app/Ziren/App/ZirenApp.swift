@@ -40,11 +40,15 @@ struct ZirenApp: App {
     /// Launch arguments for simulator testing:
     ///   -ZirenDevSync YES        sign in to the local server's test singer and sync
     ///   -ZirenAutoplay <id>      start a routine
+    ///   -ZirenDownloadBank <id>  download a catalog sound bank
     private func debugLaunch() async {
         let d = UserDefaults.standard
         if d.bool(forKey: "ZirenDevSync") {
             if !api.isSignedIn { try? await api.signInDev() }
             await sync.sync()
+        }
+        if let id = d.string(forKey: "ZirenDownloadBank"), let b = SoundBankStore.shared.bank(id) {
+            SoundBankStore.shared.download(b)
         }
         if let id = d.string(forKey: "ZirenAutoplay"), let r = store.routine(id) {
             try? await player.start(r)
