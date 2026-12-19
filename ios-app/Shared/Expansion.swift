@@ -13,8 +13,10 @@ nonisolated struct NoteEvent: Equatable, Sendable {
     var velocity: Int
 }
 
-nonisolated struct Expansion: Sendable {
+nonisolated struct Expansion: Equatable, Sendable {
     var keys: [Int]
+    /// The beat each key starts at, with its prelude.
+    var keyStarts: [Double] = []
     var events: [NoteEvent]
     var totalBeats: Double
     var seconds: Double
@@ -113,7 +115,9 @@ nonisolated extension Pattern {
             ev.append(NoteEvent(kind: .click, midi: Music.clickMIDI, start: Double(i), beats: 0.5, velocity: 80))
         }
         var t = Double(max(0, countIn))
+        var keyStarts: [Double] = []
         for (ki, k) in keys.enumerated() {
+            keyStarts.append(Music.round6(t))
             if let chord {
                 for iv in chord {
                     ev.append(NoteEvent(kind: .note, midi: k + iv, start: t, beats: preludeBeats * gate, velocity: 80))
@@ -138,7 +142,7 @@ nonisolated extension Pattern {
             if a.element.midi != b.element.midi { return a.element.midi < b.element.midi }
             return a.offset < b.offset
         }.map(\.element)
-        return Expansion(keys: keys, events: sorted, totalBeats: Music.round6(t),
+        return Expansion(keys: keys, keyStarts: keyStarts, events: sorted, totalBeats: Music.round6(t),
                          seconds: Music.round6(t * 60 / tempoBPM), tempoBPM: tempoBPM)
     }
 
