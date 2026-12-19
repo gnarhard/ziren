@@ -14,12 +14,9 @@ struct PlayerView: View {
             if let item = player.current, let routine = player.routine {
                 content(item, routine)
             } else {
-                VStack {
-                    Spacer()
-                    Text("Nothing playing").font(Theme.body(16)).foregroundStyle(Theme.groundSecondary)
-                    Spacer()
-                }
-                .frame(maxWidth: .infinity)
+                // Only seen for a moment: RootView closes the player when
+                // the routine ends or stops.
+                Color.clear
             }
         }
         .foregroundStyle(Theme.onGround)

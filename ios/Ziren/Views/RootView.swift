@@ -82,6 +82,8 @@ struct RootView: View {
         .onChange(of: player.routine?.id) { old, new in
             // Starting a routine from anywhere opens the player.
             if old == nil, new != nil, new != "preview" { showPlayer = true }
+            // The routine ended or was stopped (by Siri, say): nothing to show.
+            if new == nil { showPlayer = false }
         }
     }
 
