@@ -63,6 +63,17 @@ import Testing
         #expect(abs(a.timing.seconds - (1 + 0.4 + 4 + 0.6)) < 1e-4)
     }
 
+    /// The player keeps two steps rendered past the playing one, soonest first,
+    /// so a slow render never leaves a gap between exercises.
+    @Test func rendersTwoStepsAhead() {
+        #expect(Player.nextToRender(index: 0, count: 5, ready: []) == 0)
+        #expect(Player.nextToRender(index: 0, count: 5, ready: [0, 1]) == 2)
+        #expect(Player.nextToRender(index: 0, count: 5, ready: [0, 1, 2]) == nil)
+        #expect(Player.nextToRender(index: 3, count: 5, ready: [3]) == 4)
+        #expect(Player.nextToRender(index: 4, count: 5, ready: [4]) == nil)
+        #expect(Player.nextToRender(index: 1, count: 5, ready: [2, 3]) == 1)
+    }
+
     @Test func holdOnLastStepWaitsForNext() {
         #expect(Player.afterFinish(index: 2, count: 3, holds: true) == .hold)
         #expect(Player.afterFinish(index: 2, count: 3, holds: false) == .stop)

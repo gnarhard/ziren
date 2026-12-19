@@ -59,7 +59,14 @@ final class Player {
     /// How far the output (AirPods, the car) runs behind the frames rendered.
     @ObservationIgnored private var latencyFrames: AVAudioFramePosition = 0
     @ObservationIgnored private var nextToSchedule = 0
-    @ObservationIgnored private var scheduling = false
+    /// The step being rendered now, if any. One at a time, soonest first.
+    @ObservationIgnored private var renderingIndex: Int?
+    /// Bumped when the list of steps changes, so a render for the old list is thrown away.
+    @ObservationIgnored private var itemsEpoch = 0
+    /// Steps kept rendered past the playing one. Rendering a step can take
+    /// longer than the step before it plays (a slow phone, a big piano bank),
+    /// so the player works two ahead and the next one is ready in time.
+    nonisolated static let lookahead = 2
     /// Bumped when a sound moves to another bank, so a step rendered with
     /// the old bank is thrown away.
     @ObservationIgnored private var soundEpoch = 0
@@ -103,7 +110,7 @@ final class Player {
         try activateSession()
         routine = r
         self.items = items
-        rendered = [:]
+        resetRenders()
         errorMessage = nil
         try jump(to: 0)
     }
@@ -114,7 +121,7 @@ final class Player {
         let step = Step(exerciseID: e.id)
         routine = Routine(id: "preview", name: e.name, steps: [step])
         items = [Item(step: step, exercise: e)]
-        rendered = [:]
+        resetRenders()
         errorMessage = nil
         try jump(to: 0)
     }
@@ -127,7 +134,7 @@ final class Player {
         let step = Step(exerciseID: e.id)
         routine = Routine(id: "preview", name: e.name, steps: [step])
         items = [Item(step: step, exercise: e)]
-        rendered = [:]
+        resetRenders()
         errorMessage = nil
         try jump(to: 0)
     }
@@ -212,7 +219,7 @@ final class Player {
         isPreparing = false
         isHolding = false
         queue = []
-        rendered = [:]
+        resetRenders()
         timing = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -282,8 +289,7 @@ final class Player {
         stepSeconds = cached.map { Double($0.buffer.frameLength) / Synth.sampleRate }
             ?? (items.indices.contains(i) ? (Estimate.stepSeconds(items[i].step, items[i].exercise) ?? 0) : 0)
         nextToSchedule = i
-        scheduling = false
-        rendered = rendered.filter { abs($0.key - i) <= 1 }
+        keepRenders(around: i)
         if playing {
             if !engine.isRunning { try engine.start() }
             isPlaying = true
@@ -295,31 +301,61 @@ final class Player {
     }
 
     /// Keep the playing step and one more queued, but nothing after a
-    /// text-only step: that waits for Next.
+    /// text-only step: that waits for Next. Steps not rendered yet are
+    /// rendered first; renderAhead calls back here when one is ready.
     private func scheduleAhead() {
-        guard !scheduling, nextToSchedule < items.count, nextToSchedule <= index + 1 else { return }
-        if nextToSchedule > index, items[index].exercise.isTextOnly { return }
         let i = nextToSchedule
-        if let r = rendered[i] {
+        if i < items.count, i <= index + 1, !(i > index && items[index].exercise.isTextOnly), let r = rendered[i] {
             enqueue(i, r.buffer, r.timing)
             return
         }
-        scheduling = true
-        let gen = generation
-        let epoch = soundEpoch
+        renderAhead()
+    }
+
+    /// The first step from `index` to `index + lookahead` that isn't rendered yet.
+    nonisolated static func nextToRender(index: Int, count: Int, ready: Set<Int>) -> Int? {
+        let last = min(count - 1, index + lookahead)
+        guard index <= last else { return nil }
+        return (index...last).first { !ready.contains($0) }
+    }
+
+    /// Renders the soonest step that isn't ready, then the next, until two
+    /// past the playing one are ready. A render isn't thrown away by Next or
+    /// a key skip; only a new list of steps or a change of bank undoes it.
+    private func renderAhead() {
+        guard renderingIndex == nil, isActive,
+              let i = Self.nextToRender(index: index, count: items.count, ready: Set(rendered.keys)) else { return }
+        renderingIndex = i
+        if queue.isEmpty { isPreparing = true }
+        let epoch = soundEpoch, list = itemsEpoch
         let item = items[i]
         let settings = store.settings
-        if queue.isEmpty { isPreparing = true }
         Task {
             let out = await Self.render(item, settings: settings)
-            guard gen == self.generation else { return }
-            self.scheduling = false
-            guard epoch == self.soundEpoch else { self.scheduleAhead(); return }
-            self.isPreparing = false
-            guard let buf = Self.buffer(out.samples) else { return }
-            self.rendered[i] = (buf, out.timing)
-            self.enqueue(i, buf, out.timing)
+            guard list == self.itemsEpoch else { return }
+            self.renderingIndex = nil
+            if epoch == self.soundEpoch, let buf = Self.buffer(out.samples) {
+                self.rendered[i] = (buf, out.timing)
+            } else if epoch == self.soundEpoch {
+                // It can't be played; stop trying rather than render it forever.
+                self.isPreparing = false
+                return
+            }
+            self.scheduleAhead()
+            if self.renderingIndex == nil { self.renderAhead() }
         }
+    }
+
+    private func resetRenders() {
+        rendered = [:]
+        renderingIndex = nil
+        itemsEpoch += 1
+    }
+
+    /// Lets go of steps the singer has left behind, keeping the one before
+    /// (for Previous) and those ahead.
+    private func keepRenders(around i: Int) {
+        rendered = rendered.filter { $0.key >= i - 1 && $0.key <= i + Self.lookahead }
     }
 
     /// Schedules step i, from frame `from` of it, after whatever is queued.
@@ -332,6 +368,7 @@ final class Player {
         // If the step before already ran out, start now, a moment ahead so none of it is cut.
         if node.isPlaying, let now = renderedFrame() { at = max(at, now + AVAudioFramePosition(0.05 * Synth.sampleRate)) }
         queue.append(Queued(index: i, start: at - from, frames: frames, from: from, timing: timing))
+        isPreparing = false
         if i == index {
             self.timing = timing
             stepSeconds = Double(frames) / Synth.sampleRate
@@ -380,7 +417,8 @@ final class Player {
 
     /// One step: cue, the instructions read aloud, the media and pattern
     /// repeat_count times, then the rest. Media not on the phone is left out.
-    nonisolated static func render(_ item: Item, settings: Settings) async -> Rendered {
+    /// Runs off the main actor: speech, sound banks and media can take seconds.
+    @concurrent nonisolated static func render(_ item: Item, settings: Settings) async -> Rendered {
         let e = item.exercise
         let silent = e.cue.text.trimmingCharacters(in: .whitespaces).isEmpty && e.cue.audioSHA256 == nil
         let cue = silent ? [] : await Cues.samples(for: e.cue, settings: settings)
@@ -498,7 +536,7 @@ final class Player {
         if playing.index != index {
             index = playing.index
             timing = playing.timing
-            rendered = rendered.filter { abs($0.key - index) <= 1 }
+            keepRenders(around: index)
             stepSeconds = Double(playing.frames) / Synth.sampleRate
             updateNowPlaying()
             scheduleAhead()
