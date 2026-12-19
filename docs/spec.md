@@ -12,6 +12,7 @@ The original spec is the Claude Doc "Siren" (https://claude.ai/artifact/LvHNaEYJ
   - Routines are renamed in place, and their kind, pack and widget pin are set from a row of chips under the name. Steps are reordered and removed in edit mode without the list shifting.
   - The app doesn't set repeats: to do more of an exercise, extend its notes. Repeats and rests that Claude sets still play, and the step shows ×N.
   - Exercises can be made from templates, fitted to the singer's range, and given their own ladder, tempo, prelude and cue. The singer can record their own cue.
+- **Exercise parts.** An exercise is any mix of a pattern, one audio or video file, and text. The singer picks the file from Photos or Files; the phone converts it, stores it and syncs it through R2. The player plays the file's sound in the step's audio and shows a video muted, in step with it. Text shows on the player and can be read aloud. A text-only step waits until the singer taps Next. Claude can write text exercises but can't attach files.
 - **Sounds.** Each sound plays from the bank the singer picked for it, else the built-in bank, else the synth. Banks download in the background from R2, are checked against the catalog's size and sha256, and stay out of backups. Removing one sends its sounds back to the built-in voice. Settings → Sounds → Credits shows every bank's license.
 - **Settings.**
   - The singer's range: each end is nudged by semitones and played on the piano, or found by singing to the edge of the range while the app listens.

@@ -353,6 +353,9 @@ struct ExercisePicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
     @State private var path = NavigationPath()
+    /// A new video or text exercise with nothing in it yet: it joins the
+    /// routine when the editor first saves it.
+    @State private var waiting: String?
     var pick: (Exercise) -> Void
 
     var body: some View {
@@ -415,16 +418,25 @@ struct ExercisePicker: View {
                 // A new exercise joins the routine at once; the editor then opens
                 // in place of the picker so the singer can shape it.
                 NewExerciseView { e in
-                    store.save(e)
-                    SyncService.shared.soon()
-                    pick(e)
+                    if e.savable != nil {
+                        store.save(e)
+                        SyncService.shared.soon()
+                        pick(e)
+                    } else {
+                        waiting = e.id
+                    }
                     var p = NavigationPath()
                     p.append(e)
                     path = p
                 }
             }
             .navigationDestination(for: Exercise.self) { e in
-                ExerciseEditor(exercise: e)
+                ExerciseEditor(exercise: e, saved: { s in
+                    if s.id == waiting {
+                        waiting = nil
+                        pick(s)
+                    }
+                })
                     .toolbar {
                         FigureToolbarItem(placement: .topBarTrailing) {
                             Button("Done") { dismiss() }.buttonStyle(NavChipStyle(prominent: true))

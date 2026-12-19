@@ -53,4 +53,32 @@ import Testing
         v.cue = Cue(text: "Watch.")
         #expect(abs((Estimate.stepSeconds(Step(exerciseID: v.id, repeatCount: 2), v) ?? -1) - 84.95) < 1e-9)
     }
+
+    private func exercise(pattern: Pattern? = nil, media: Media? = nil, text: String? = nil) -> Exercise {
+        Exercise(id: "e", updatedAt: Date(), name: "E", category: "other", tags: [], instrumentID: "piano", origin: "user",
+                 pattern: pattern, media: media, instructions: text.map { Instructions(text: $0) }, cue: Cue(text: ""))
+    }
+
+    private func media(_ kind: String, ms: Int) -> Media {
+        Media(sha256: String(repeating: "ab", count: 32), kind: kind, contentType: kind == "video" ? "video/mp4" : "audio/mp4",
+              sizeBytes: 10, durationMS: ms, name: nil)
+    }
+
+    @Test func metaShowsParts() {
+        #expect(ExerciseRow.meta(exercise(media: media("video", ms: 80_000))) == "Video · 1:20")
+        #expect(ExerciseRow.meta(exercise(text: "Roll your shoulders.")) == "Text")
+        let p = Pattern.blank(low: 48)
+        let plain = ExerciseRow.meta(exercise(pattern: p))
+        let both = ExerciseRow.meta(exercise(pattern: p, media: media("audio", ms: 5000)))
+        #expect(both == plain + " · Audio · 0:05")
+    }
+
+    @Test func lastPartCantBeRemoved() {
+        let text = exercise(text: "Breathe.")
+        #expect(!text.canRemove(.text))
+        let both = exercise(pattern: Pattern.blank(low: 48), text: "Breathe.")
+        #expect(both.canRemove(.text))
+        #expect(both.canRemove(.pattern))
+        #expect(!exercise(media: media("audio", ms: 1000)).canRemove(.media))
+    }
 }

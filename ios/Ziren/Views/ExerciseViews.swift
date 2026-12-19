@@ -118,6 +118,18 @@ struct NewExerciseView: View {
                         .frame(width: 64, height: 48)
                         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.border, lineWidth: 1))
                 } action: { create(blank()) }
+                choice(name: "Video or audio", detail: "Play a file from Photos or Files.") { icon("film") } action: {
+                    var e = blank()
+                    e.pattern = nil
+                    e.category = "other"
+                    create(e)
+                }
+                choice(name: "Text", detail: "Words to read, such as a stretch. Waits for you.") { icon("text.alignleft") } action: {
+                    var e = blank()
+                    e.pattern = nil
+                    e.instructions = Instructions(text: "")
+                    create(e)
+                }
                 Eyebrow(text: "From a template").padding(.top, 16).padding(.bottom, 2)
                 ForEach(templates) { t in
                     let e = exercise(from: t)
@@ -138,6 +150,14 @@ struct NewExerciseView: View {
         .background(Theme.background)
         .navigationBarTitleDisplayMode(.inline)
         .figureBackButton()
+    }
+
+    private func icon(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 20, weight: .semibold))
+            .foregroundStyle(Theme.lightGold)
+            .frame(width: 64, height: 48)
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.border, lineWidth: 1))
     }
 
     private func choice(name: String, detail: String, @ViewBuilder icon: () -> some View, action: @escaping () -> Void) -> some View {
@@ -212,10 +232,16 @@ struct ExerciseRow: View {
 
     private var previewing: Bool { player.routine?.id == "preview" && player.current?.exercise.id == exercise.id }
 
-    static func meta(_ e: Exercise) -> String {
-        let range = e.pattern?.sungRange().map { "\(Music.noteName($0.lowerBound))–\(Music.noteName($0.upperBound))" }
-        let time = Estimate.label((try? e.pattern?.expand().seconds) ?? 0)
-        return [Wire.categoryName(e.category), range, time].compactMap { $0 }.joined(separator: " · ")
+    /// "Scale · C3–G4 · 1:05", "Video · 1:20", "Text", or a mix.
+    nonisolated static func meta(_ e: Exercise) -> String {
+        var out: [String] = []
+        if let p = e.pattern {
+            let range = p.sungRange().map { "\(Music.noteName($0.lowerBound))–\(Music.noteName($0.upperBound))" }
+            out += [Wire.categoryName(e.category), range, Estimate.label((try? p.expand().seconds) ?? 0)].compactMap { $0 }
+        }
+        if let m = e.media { out += [m.isVideo ? "Video" : "Audio", clock(m.durationMS)] }
+        if e.isTextOnly { out.append("Text") }
+        return out.joined(separator: " · ")
     }
 }
 
@@ -224,6 +250,8 @@ struct ExerciseEditor: View {
     @Environment(Player.self) private var player
     @Environment(\.dismiss) private var dismiss
     @State var exercise: Exercise
+    /// Told after each write, so a routine can take a new exercise once it has something in it.
+    var saved: ((Exercise) -> Void)? = nil
     @State private var recorder = CueRecorder()
     @State private var editingPattern = false
 
@@ -236,9 +264,9 @@ struct ExerciseEditor: View {
 
     /// The settings below the run, one group at a time so the run stays in
     /// sight above them on most phones.
-    private enum Part: String, CaseIterable { case sound = "Sound", keys = "Keys", cue = "Cue" }
-    @State private var part: Part = .sound
+    @State private var part: ExercisePart = .pattern
     @State private var askingDelete = false
+    @FocusState private var editingText: Bool
     @Environment(\.tabBarInset) private var tabBarInset
 
     var body: some View {
@@ -252,12 +280,14 @@ struct ExerciseEditor: View {
                         Label(problem, systemImage: "exclamationmark.triangle.fill")
                             .font(Theme.body(13, .semibold)).foregroundStyle(Theme.coralOnGround).lineLimit(2)
                     }
-                    if let pattern = exercise.pattern { wholeRun(pattern) }
+                    if let pattern = exercise.pattern { wholeRun(pattern) } else { overview }
                     PartPicker(selection: $part)
                     Group {
                         switch part {
+                        case .pattern: patternSection
+                        case .media: MediaPartSection(exercise: $exercise)
+                        case .text: TextPartSection(exercise: $exercise, focused: $editingText)
                         case .sound: soundSection
-                        case .keys: if let p = Binding($exercise.pattern) { keysSection(p) }
                         case .cue: cueSection
                         }
                     }
@@ -275,13 +305,24 @@ struct ExerciseEditor: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.background)
         .toolbar(.hidden, for: .navigationBar)
-        .onDisappear { save() }
-        #if DEBUG
-        .task {
-            if UserDefaults.standard.bool(forKey: "ZirenPatternEditor") { editingPattern = true }
-            if let p = UserDefaults.standard.string(forKey: "ZirenExercisePart").flatMap(Part.init(rawValue:)) { part = p }
+        .toolbar {
+            // Return adds a line in the text, so it needs its own way out.
+            ToolbarItemGroup(placement: .keyboard) {
+                if editingText {
+                    Spacer()
+                    Button("Done") { editingText = false }.fontWeight(.semibold)
+                }
+            }
         }
-        #endif
+        .onDisappear { save() }
+        .task {
+            // A new video or text exercise opens on the part it's made of.
+            if exercise.pattern == nil { part = exercise.instructions != nil && exercise.media == nil ? .text : .media }
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "ZirenPatternEditor") { editingPattern = true }
+            if let p = UserDefaults.standard.string(forKey: "ZirenExercisePart").flatMap(ExercisePart.init(rawValue:)) { part = p }
+            #endif
+        }
         // Full screen: the keyboard and the pattern get the whole height.
         .fullScreenCover(isPresented: $editingPattern) {
             PatternEditor(exercise: exercise) { p in
@@ -329,7 +370,9 @@ struct ExerciseEditor: View {
 
     /// "Scale · piano · 17 keys · made by Claude · updated 1 day ago"
     private var details: String {
-        var parts = [Wire.categoryName(exercise.category), instrumentName, "\(keys.count) keys"]
+        var parts = [Wire.categoryName(exercise.category)]
+        if exercise.pattern != nil { parts += [instrumentName, "\(keys.count) keys"] }
+        if let m = exercise.media { parts.append("\(m.isVideo ? "video" : "audio") \(clock(m.durationMS))") }
         if exercise.origin == "claude" { parts.append("made by Claude") }
         if let saved = store.exercisesByID[exercise.id] {
             parts.append("updated " + saved.updatedAt.formatted(.relative(presentation: .named)))
@@ -371,6 +414,55 @@ struct ExerciseEditor: View {
             }
         }
         .card(radius: 18, padding: 14)
+    }
+
+    /// With no pattern: the video's first frame, or the text, and Play once.
+    @ViewBuilder private var overview: some View {
+        let video = exercise.media.flatMap { $0.isVideo && MediaStore.has($0) ? MediaStore.file(for: $0) : nil }
+        if video != nil || exercise.instructions?.text.isEmpty == false || exercise.media != nil {
+            VStack(spacing: 10) {
+                if let video {
+                    StepVideo(url: video, time: nil, playing: false)
+                        .aspectRatio(16 / 9, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                } else if let text = exercise.instructions?.text, !text.isEmpty {
+                    Text(text).font(Theme.body(16)).foregroundStyle(Theme.text).lineLimit(6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if exercise.savable != nil {
+                    Button {
+                        if previewing { player.stop(); return }
+                        save()
+                        Task { try? await player.preview(exercise) }
+                    } label: {
+                        Label(previewing ? "Stop" : "Play once", systemImage: previewing ? "stop.fill" : "play.fill").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(GoldButtonStyle(radius: 14, height: 48))
+                }
+            }
+            .card(radius: 18, padding: 14)
+        }
+    }
+
+    /// Whether the exercise plays notes, and the keys it climbs.
+    private var patternSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle("Play a pattern", isOn: Binding(get: { exercise.pattern != nil }, set: { on in
+                    if on, exercise.pattern == nil {
+                        exercise.pattern = Pattern.blank(low: store.settings.vocalLow)
+                    } else if !on, exercise.canRemove(.pattern) {
+                        exercise.pattern = nil
+                    }
+                }))
+                .toggleStyle(FigureToggleStyle())
+                .font(Theme.body(16, .semibold))
+                .foregroundStyle(Theme.text)
+                if exercise.pattern != nil, !exercise.canRemove(.pattern) { needsAPart }
+            }
+            .card(radius: 18, padding: 14)
+            if let p = Binding($exercise.pattern) { keysSection(p) }
+        }
     }
 
     private var soundSection: some View {
@@ -458,10 +550,14 @@ struct ExerciseEditor: View {
         }
     }
 
+    /// Writes the exercise if it changed. One with no parts yet (a new video
+    /// or text exercise before anything is added) isn't written.
     private func save() {
-        guard store.exercisesByID[exercise.id] != exercise, store.exercisesByID[exercise.id]?.deletedAt == nil else { return }
-        store.save(exercise)
+        guard let e = exercise.savable,
+              store.exercisesByID[e.id] != e, store.exercisesByID[e.id]?.deletedAt == nil else { return }
+        store.save(e)
         SyncService.shared.soon()
+        saved?(e)
     }
 }
 
