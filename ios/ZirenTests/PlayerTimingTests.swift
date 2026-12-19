@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Ziren
 
@@ -50,5 +51,44 @@ import Testing
         // Last key, last note.
         let last = try #require(r.timing.position(at: t0 + 6.2 * 0.5))
         #expect(last.keyIndex == 2 && last.midi == 57)
+    }
+
+    @Test func keyTimesCoverEveryPass() throws {
+        let x = try pattern.expand()
+        let rate = Synth.sampleRate
+        let r = Player.layout(cue: [Float](repeating: 0, count: Int(rate)), pass: [Float](repeating: 0, count: Int(rate * 4)),
+                              step: Step(exerciseID: "e", repeatCount: 2, restSeconds: 0), expansion: x)
+        let p = r.timing.passStarts
+        // Keys start 0, 2.5 and 5 beats in: 0, 1.25 and 2.5 s at 120 bpm.
+        let want = [p[0], p[0] + 1.25, p[0] + 2.5, p[1], p[1] + 1.25, p[1] + 2.5]
+        #expect(r.timing.keyTimes.count == want.count)
+        for (a, b) in zip(r.timing.keyTimes, want) { #expect(abs(a - b) < 1e-6) }
+    }
+
+    @Test func tailStartsAtTheFrameAndFadesIn() throws {
+        let buf = try #require(Player.buffer([Float](repeating: 0.5, count: 1000)))
+        let t = try #require(Player.tail(of: buf, from: 400))
+        #expect(t.frameLength == 600)
+        let d = try #require(t.floatChannelData?[0])
+        #expect(d[0] == 0)
+        #expect(d[599] == 0.5)
+    }
+
+    @Test func cuesAreLimited() {
+        let loud: [Float] = [0, 1.6, -0.4]
+        let out = Cues.limited(loud)
+        #expect(abs(out[1] - Cues.peak) < 1e-6)
+        #expect(abs(out[2] - (-0.2)) < 1e-6)
+        let quiet: [Float] = [0.1, -0.3]
+        #expect(Cues.limited(quiet) == quiet)
+    }
+
+    @Test func speechIsResampledWhole() {
+        let n = 22_050
+        let s = (0..<n).map { Float(sin(Double($0) * 2 * .pi * 220 / 22_050)) * 0.5 }
+        let out = Cues.resample(s, from: 22_050)
+        // One second in, about one second out.
+        #expect(abs(out.count - Int(Synth.sampleRate)) < 200)
+        #expect(out.map(abs).max()! < 0.6)
     }
 }

@@ -14,12 +14,20 @@ struct SoundsView: View {
             Section {
                 ForEach(instruments) { inst in
                     HStack(spacing: 8) {
-                        Picker(inst.name, selection: choice(inst.id)) {
-                            Text(Sound.builtinURL == nil ? "Built-in" : "Built-in bank").tag(Sound.builtinID)
-                            ForEach(banks.banks.filter { banks.state($0.id) == .ready && $0.preset(for: inst.gmProgram) != nil }) {
-                                Text($0.name).tag($0.id)
+                        let options = [(Sound.builtinID, Sound.builtinURL == nil ? "Built-in" : "Built-in bank")]
+                            + banks.banks.filter { banks.state($0.id) == .ready && $0.preset(for: inst.gmProgram) != nil }.map { ($0.id, $0.name) }
+                        let picked = choice(inst.id)
+                        FigureMenu(selection: picked, options: options) {
+                            HStack(spacing: 6) {
+                                Text(inst.name).foregroundStyle(Theme.text)
+                                Spacer(minLength: 8)
+                                Text(options.first { $0.0 == picked.wrappedValue }?.1 ?? "Built-in").foregroundStyle(Theme.gold)
+                                Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.gold)
                             }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                         }
+                        .accessibilityLabel("\(inst.name), plays from \(options.first { $0.0 == picked.wrappedValue }?.1 ?? "Built-in")")
                         SoundPreviewButton(instrumentID: inst.id)
                     }
                 }
@@ -47,6 +55,7 @@ struct SoundsView: View {
         .figureList()
         .font(Theme.body(16))
         .navigationTitle("Sounds")
+        .figureBackButton()
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Remove \(removing?.name ?? "this bank")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible) {
@@ -171,6 +180,7 @@ struct CreditsView: View {
         }
         .figureList()
         .navigationTitle("Credits")
+        .figureBackButton()
         .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -15,11 +15,28 @@ nonisolated enum Cues {
         AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Synth.sampleRate, channels: 1, interleaved: false)!
     }
 
+    /// A cue ready to play: a short lead-in, so an output that is waking up
+    /// (Bluetooth, the car) doesn't swallow its first word, and no peak
+    /// louder than `peak`.
     static func samples(for cue: Cue, settings: Settings) async -> [Float] {
-        if let sha = cue.audioSHA256, let s = try? recorded(file(for: sha)) {
-            return s
+        var s: [Float]
+        if let sha = cue.audioSHA256, let r = try? recorded(file(for: sha)) {
+            s = r
+        } else {
+            s = await spoken(cue.text, settings: settings)
         }
-        return await spoken(cue.text, settings: settings)
+        guard !s.isEmpty else { return s }
+        return Synth.silence(0.15) + limited(s)
+    }
+
+    static let peak: Float = 0.8
+
+    /// Scales samples down so none is louder than `peak`; quieter cues are left alone.
+    static func limited(_ s: [Float]) -> [Float] {
+        let top = s.reduce(Float(0)) { max($0, abs($1)) }
+        guard top > peak else { return s }
+        let g = peak / top
+        return s.map { $0 * g }
     }
 
     static func recorded(_ url: URL) throws -> [Float] {
@@ -46,36 +63,83 @@ nonisolated enum Cues {
         return AVSpeechSynthesisVoice(language: preferred) ?? AVSpeechSynthesisVoice(language: "en-US")
     }
 
+    /// Collects the speech as it comes and hands it back exactly once: when
+    /// the synthesizer says it's done, when it lets go of the callback without
+    /// saying so, or after a timeout. Otherwise the step would never render.
     private final class Box: @unchecked Sendable {
-        var samples: [Float] = []
+        private let lock = NSLock()
+        private var samples: [Float] = []
+        private var rate = 0.0
+        private var cont: CheckedContinuation<[Float], Never>?
         var synth: AVSpeechSynthesizer?
-        var done = false
+
+        init(_ cont: CheckedContinuation<[Float], Never>) { self.cont = cont }
+
+        func add(_ pcm: AVAudioPCMBuffer) {
+            lock.lock(); defer { lock.unlock() }
+            guard cont != nil else { return }
+            // Keep the voice's own rate and resample the whole cue once at the
+            // end: resampling each chunk on its own left a click at every
+            // seam, which sounded like clipping.
+            if rate == 0 { rate = pcm.format.sampleRate }
+            samples += convert(pcm, rate: rate)
+        }
+
+        func finish() {
+            lock.lock()
+            let c = cont
+            cont = nil
+            let s = samples, r = rate
+            synth = nil
+            lock.unlock()
+            c?.resume(returning: resample(s, from: r))
+        }
+    }
+
+    /// Held only by the synthesizer's callback: if the synthesizer drops the
+    /// callback without a last empty buffer, this finishes the cue.
+    private final class Release: @unchecked Sendable {
+        let box: Box
+        init(_ box: Box) { self.box = box }
+        deinit { box.finish() }
     }
 
     static func spoken(_ text: String, settings: Settings) async -> [Float] {
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice(settings)
         utterance.rate = Float(min(max(settings.speechRate ?? 0.5, 0.2), 0.7))
-        let box = Box()
-        let synth = AVSpeechSynthesizer()
-        box.synth = synth
         return await withCheckedContinuation { (cont: CheckedContinuation<[Float], Never>) in
+            let box = Box(cont)
+            let synth = AVSpeechSynthesizer()
+            box.synth = synth
+            let release = Release(box)
             synth.write(utterance) { buffer in
-                guard !box.done else { return }
                 guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 else {
-                    box.done = true
-                    box.synth = nil
-                    cont.resume(returning: box.samples)
+                    release.box.finish()
                     return
                 }
-                box.samples += convert(pcm)
+                release.box.add(pcm)
+            }
+            Task {
+                try? await Task.sleep(for: .seconds(20))
+                box.finish()
             }
         }
     }
 
-    /// Any PCM buffer to mono Float32 at Synth.sampleRate.
-    static func convert(_ buf: AVAudioPCMBuffer) -> [Float] {
-        let target = format
+    /// Mono Float32 samples at one rate to Synth.sampleRate.
+    static func resample(_ s: [Float], from rate: Double) -> [Float] {
+        guard rate > 0, rate != Synth.sampleRate, !s.isEmpty,
+              let f = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false),
+              let buf = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: AVAudioFrameCount(s.count)) else { return s }
+        buf.frameLength = AVAudioFrameCount(s.count)
+        s.withUnsafeBufferPointer { buf.floatChannelData![0].update(from: $0.baseAddress!, count: s.count) }
+        return convert(buf)
+    }
+
+    /// Any PCM buffer to mono Float32, at Synth.sampleRate unless `rate` says otherwise.
+    static func convert(_ buf: AVAudioPCMBuffer, rate: Double = Synth.sampleRate) -> [Float] {
+        guard let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false) else { return [] }
         if buf.format == target, let ch = buf.floatChannelData {
             return Array(UnsafeBufferPointer(start: ch[0], count: Int(buf.frameLength)))
         }

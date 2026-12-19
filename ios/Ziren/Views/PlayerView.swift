@@ -125,16 +125,12 @@ struct PlayerView: View {
         return player.stepSeconds > 0 ? min(1, player.elapsed / player.stepSeconds) : 0
     }
 
+    /// Exercise back, key back, play, key on, exercise on.
     private var transport: some View {
-        HStack(spacing: 28) {
-            Spacer()
-            Button { player.previous() } label: {
-                Image(systemName: "backward.fill").font(.system(size: 20)).foregroundStyle(Theme.text)
-                    .frame(width: 52, height: 52)
-                    .background(Theme.control, in: Circle())
-                    .overlay(Circle().strokeBorder(Theme.border))
-            }
-            .accessibilityLabel("Previous exercise")
+        HStack(spacing: 14) {
+            Spacer(minLength: 0)
+            small("backward.end.fill", "Previous exercise") { player.previous() }
+            small("backward.fill", "Previous key", size: 52) { player.previousKey() }
             Button { player.togglePlayPause() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 28, weight: .bold))
@@ -144,17 +140,22 @@ struct PlayerView: View {
                     .overlay(Circle().stroke(Theme.ink, lineWidth: 3))
             }
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
-            Button { player.next() } label: {
-                Image(systemName: "forward.fill").font(.system(size: 20)).foregroundStyle(Theme.text)
-                    .frame(width: 52, height: 52)
-                    .background(Theme.control, in: Circle())
-                    .overlay(Circle().strokeBorder(Theme.border))
-            }
-            .accessibilityLabel("Next exercise")
-            Spacer()
+            small("forward.fill", "Next key", size: 52) { player.nextKey() }
+            small("forward.end.fill", "Next exercise") { player.next() }
+            Spacer(minLength: 0)
         }
         .buttonStyle(.plain)
         .padding(.top, 4)
+    }
+
+    private func small(_ icon: String, _ label: String, size: CGFloat = 44, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: size > 44 ? 20 : 16)).foregroundStyle(Theme.text)
+                .frame(width: size, height: size)
+                .background(Theme.control, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.border))
+        }
+        .accessibilityLabel(label)
     }
 
     private var remaining: String {

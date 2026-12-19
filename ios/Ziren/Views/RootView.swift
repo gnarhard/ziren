@@ -27,6 +27,10 @@ enum Tab: Hashable, CaseIterable {
         }
     }
 
+    /// The icon when the tab is on. Only some symbols have a filled form:
+    /// "waveform.fill" doesn't exist, so the Exercises icon vanished.
+    var selectedIcon: String { self == .packs ? "folder.fill" : icon }
+
     var icon: String {
         switch self {
         case .packs: "folder"
@@ -56,8 +60,9 @@ struct RootView: View {
                 screen(t)
                     // The bar floats over the tabs, and a safe-area inset doesn't
                     // reach scroll views inside a tab's NavigationStack, so give
-                    // every scroll view in the tab room to scroll clear of it.
-                    .contentMargins(.bottom, barHeight, for: .scrollContent)
+                    // every scroll view in the tab room to scroll clear of it,
+                    // with a gap so the last row doesn't butt against it.
+                    .contentMargins(.bottom, barHeight + 24, for: .scrollContent)
                     .toolbar(.hidden, for: .tabBar)
                     .tag(t)
             }
@@ -92,7 +97,7 @@ struct RootView: View {
         case .packs: PacksView()
         case .routines: RoutinesView()
         case .discover: DiscoverView()
-        case .exercises: NavigationStack { ExerciseListView() }
+        case .exercises: ExerciseListView()
         case .settings: SettingsView()
         }
     }
@@ -133,16 +138,22 @@ struct TabBar: View {
         let on = selection == t
         VStack(spacing: 3) {
             if t == .discover {
-                Image(systemName: t.icon)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(on ? Theme.ink : Theme.lightGold)
-                    .frame(width: 44, height: 44)
-                    .background(on ? Theme.gold : Theme.control, in: Circle())
-                    .overlay(Circle().strokeBorder(on ? Theme.gold : Theme.controlBorder, lineWidth: 1.5))
-                    .offset(y: -10)
-                    .padding(.bottom, -10)
+                // The bar's meander runs round the Discover button.
+                ZStack {
+                    Circle().fill(Theme.tabBar).frame(width: 60, height: 60)
+                    MeanderRing(radius: 22.5)
+                    Image(systemName: t.icon)
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(on ? Theme.ink : Theme.lightGold)
+                        .frame(width: 40, height: 40)
+                        .background(on ? Theme.gold : Theme.control, in: Circle())
+                        .overlay(Circle().strokeBorder(on ? Theme.gold : Theme.controlBorder, lineWidth: 1.5))
+                }
+                .frame(width: 60, height: 60)
+                .offset(y: -24)
+                .padding(.bottom, -24)
             } else {
-                Image(systemName: on && t != .routines && t != .settings ? t.icon + ".fill" : t.icon)
+                Image(systemName: on ? t.selectedIcon : t.icon)
                     .font(.system(size: 19, weight: .medium))
                     .frame(height: 28)
             }
@@ -201,11 +212,11 @@ struct MiniPlayer: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
-            Button { player.next() } label: {
+            Button { player.nextKey() } label: {
                 Image(systemName: "forward.fill").font(.system(size: 17)).foregroundStyle(Theme.text).frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Next exercise")
+            .accessibilityLabel("Next key")
         }
         .padding(.leading, 10)
         .padding(.trailing, 6)

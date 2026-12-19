@@ -16,6 +16,12 @@ nonisolated struct StepTiming: Equatable, Sendable {
     var seconds: Double
     var expansion: Expansion?
 
+    /// When each key of each pass starts, in order.
+    var keyTimes: [Double] {
+        guard let x = expansion else { return [] }
+        return passStarts.flatMap { p in x.keyStarts.map { p + x.seconds(beats: $0) } }
+    }
+
     /// Where the step is at a time: in the cue, in a pass, or after it.
     func position(at t: Double) -> StepPosition? {
         guard let x = expansion, !x.keys.isEmpty else { return nil }

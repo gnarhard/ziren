@@ -233,5 +233,6 @@ struct ConnectClaudeView: View {
         }
         .figureList()
         .navigationTitle("Connect Claude")
+        .figureBackButton()
     }
 }

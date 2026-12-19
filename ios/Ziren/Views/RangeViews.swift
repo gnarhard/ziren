@@ -21,11 +21,8 @@ struct RangeNoteRow: View {
                 Button { set(midi - 1) } label: { Image(systemName: "minus").frame(width: 20, height: 20) }
                     .disabled(midi <= allowed.lowerBound)
                     .accessibilityLabel("Down a semitone")
-                Menu {
-                    Picker(title, selection: Binding(get: { midi }, set: set)) {
-                        ForEach(allowed.reversed(), id: \.self) { n in Text(Music.noteName(n)).tag(n) }
-                    }
-                } label: {
+                FigureMenu(selection: Binding(get: { midi }, set: set),
+                           options: allowed.reversed().map { ($0, Music.noteName($0)) }) {
                     Text(Music.noteName(midi))
                         .font(.title3.monospacedDigit().weight(.semibold))
                         .foregroundStyle(Theme.text)
@@ -132,7 +129,7 @@ struct PitchFinderSheet: View {
             .frame(maxHeight: .infinity, alignment: .top)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { FigureToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.buttonStyle(NavChipStyle()) } }
         }
         .presentationDetents([.medium])
         .task { await listener.start() }

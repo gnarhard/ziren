@@ -80,10 +80,11 @@ struct RoutineView: View {
         .background(Theme.background)
         .navigationTitle(routine.name)
         .navigationBarTitleDisplayMode(.inline)
+        .figureBackButton()
         .toolbar {
             // The name is edited in the header, so the bar stays empty.
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
-            ToolbarItem(placement: .topBarTrailing) { EditButton().font(Theme.body(14, .heavy)) }
+            FigureToolbarItem(placement: .topBarTrailing) { FigureEditButton() }
         }
         .sheet(isPresented: $adding) {
             ExercisePicker { e in
@@ -141,20 +142,13 @@ struct RoutineView: View {
                 .padding(.bottom, 4)
                 .overlay(alignment: .bottom) { DashedLine() }
             WrapLayout(spacing: 8) {
-                    Menu {
-                        Picker("Kind", selection: binding(routine, \.kind)) {
-                            ForEach(Wire.kinds, id: \.self) { Text(Self.kindNames[$0] ?? $0).tag($0) }
-                        }
-                    } label: {
+                    FigureMenu(selection: binding(routine, \.kind),
+                               options: Wire.kinds.map { ($0, Self.kindNames[$0] ?? $0) }) {
                         Chip(icon: "timer", text: Self.kindNames[routine.kind] ?? routine.kind.capitalized, menu: true)
                     }
                     .accessibilityLabel("Kind, \(Self.kindNames[routine.kind] ?? routine.kind)")
-                    Menu {
-                        Picker("Pack", selection: binding(routine, \.packID)) {
-                            Text("No pack").tag(String?.none)
-                            ForEach(store.livePacks) { p in Text(p.name).tag(Optional(p.id)) }
-                        }
-                    } label: {
+                    FigureMenu(selection: binding(routine, \.packID),
+                               options: [(String?.none, "No pack")] + store.livePacks.map { (Optional($0.id), $0.name) }) {
                         Chip(icon: nil, dot: packColor(routine), text: packName(routine) ?? "No pack", menu: true)
                     }
                     .accessibilityLabel("Pack, \(packName(routine) ?? "none")")
@@ -386,7 +380,7 @@ struct ExercisePicker: View {
             .searchable(text: $search)
             .navigationTitle("Add exercise")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { FigureToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.buttonStyle(NavChipStyle()) } }
         }
     }
 

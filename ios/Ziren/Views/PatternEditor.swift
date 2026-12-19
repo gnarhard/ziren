@@ -48,7 +48,7 @@ struct PatternEditor: View {
             .background(Theme.background)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                FigureToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.buttonStyle(NavChipStyle()) }
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
                         Text(exercise.name).font(Theme.body(15, .heavy)).lineLimit(1)
@@ -56,12 +56,12 @@ struct PatternEditor: View {
                     }
                     .foregroundStyle(Theme.onGround)
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                FigureToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         onSave(pattern)
                         dismiss()
                     }
-                    .fontWeight(.heavy)
+                    .buttonStyle(NavChipStyle(prominent: true))
                     .disabled(pattern.notes.allSatisfy { $0.offset == nil })
                 }
             }

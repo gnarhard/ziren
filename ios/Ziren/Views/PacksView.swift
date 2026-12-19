@@ -203,9 +203,10 @@ struct PackDetail: View {
         }
         .background(Theme.background)
         .navigationBarTitleDisplayMode(.inline)
+        .figureBackButton()
         .toolbar {
             if pack != nil, mine {
-                ToolbarItem(placement: .topBarTrailing) { Button("Edit", action: edit) }
+                FigureToolbarItem(placement: .topBarTrailing) { Button("Edit", action: edit).buttonStyle(NavChipStyle()) }
             }
         }
         .onChange(of: pack?.deletedAt) { _, d in if d != nil { dismiss() } }
@@ -297,9 +298,9 @@ struct PackSheet: View {
             .navigationTitle(draft.pack == nil ? "New pack" : "Edit pack")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(draft.pack == nil ? "Create" : "Save") { save() }.disabled(trimmed.isEmpty)
+                FigureToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.buttonStyle(NavChipStyle()) }
+                FigureToolbarItem(placement: .confirmationAction) {
+                    Button(draft.pack == nil ? "Create" : "Save") { save() }.disabled(trimmed.isEmpty).buttonStyle(NavChipStyle(prominent: true))
                 }
             }
             .confirmationDialog("Delete “\(draft.pack?.name ?? "")”?", isPresented: $confirming, titleVisibility: .visible) {

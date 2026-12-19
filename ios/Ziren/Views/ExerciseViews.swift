@@ -6,9 +6,13 @@ struct ExerciseListView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(Player.self) private var player
     @State private var filter: String?
-    @State private var creating: Exercise?
+    @State private var path = NavigationPath()
 
     var body: some View {
+        NavigationStack(path: $path) { list }
+    }
+
+    private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
@@ -17,13 +21,10 @@ struct ExerciseListView: View {
                         Text("\(store.exercises.count) exercises").font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary)
                     }
                     Spacer()
-                    Menu {
-                        ForEach(LibraryStore.bundledCatalog()?.templates ?? []) { t in
-                            Button(t.name) { creating = newExercise(from: t) }
-                        }
-                    } label: {
+                    Button { path.append(NewExerciseRoute()) } label: {
                         AddButtonFace()
                     }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("New exercise")
                 }
                 .frame(minHeight: 56)
@@ -56,9 +57,16 @@ struct ExerciseListView: View {
         .background(Theme.background)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: Exercise.self) { e in ExerciseEditor(exercise: e) }
-        .navigationDestination(item: $creating) { e in ExerciseEditor(exercise: e) }
+        .navigationDestination(for: NewExerciseRoute.self) { _ in
+            // Picking swaps the picker for the new exercise, so Back returns to the list.
+            NewExerciseView { e in
+                var p = NavigationPath()
+                p.append(e)
+                path = p
+            }
+        }
         #if DEBUG
-        .task { if let id = UserDefaults.standard.string(forKey: "ZirenOpenExercise"), creating == nil { creating = store.exercise(id) } }
+        .task { if let id = UserDefaults.standard.string(forKey: "ZirenOpenExercise"), path.isEmpty, let e = store.exercise(id) { path.append(e) } }
         #endif
     }
 
@@ -88,15 +96,91 @@ struct ExerciseListView: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
+}
 
-    private func newExercise(from t: Template) -> Exercise {
+struct NewExerciseRoute: Hashable {}
+
+/// The plus on Exercises: start from a blank exercise or from a template.
+struct NewExerciseView: View {
+    @Environment(LibraryStore.self) private var store
+    var create: (Exercise) -> Void
+
+    private var templates: [Template] { LibraryStore.bundledCatalog()?.templates ?? [] }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("New exercise").font(Theme.title(34)).accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, 8)
+                choice(name: "Blank exercise", detail: "One note. Build the pattern yourself.") {
+                    Image(systemName: "plus")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Theme.lightGold)
+                        .frame(width: 64, height: 48)
+                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.border, lineWidth: 1))
+                } action: { create(blank()) }
+                Eyebrow(text: "From a template").padding(.top, 16).padding(.bottom, 2)
+                ForEach(templates) { t in
+                    let e = exercise(from: t)
+                    choice(name: t.name, detail: ExerciseRow.meta(e)) {
+                        RidgeThumbnail(exercise: e)
+                    } action: {
+                        var made = e
+                        made.id = UUID().uuidString.lowercased()
+                        create(made)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+        }
+        .foregroundStyle(Theme.onGround)
+        .background(Theme.background)
+        .navigationBarTitleDisplayMode(.inline)
+        .figureBackButton()
+    }
+
+    private func choice(name: String, detail: String, @ViewBuilder icon: () -> some View, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                icon()
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).font(Theme.body(16, .bold, relativeTo: .headline)).lineLimit(2)
+                    Text(detail).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondary)
+            }
+            .foregroundStyle(Theme.text)
+            .frame(minHeight: 76)
+            .padding(.leading, 10)
+            .padding(.trailing, 12)
+            .figure(radius: 14, incised: false)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// One held note on one key, a third above the singer's low note.
+    private func blank() -> Exercise {
+        let key = store.settings.vocalLow + 3
+        let p = Pattern(notes: [Note(offset: 0, beats: 2)], tempoBPM: 90,
+                        ladder: Ladder(start: key, end: key, step: 1, direction: "up"),
+                        countIn: nil, prelude: nil, preludeBeats: nil, restBeats: nil, gate: nil)
+        return Exercise(id: UUID().uuidString.lowercased(), updatedAt: Wire.now(), name: "New exercise", category: "other", tags: [],
+                        instrumentID: "piano", origin: "user", pattern: p, cue: Cue(text: ""))
+    }
+
+    private func exercise(from t: Template) -> Exercise {
         var p = t.pattern
         // Fit the template's ladder to the singer: start a third above their low note.
         let s = store.settings
         let span = (p.sungRange()?.count ?? 8) - 1 - (p.ladder.end - p.ladder.start)
         p.ladder.start = s.vocalLow + 3
         p.ladder.end = max(p.ladder.start, min(p.ladder.start + 7, s.vocalHigh - max(0, span)))
-        return Exercise(id: UUID().uuidString.lowercased(), updatedAt: Wire.now(), name: t.name, category: t.category, tags: [],
+        // A stand-in id for the preview; picking it gets a real one.
+        return Exercise(id: "template-\(t.id)", updatedAt: Wire.now(), name: t.name, category: t.category, tags: [],
                         instrumentID: "piano", origin: "user", pattern: p, cue: Cue(text: t.cue))
     }
 }
@@ -185,6 +269,7 @@ struct ExerciseEditor: View {
         }
         .background(Theme.background)
         .navigationBarTitleDisplayMode(.inline)
+        .figureBackButton()
         .onDisappear { save() }
         #if DEBUG
         .task { if UserDefaults.standard.bool(forKey: "ZirenPatternEditor") { editingPattern = true } }
@@ -260,20 +345,12 @@ struct ExerciseEditor: View {
         VStack(alignment: .leading, spacing: 8) {
             Eyebrow(text: "Sound").padding(.leading, 4)
             VStack(spacing: 0) {
-                Menu {
-                    Picker("Kind", selection: $exercise.category) {
-                        ForEach(Wire.categories, id: \.self) { Text(Wire.categoryName($0)).tag($0) }
-                    }
-                } label: {
+                FigureMenu(selection: $exercise.category, options: Wire.categories.map { ($0, Wire.categoryName($0)) }) {
                     FormRow(label: "Kind", value: Wire.categoryName(exercise.category), menu: true)
                 }
                 Divider().overlay(Theme.tabBorder)
                 HStack(spacing: 0) {
-                    Menu {
-                        Picker("Sound", selection: $exercise.instrumentID) {
-                            ForEach(instruments) { Text($0.name).tag($0.id) }
-                        }
-                    } label: {
+                    FigureMenu(selection: $exercise.instrumentID, options: instruments.map { ($0.id, $0.name) }) {
                         FormRow(label: "Sound", value: instruments.first { $0.id == exercise.instrumentID }?.name ?? exercise.instrumentID, menu: true)
                     }
                     SoundPreviewButton(instrumentID: exercise.instrumentID).padding(.trailing, 6)

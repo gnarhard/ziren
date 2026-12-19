@@ -251,6 +251,45 @@ struct AddButtonFace: View {
 }
 
 /// The Greek key band that edges the tab bar.
+/// The meander of MeanderBand bent into a ring: the key's base line runs
+/// round the inside, its hooks point out.
+struct MeanderRing: View {
+    var color: Color = Theme.border
+    /// Radius of the base line.
+    var radius: CGFloat
+    var body: some View {
+        Canvas { ctx, size in
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            // Whole units round the circle, each 12 points long at the base line.
+            let n = max(6, Int((2 * .pi * radius / 12).rounded()))
+            let unit = 2 * Double.pi / Double(n)
+            // A point of the straight band (x along, y down, base line at 6.5) on the ring.
+            func at(_ i: Int, _ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                let a = -Double.pi / 2 + (Double(i) + Double(x) / 12) * unit
+                let r = radius + (6.5 - y)
+                return CGPoint(x: c.x + r * CGFloat(cos(a)), y: c.y + r * CGFloat(sin(a)))
+            }
+            var p = Path()
+            for i in 0..<n {
+                let pts: [(CGFloat, CGFloat)] = [(0, 6.5), (9, 6.5), (9, 0.5), (3, 0.5), (3, 4), (6, 4), (6, 3)]
+                p.move(to: at(i, pts[0].0, pts[0].1))
+                for (a, b) in zip(pts, pts.dropFirst()) {
+                    // Split the runs along the ring so they curve with it.
+                    for k in 1...4 {
+                        let t = CGFloat(k) / 4
+                        p.addLine(to: at(i, a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t))
+                    }
+                }
+                p.move(to: at(i, 9, 6.5))
+                for k in 1...3 { p.addLine(to: at(i, 9 + CGFloat(k), 6.5)) }
+            }
+            ctx.stroke(p, with: .color(color), lineWidth: 1)
+        }
+        .frame(width: (radius + 7) * 2, height: (radius + 7) * 2)
+        .accessibilityHidden(true)
+    }
+}
+
 struct MeanderBand: View {
     var color: Color = Theme.border
     var body: some View {

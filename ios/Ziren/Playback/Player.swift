@@ -35,8 +35,23 @@ final class Player {
     @ObservationIgnored private var wired = false
     /// Bumped on every jump, so callbacks from buffers that were cut off do nothing.
     @ObservationIgnored private var generation = 0
-    /// Steps scheduled on the node since it last started: (item index, first frame, frame count).
-    @ObservationIgnored private var queue: [(index: Int, start: AVAudioFramePosition, frames: AVAudioFramePosition, timing: StepTiming)] = []
+    /// A step scheduled on the node since it last started.
+    private struct Queued {
+        var index: Int
+        /// The player frame where the step's first frame plays, or would have
+        /// played when it was started part way in.
+        var start: AVAudioFramePosition
+        var frames: AVAudioFramePosition
+        /// The frame of the step it was started from: 0, or a key when skipping.
+        var from: AVAudioFramePosition
+        var timing: StepTiming
+    }
+    @ObservationIgnored private var queue: [Queued] = []
+    /// Rendered steps near the playing one, so skipping within a step or back
+    /// to the one before doesn't render it again.
+    @ObservationIgnored private var rendered: [Int: (buffer: AVAudioPCMBuffer, timing: StepTiming)] = [:]
+    /// How far the output (AirPods, the car) runs behind the frames rendered.
+    @ObservationIgnored private var latencyFrames: AVAudioFramePosition = 0
     @ObservationIgnored private var nextToSchedule = 0
     @ObservationIgnored private var scheduling = false
     @ObservationIgnored private var ticker: Timer?
@@ -59,6 +74,7 @@ final class Player {
             MainActor.assumeIsolated {
                 // Headphones out or the car turned off: stop singing into the void.
                 if reason == .oldDeviceUnavailable { self?.pause() }
+                self?.measureLatency()
             }
         }
         center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
@@ -78,6 +94,7 @@ final class Player {
         try activateSession()
         routine = r
         self.items = items
+        rendered = [:]
         errorMessage = nil
         try jump(to: 0)
     }
@@ -88,6 +105,7 @@ final class Player {
         let step = Step(exerciseID: e.id)
         routine = Routine(id: "preview", name: e.name, steps: [step])
         items = [Item(step: step, exercise: e)]
+        rendered = [:]
         errorMessage = nil
         try jump(to: 0)
     }
@@ -100,6 +118,7 @@ final class Player {
         let step = Step(exerciseID: e.id)
         routine = Routine(id: "preview", name: e.name, steps: [step])
         items = [Item(step: step, exercise: e)]
+        rendered = [:]
         errorMessage = nil
         try jump(to: 0)
     }
@@ -126,7 +145,8 @@ final class Player {
         do {
             try activateSession()
             if !engine.isRunning { try engine.start() }
-            node.play()
+            // Still rendering the step: enqueue starts the node once it's ready.
+            if !queue.isEmpty { node.play() }
             isPlaying = true
             startTicker()
             updateNowPlaying()
@@ -138,6 +158,25 @@ final class Player {
     func next() {
         guard isActive else { return }
         if index + 1 < items.count { try? jump(to: index + 1) } else { stop() }
+    }
+
+    /// On to the next key of the playing exercise; after its last key, on to
+    /// the next exercise.
+    func nextKey() {
+        guard isActive, rendered[index] != nil, let keys = timing?.keyTimes else { return }
+        let t = playhead()
+        if let k = keys.first(where: { $0 > t + 0.05 }) { try? jump(to: index, at: k) } else { next() }
+    }
+
+    /// Back to the start of this key, or to the key before if this one only
+    /// just began. Before the first key, back to the cue.
+    func previousKey() {
+        guard isActive, rendered[index] != nil, let keys = timing?.keyTimes else { return }
+        let t = playhead()
+        guard let k = keys.lastIndex(where: { $0 <= t + 0.05 }) else { try? jump(to: index, at: 0); return }
+        if t - keys[k] > 1.5 { try? jump(to: index, at: keys[k]) }
+        else if k > 0 { try? jump(to: index, at: keys[k - 1]) }
+        else { try? jump(to: index, at: 0) }
     }
 
     func previous() {
@@ -157,6 +196,7 @@ final class Player {
         isPlaying = false
         isPreparing = false
         queue = []
+        rendered = [:]
         timing = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -175,51 +215,96 @@ final class Player {
             wired = true
         }
         if !engine.isRunning { try engine.start() }
+        measureLatency()
     }
 
-    private func jump(to i: Int) throws {
+    private func measureLatency() {
+        let s = AVAudioSession.sharedInstance()
+        latencyFrames = AVAudioFramePosition(((s.outputLatency + s.ioBufferDuration) * Synth.sampleRate).rounded())
+    }
+
+    /// Plays step i from `seconds` into it. The node starts only once the
+    /// step's audio is scheduled, so the clock and the sound start together.
+    private func jump(to i: Int, at seconds: Double = 0) throws {
         generation += 1
         node.stop()
         queue = []
         index = i
-        elapsed = 0
-        timing = nil
-        stepSeconds = items.indices.contains(i) ? (Estimate.stepSeconds(items[i].step, items[i].exercise) ?? 0) : 0
+        elapsed = seconds
+        let cached = rendered[i]
+        timing = cached?.timing
+        stepSeconds = cached.map { Double($0.buffer.frameLength) / Synth.sampleRate }
+            ?? (items.indices.contains(i) ? (Estimate.stepSeconds(items[i].step, items[i].exercise) ?? 0) : 0)
         nextToSchedule = i
         scheduling = false
+        rendered = rendered.filter { abs($0.key - i) <= 1 }
         if !engine.isRunning { try engine.start() }
-        node.play()
         isPlaying = true
         startTicker()
         updateNowPlaying()
+        if let cached { enqueue(i, cached.buffer, cached.timing, from: AVAudioFramePosition(seconds * Synth.sampleRate)) }
         scheduleAhead()
     }
 
     /// Keep the playing step and one more queued.
     private func scheduleAhead() {
         guard !scheduling, nextToSchedule < items.count, nextToSchedule <= index + 1 else { return }
+        let i = nextToSchedule
+        if let r = rendered[i] {
+            enqueue(i, r.buffer, r.timing)
+            return
+        }
         scheduling = true
         let gen = generation
-        let i = nextToSchedule
         let item = items[i]
         let settings = store.settings
         if queue.isEmpty { isPreparing = true }
         Task {
-            let rendered = await Self.render(item, settings: settings)
+            let out = await Self.render(item, settings: settings)
             guard gen == self.generation else { return }
             self.scheduling = false
             self.isPreparing = false
-            guard let buf = Self.buffer(rendered.samples) else { return }
-            let start = (self.queue.last.map { $0.start + $0.frames }) ?? 0
-            self.queue.append((i, start, AVAudioFramePosition(buf.frameLength), rendered.timing))
-            if i == self.index { self.timing = rendered.timing }
-            self.nextToSchedule = i + 1
-            // Called on an audio thread, so it must not inherit the main actor.
-            self.node.scheduleBuffer(buf, completionCallbackType: .dataPlayedBack) { @Sendable _ in
-                Task { @MainActor in Player.shared.finished(i, gen) }
-            }
-            self.scheduleAhead()
+            guard let buf = Self.buffer(out.samples) else { return }
+            self.rendered[i] = (buf, out.timing)
+            self.enqueue(i, buf, out.timing)
         }
+    }
+
+    /// Schedules step i, from frame `from` of it, after whatever is queued.
+    private func enqueue(_ i: Int, _ buffer: AVAudioPCMBuffer, _ timing: StepTiming, from offset: AVAudioFramePosition = 0) {
+        let gen = generation
+        let frames = AVAudioFramePosition(buffer.frameLength)
+        let from = max(0, min(offset, frames - 1))
+        guard let play = from > 0 ? Self.tail(of: buffer, from: from) : buffer else { return }
+        var at = queue.last.map { $0.start + $0.frames } ?? 0
+        // If the step before already ran out, start now, a moment ahead so none of it is cut.
+        if node.isPlaying, let now = renderedFrame() { at = max(at, now + AVAudioFramePosition(0.05 * Synth.sampleRate)) }
+        queue.append(Queued(index: i, start: at - from, frames: frames, from: from, timing: timing))
+        if i == index {
+            self.timing = timing
+            stepSeconds = Double(frames) / Synth.sampleRate
+        }
+        nextToSchedule = i + 1
+        // A stopped node starts its clock at 0 when it plays: schedule at its start.
+        let when = node.isPlaying ? AVAudioTime(sampleTime: at, atRate: Synth.sampleRate) : nil
+        // Called on an audio thread, so it must not inherit the main actor.
+        node.scheduleBuffer(play, at: when, options: [], completionCallbackType: .dataPlayedBack) { @Sendable _ in
+            Task { @MainActor in Player.shared.finished(i, gen) }
+        }
+        if isPlaying, !node.isPlaying { node.play() }
+        scheduleAhead()
+    }
+
+    /// The end of a step from a frame on, faded in over 5 ms so it starts without a click.
+    nonisolated static func tail(of buf: AVAudioPCMBuffer, from: AVAudioFramePosition) -> AVAudioPCMBuffer? {
+        let n = Int(AVAudioFramePosition(buf.frameLength) - from)
+        guard n > 0, let out = AVAudioPCMBuffer(pcmFormat: buf.format, frameCapacity: AVAudioFrameCount(n)),
+              let src = buf.floatChannelData?[0], let dst = out.floatChannelData?[0] else { return nil }
+        out.frameLength = AVAudioFrameCount(n)
+        dst.update(from: src + Int(from), count: n)
+        let fade = min(n, Int(0.005 * Synth.sampleRate))
+        for k in 0..<fade { dst[k] *= Float(k) / Float(fade) }
+        return out
     }
 
     private func finished(_ i: Int, _ gen: Int) {
@@ -277,11 +362,21 @@ final class Player {
     /// Seconds into the playing step, read from the audio clock, so it is
     /// smooth enough to draw from. Falls back to the last tick when paused.
     func playhead() -> Double {
-        guard isPlaying, let t = node.lastRenderTime, let p = node.playerTime(forNodeTime: t),
-              let playing = queue.last(where: { p.sampleTime >= $0.start }), playing.index == index
+        guard isPlaying, let f = heardFrame(),
+              let q = queue.last(where: { f >= $0.start + $0.from }) ?? queue.first, q.index == index
         else { return elapsed }
-        return max(0, Double(p.sampleTime - playing.start) / Synth.sampleRate)
+        return Double(max(q.from, f - q.start)) / Synth.sampleRate
     }
+
+    private func renderedFrame() -> AVAudioFramePosition? {
+        guard let t = node.lastRenderTime, let p = node.playerTime(forNodeTime: t) else { return nil }
+        return p.sampleTime
+    }
+
+    /// The frame reaching the singer's ears now. Frames are rendered ahead of
+    /// that by the output's latency, a lot of it over Bluetooth, so drawing
+    /// from the rendered frame runs ahead of the sound.
+    private func heardFrame() -> AVAudioFramePosition? { renderedFrame().map { $0 - latencyFrames } }
 
     /// Where the playing step is at a time into it: which key, which beat,
     /// and which note sounds.
@@ -300,12 +395,11 @@ final class Player {
     }
 
     private func tick() {
-        guard let t = node.lastRenderTime, let p = node.playerTime(forNodeTime: t) else { return }
-        let frame = p.sampleTime
-        guard let playing = queue.last(where: { frame >= $0.start }) else { return }
+        guard let frame = heardFrame(), let playing = queue.last(where: { frame >= $0.start + $0.from }) else { return }
         if playing.index != index {
             index = playing.index
             timing = playing.timing
+            rendered = rendered.filter { abs($0.key - index) <= 1 }
             stepSeconds = Double(playing.frames) / Synth.sampleRate
             updateNowPlaying()
             scheduleAhead()
@@ -313,7 +407,7 @@ final class Player {
             stepSeconds = Double(playing.frames) / Synth.sampleRate
             updateNowPlaying()
         }
-        elapsed = min(stepSeconds, Double(frame - playing.start) / Synth.sampleRate)
+        elapsed = min(stepSeconds, Double(max(playing.from, frame - playing.start)) / Synth.sampleRate)
     }
 
     // MARK: Now Playing and remote commands

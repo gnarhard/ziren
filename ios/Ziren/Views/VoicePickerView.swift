@@ -51,6 +51,7 @@ struct VoicePickerView: View {
         }
         .figureList()
         .navigationTitle("Voice")
+        .figureBackButton()
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { voices = VoiceInfo.installed().filter { $0.language.hasPrefix("en") } }
         .onDisappear { speaker.stopSpeaking(at: .immediate) }
