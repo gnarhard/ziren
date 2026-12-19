@@ -2,7 +2,8 @@
 .DS_Store
 
 # Go (web/)
-/web/siren
+/siren
+/web/cmd/siren/siren
 /web/tmp/
 /web/*.db
 /web/*.db-*
