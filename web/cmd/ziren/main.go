@@ -1,6 +1,6 @@
-// Command siren runs Siren's server on its own, for development. In
+// Command ziren runs Ziren's server on its own, for development. In
 // production it runs inside the gnarhard server, which mounts package
-// github.com/gnarhard/siren/web/siren on siren.gnarhard.com.
+// github.com/gnarhard/ziren/web/ziren on ziren.gnarhard.com.
 package main
 
 import (
@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gnarhard/siren/web/siren"
+	"github.com/gnarhard/ziren/web/ziren"
 )
 
 func env(name, fallback string) string {
@@ -42,16 +42,16 @@ func run(log *slog.Logger) error {
 	if v := os.Getenv("APPLE_AUDIENCES"); v != "" {
 		audiences = strings.Split(v, ",")
 	}
-	s, err := siren.Open(ctx, siren.Options{
+	s, err := ziren.Open(ctx, ziren.Options{
 		BaseURL:           base,
-		DatabasePath:      env("DATABASE_PATH", "siren.db"),
+		DatabasePath:      env("DATABASE_PATH", "ziren.db"),
 		AppleAudiences:    audiences,
 		R2AccountID:       os.Getenv("R2_ACCOUNT_ID"),
 		R2Bucket:          os.Getenv("R2_BUCKET"),
 		R2AccessKeyID:     os.Getenv("R2_ACCESS_KEY_ID"),
 		R2SecretAccessKey: os.Getenv("R2_SECRET_ACCESS_KEY"),
 		R2Endpoint:        os.Getenv("R2_ENDPOINT"),
-		DevLogin:          os.Getenv("SIREN_DEV_LOGIN") == "1",
+		DevLogin:          os.Getenv("ZIREN_DEV_LOGIN") == "1",
 		Log:               log,
 	})
 	if err != nil {

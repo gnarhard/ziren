@@ -7,7 +7,7 @@ import (
 	"math"
 	"sort"
 
-	"github.com/gnarhard/siren/web/internal/contract"
+	"github.com/gnarhard/ziren/web/internal/contract"
 )
 
 // TicksPerBeat is the file's resolution.

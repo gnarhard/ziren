@@ -4,13 +4,13 @@ Read the root `CLAUDE.md` first. These rules add to it.
 
 ## Shape
 
-- `project.yml` is the project. `Siren.xcodeproj` is generated (`make ios-project`) and not committed. Add files by putting them in a source folder, never by editing the project in Xcode.
+- `project.yml` is the project. `Ziren.xcodeproj` is generated (`make ios-project`) and not committed. Add files by putting them in a source folder, never by editing the project in Xcode.
 - Targets:
-  - `Siren` (app): sources `Siren/` and `Shared/`.
-  - `SirenWidget` (widget extension): sources `SirenWidget/` and `Shared/`, built with the `WIDGET` flag.
-  - `SirenTests`: Swift Testing; reads `../contract` as a folder resource.
+  - `Ziren` (app): sources `Ziren/` and `Shared/`.
+  - `ZirenWidget` (widget extension): sources `ZirenWidget/` and `Shared/`, built with the `WIDGET` flag.
+  - `ZirenTests`: Swift Testing; reads `../contract` as a folder resource.
 - `Shared/` compiles into both the app and the widget, so it must not touch the player, the network or anything app-only. Guard app-only code with `#if !WIDGET`.
-- Bundle IDs are `com.gnarhard.siren` and `com.gnarhard.siren.widget`; the App Group is `group.com.gnarhard.siren`; the team is `434U4RYP38`.
+- Bundle IDs are `com.gnarhard.ziren` and `com.gnarhard.ziren.widget`; the App Group is `group.com.gnarhard.ziren`; the team is `434U4RYP38`.
 
 ## Swift
 
@@ -33,5 +33,5 @@ Read the root `CLAUDE.md` first. These rules add to it.
 ## Running it
 
 - `make ios-test` runs the tests on the simulator (`IOS_SIM="iPhone 18 Pro"` by default). Signing is off for simulator builds.
-- Against a local server: `make web-run`, then launch the Debug app with `-SirenDevSync YES` to sign in as the test singer and sync. Add `-SirenAutoplay <routine id>` to start a routine. Both flags exist only in Debug builds.
+- Against a local server: `make web-run`, then launch the Debug app with `-ZirenDevSync YES` to sign in as the test singer and sync. Add `-ZirenAutoplay <routine id>` to start a routine. Both flags exist only in Debug builds.
 - Don't pass `-allowProvisioningUpdates` or register IDs in the developer account without the owner asking.

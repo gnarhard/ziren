@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/gnarhard/siren/web/internal/contract"
+	"github.com/gnarhard/ziren/web/internal/contract"
 )
 
 func TestWrite(t *testing.T) {

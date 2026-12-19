@@ -1,4 +1,4 @@
-# web/: Siren's Go server
+# web/: Ziren's Go server
 
 Read the root CLAUDE.md and `../contract/README.md` first.
 
@@ -8,6 +8,6 @@ Read the root CLAUDE.md and `../contract/README.md` first.
 - Errors to the app use `api.Error(w, status, code, message)`: the code is stable, the message is for people.
 - MCP tools return refusals as tool errors (`refuse(...)`) with what to do instead, so Claude can fix the call. Guardrails live in the tools, not in the instructions text.
 - `go vet ./... && go test ./...` before calling anything done. The end-to-end tests in `internal/server` run the real mux.
-- `siren` is the only public package; everything else stays under `internal/`. The gnarhard server depends on `siren.Options`, so change it with care.
-- Siren runs on the same machine as the owner's private notes vault. Never read files outside `Options.DatabasePath`, and never log tokens, codes or audio URLs.
+- `ziren` is the only public package; everything else stays under `internal/`. The gnarhard server depends on `ziren.Options`, so change it with care.
+- Ziren runs on the same machine as the owner's private notes vault. Never read files outside `Options.DatabasePath`, and never log tokens, codes or audio URLs.
 - Don't deploy, set Fly secrets or touch the R2 bucket unless the owner asks.

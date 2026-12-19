@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://siren.gnarhard.com/contract/records.schema.json",
-  "title": "Siren synced records",
+  "$id": "https://ziren.gnarhard.com/contract/records.schema.json",
+  "title": "Ziren synced records",
   "description": "Every record that syncs between the app and the server. See contract/README.md for the rules behind each field.",
   "$defs": {
     "uuid": {

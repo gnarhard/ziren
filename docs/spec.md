@@ -1,6 +1,6 @@
-# Siren spec
+# Ziren spec
 
-The original spec is the Claude Doc "Siren" (https://claude.ai/artifact/LvHNaEYJz8vB2QcDGB2bkx), with a copy in the owner's vault at `gnarhard/siren.md`. This file records what was built and every place the build departs from that spec, with the reason. Where the two disagree, this file and `contract/` win.
+The original spec is the Claude Doc "Siren" (https://claude.ai/artifact/LvHNaEYJz8vB2QcDGB2bkx), with a copy in the owner's vault at `gnarhard/siren.md`. The app was called Siren there; it was renamed Ziren on 2026-12-18. This file records what was built and every place the build departs from that spec, with the reason. Where the two disagree, this file and `contract/` win.
 
 ## Built
 
@@ -15,7 +15,7 @@ The original spec is the Claude Doc "Siren" (https://claude.ai/artifact/LvHNaEYJ
   - `StartRoutineIntent` (an `AudioPlaybackIntent`) and `StopWarmupIntent`.
   - Siri phrases through `AppShortcutsProvider`.
   - Widgets in small, medium, large and two Lock Screen sizes, with interactive play buttons.
-  - The `siren://play/<id>` URL.
+  - The `ziren://play/<id>` URL.
 - **Sync.** Every device gets the same library. The singer signs in with Apple, and the app works fully while signed out.
 - **Claude.** An MCP server with tools to read and write the library, a `build_warmup` prompt, and guardrails.
 
@@ -23,8 +23,8 @@ The original spec is the Claude Doc "Siren" (https://claude.ai/artifact/LvHNaEYJ
 
 | Spec | Built | Why |
 |---|---|---|
-| Separate repos, server on the existing Fly/Laravel stack | One monorepo (`contract/`, `web/`, `ios-app/`). The Go server is a library (`web/siren`) that the gnarhard server mounts on `siren.gnarhard.com`, with its own SQLite file | The owner asked for Go and SQLite in one repo, hosted on the existing gnarhard server. The old `gnarhard/siren` repo (a 2020 Laravel scaffold) was replaced |
-| Audio files on the server's disk | Recorded cues in the R2 bucket `siren-audio`, through presigned URLs, addressed by SHA-256 | The owner asked for R2. The server never handles audio bytes |
+| Separate repos, server on the existing Fly/Laravel stack | One monorepo (`contract/`, `web/`, `ios-app/`). The Go server is a library (`web/ziren`) that the gnarhard server mounts on `ziren.gnarhard.com`, with its own SQLite file | The owner asked for Go and SQLite in one repo, hosted on the existing gnarhard server. The old `gnarhard/siren` repo (a 2020 Laravel scaffold) was replaced |
+| Audio files on the server's disk | Recorded cues in the R2 bucket `ziren-audio`, through presigned URLs, addressed by SHA-256 | The owner asked for R2. The server never handles audio bytes |
 | SwiftData | A JSON file in the App Group (`LibraryStore`) | The library is small (tens of records). The widget and intents read it without a model container, and sync is simpler to reason about |
 | SoundFont instruments | Voices synthesized on the device (piano, electric piano, soft synth, organ, guitar, click) | No large asset to bundle or license. Each step renders before it plays, so play time needs no network or disk |
 | Push returns a new cursor | Push returns only `accepted` and `rejected`; the cursor comes from pulls | A cursor taken after your own push would skip other devices' changes made in between |

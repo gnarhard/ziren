@@ -2,7 +2,7 @@ import AppIntents
 import SwiftUI
 
 @main
-struct SirenApp: App {
+struct ZirenApp: App {
     @Environment(\.scenePhase) private var phase
     @State private var store = LibraryStore.shared
     @State private var player = Player.shared
@@ -10,7 +10,7 @@ struct SirenApp: App {
     @State private var api = API.shared
 
     init() {
-        SirenShortcuts.updateAppShortcutParameters()
+        ZirenShortcuts.updateAppShortcutParameters()
     }
 
     var body: some Scene {
@@ -20,7 +20,7 @@ struct SirenApp: App {
                 .environment(player)
                 .environment(sync)
                 .environment(api)
-                .tint(.siren)
+                .tint(.ziren)
                 .onOpenURL { url in handle(url) }
                 #if DEBUG
                 .task { await debugLaunch() }
@@ -33,34 +33,34 @@ struct SirenApp: App {
 
     #if DEBUG
     /// Launch arguments for simulator testing:
-    ///   -SirenDevSync YES        sign in to the local server's test singer and sync
-    ///   -SirenAutoplay <id>      start a routine
+    ///   -ZirenDevSync YES        sign in to the local server's test singer and sync
+    ///   -ZirenAutoplay <id>      start a routine
     private func debugLaunch() async {
         let d = UserDefaults.standard
-        if d.bool(forKey: "SirenDevSync") {
+        if d.bool(forKey: "ZirenDevSync") {
             if !api.isSignedIn { try? await api.signInDev() }
             await sync.sync()
         }
-        if let id = d.string(forKey: "SirenAutoplay"), let r = store.routine(id) {
+        if let id = d.string(forKey: "ZirenAutoplay"), let r = store.routine(id) {
             try? await player.start(r)
         }
     }
     #endif
 
-    /// siren://play/<routine id>, from the widget's tap on a routine name.
+    /// ziren://play/<routine id>, from the widget's tap on a routine name.
     private func handle(_ url: URL) {
-        guard url.scheme == "siren", url.host == "play", let id = url.pathComponents.dropFirst().first,
+        guard url.scheme == "ziren", url.host == "play", let id = url.pathComponents.dropFirst().first,
               let r = store.routine(id) else { return }
         Task { try? await player.start(r) }
     }
 }
 
 extension Color {
-    static let siren = Color(red: 0xE0 / 255, green: 0x45 / 255, blue: 0x7B / 255)
+    static let ziren = Color(red: 0xE0 / 255, green: 0x45 / 255, blue: 0x7B / 255)
 }
 
 /// Phrases Siri knows without setup.
-struct SirenShortcuts: AppShortcutsProvider {
+struct ZirenShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: StartRoutineIntent(), phrases: [
             "Warm up with \(.applicationName)",

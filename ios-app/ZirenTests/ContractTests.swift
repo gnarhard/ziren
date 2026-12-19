@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Siren
+@testable import Ziren
 
 private final class Marker {}
 

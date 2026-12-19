@@ -21,7 +21,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Your range")
                 } footer: {
-                    Text("Claude keeps every exercise it writes inside this range, and Siren warns you when one leaves it.")
+                    Text("Claude keeps every exercise it writes inside this range, and Ziren warns you when one leaves it.")
                 }
                 Section("Spoken cues") {
                     VStack(alignment: .leading) {
@@ -63,7 +63,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Account")
                 } footer: {
-                    Text("Signing in backs up your warm-ups, keeps your devices in step, and lets Claude build routines for you. Siren works fully without it.")
+                    Text("Signing in backs up your warm-ups, keeps your devices in step, and lets Claude build routines for you. Ziren works fully without it.")
                 }
                 #if DEBUG
                 Section("Developer") {

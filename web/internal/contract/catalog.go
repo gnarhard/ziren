@@ -49,7 +49,7 @@ type Seed struct {
 func LoadSeed(dir string) (Seed, error) { return LoadSeedFS(os.DirFS(dir)) }
 
 // LoadSeedFS reads seed/catalog.json and seed/library.json from a contract
-// folder, such as the copy embedded in package github.com/gnarhard/siren/contract.
+// folder, such as the copy embedded in package github.com/gnarhard/ziren/contract.
 func LoadSeedFS(dir fs.FS) (Seed, error) {
 	var s Seed
 	raw, err := fs.ReadFile(dir, "seed/catalog.json")

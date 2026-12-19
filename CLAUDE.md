@@ -1,6 +1,6 @@
-# Siren: rules for every change
+# Ziren: rules for every change
 
-Siren is a vocal warm-up app: a native iOS app (`ios-app/`) that plays routines hands-free, and a Go server (`web/`) that syncs them and lets Claude build them over MCP. `docs/spec.md` says what we're building; `contract/` says exactly how the two halves talk.
+Ziren is a vocal warm-up app: a native iOS app (`ios-app/`) that plays routines hands-free, and a Go server (`web/`) that syncs them and lets Claude build them over MCP. `docs/spec.md` says what we're building; `contract/` says exactly how the two halves talk.
 
 These rules apply to the whole repo. `web/CLAUDE.md` and `ios-app/CLAUDE.md` add rules for each side.
 
@@ -34,8 +34,8 @@ ios-app/    SwiftUI app, widgets and App Intents (XcodeGen project)
 - Commands, run from the repo root:
   - `make test`: both sides, plus the contract check
   - `make web-test`, `make ios-test`, `make contract-check`
-  - `make ios-project`: regenerate `ios-app/Siren.xcodeproj` from `ios-app/project.yml` (the `.xcodeproj` is not committed)
+  - `make ios-project`: regenerate `ios-app/Ziren.xcodeproj` from `ios-app/project.yml` (the `.xcodeproj` is not committed)
 - Commit messages: Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`), scoped when it helps: `feat(web): …`, `fix(ios): …`, `feat(contract): …`.
 - Plain, short sentences in docs, UI copy and error messages. Say what happened and what to do.
 - No secrets in the repo. The server reads them from Fly secrets (see `web/README.md`); the app keeps tokens in the Keychain.
-- Production runs inside the gnarhard server (Fly app `gnarhard`, repo `gnarhard/gnarhard`) on `siren.gnarhard.com`, with recorded cues in the R2 bucket `siren-audio`. That machine also holds the owner's private notes vault, so Siren code runs next to it: keep Siren to its own hostname, database file and secrets. Don't deploy, change Fly secrets or touch the bucket without the owner asking.
+- Production runs inside the gnarhard server (Fly app `gnarhard`, repo `gnarhard/gnarhard`) on `ziren.gnarhard.com`, with recorded cues in the R2 bucket `ziren-audio`. That machine also holds the owner's private notes vault, so Ziren code runs next to it: keep Ziren to its own hostname, database file and secrets. Don't deploy, change Fly secrets or touch the bucket without the owner asking.

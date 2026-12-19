@@ -1,8 +1,8 @@
-# Siren
+# Ziren
 
-A vocal warm-up app for working singers. Tap once, put the phone down, and Siren talks you through a routine: a spoken cue, the exercise played on piano and laddered through your range, a rest, then the next step. It plays with no signal, from a widget, Siri, CarPlay or the Action button.
+A vocal warm-up app for working singers. Tap once, put the phone down, and Ziren talks you through a routine: a spoken cue, the exercise played on piano and laddered through your range, a rest, then the next step. It plays with no signal, from a widget, Siri, CarPlay or the Action button.
 
-Claude can build routines too. Connect Siren as a custom connector, ask for "a 7-minute warm-up for a rock gig", and the routine shows up on your phone.
+Claude can build routines too. Connect Ziren as a custom connector, ask for "a 7-minute warm-up for a rock gig", and the routine shows up on your phone.
 
 ## What's here
 
@@ -26,9 +26,9 @@ You need Go 1.27, Xcode 27 and XcodeGen (`brew install xcodegen`).
 ```sh
 make test          # contract check, Go tests, iOS tests on the simulator
 make web-run       # local server on :8080 with a test sign-in
-make ios-project   # then open ios-app/Siren.xcodeproj
+make ios-project   # then open ios-app/Ziren.xcodeproj
 ```
 
-Run the Debug app against the local server with the launch argument `-SirenDevSync YES`.
+Run the Debug app against the local server with the launch argument `-ZirenDevSync YES`.
 
 Rules for working in the repo are in [`CLAUDE.md`](CLAUDE.md).

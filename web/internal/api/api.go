@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gnarhard/siren/web/internal/auth"
-	"github.com/gnarhard/siren/web/internal/contract"
-	"github.com/gnarhard/siren/web/internal/midi"
-	"github.com/gnarhard/siren/web/internal/r2"
-	"github.com/gnarhard/siren/web/internal/store"
+	"github.com/gnarhard/ziren/web/internal/auth"
+	"github.com/gnarhard/ziren/web/internal/contract"
+	"github.com/gnarhard/ziren/web/internal/midi"
+	"github.com/gnarhard/ziren/web/internal/r2"
+	"github.com/gnarhard/ziren/web/internal/store"
 )
 
 const (
@@ -94,13 +94,13 @@ func (a *API) signedIn(h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok || token == "" {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="siren"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="ziren"`)
 			Error(w, http.StatusUnauthorized, "signed_out", "Sign in first.")
 			return
 		}
 		user, client, _, err := a.Store.Access(r.Context(), token)
 		if errors.Is(err, store.ErrBadToken) || err == nil && client != store.AppClient {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="siren", error="invalid_token"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="ziren", error="invalid_token"`)
 			Error(w, http.StatusUnauthorized, "invalid_token", "The access token is not valid or has expired. Refresh it or sign in again.")
 			return
 		}

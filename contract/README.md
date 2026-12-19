@@ -36,7 +36,7 @@ Deviation from the original spec, on purpose: Pattern, Cue and RoutineStep are n
 
 `origin` is `seed`, `user` or `claude`. The app shows "from Claude" on `claude` records until the singer edits one (the app then sets `user`) or taps Keep.
 
-`category` is one of `scale`, `arpeggio`, `lip_trill`, `siren`, `sustain`, `staccato`, `grit`, `other`.
+`category` is one of `scale`, `arpeggio`, `lip_trill`, `ziren`, `sustain`, `staccato`, `grit`, `other`.
 
 `kind` (routine) is one of `quick`, `giggable`, `full`, `custom`.
 

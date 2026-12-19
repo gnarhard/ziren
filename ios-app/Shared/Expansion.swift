@@ -1,7 +1,7 @@
 import Foundation
 
 // Pattern expansion and duration estimates, exactly as contract/README.md
-// says. SirenTests checks this against contract/fixtures/expansion.
+// says. ZirenTests checks this against contract/fixtures/expansion.
 
 nonisolated struct NoteEvent: Equatable, Sendable {
     enum Kind: String, Sendable { case note, click }

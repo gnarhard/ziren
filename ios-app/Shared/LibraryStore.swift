@@ -9,7 +9,7 @@ import WidgetKit
 /// There are dozens of records, not thousands, so a file beats a database.
 @Observable
 final class LibraryStore {
-    nonisolated static let appGroup = "group.com.gnarhard.siren"
+    nonisolated static let appGroup = "group.com.gnarhard.ziren"
     static let shared = LibraryStore()
 
     private(set) var projects: [String: Project] = [:]

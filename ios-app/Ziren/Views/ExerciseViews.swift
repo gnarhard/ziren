@@ -115,7 +115,7 @@ struct ExerciseEditor: View {
             } header: {
                 Text("Cue")
             } footer: {
-                Text("Siren says this before the exercise. A recording of your own voice is used instead if you make one.")
+                Text("Ziren says this before the exercise. A recording of your own voice is used instead if you make one.")
             }
             Section {
                 LabeledContent("Notes", value: exercise.pattern.notes.map { $0.offset.map(String.init) ?? "rest" }.joined(separator: " "))
@@ -183,7 +183,7 @@ final class CueRecorder {
 
     func start() async {
         guard await AVAudioApplication.requestRecordPermission() else {
-            error = "Siren needs the microphone to record cues. Turn it on in Settings."
+            error = "Ziren needs the microphone to record cues. Turn it on in Settings."
             return
         }
         do {

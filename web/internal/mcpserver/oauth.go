@@ -23,7 +23,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 
-	"github.com/gnarhard/siren/web/internal/store"
+	"github.com/gnarhard/ziren/web/internal/store"
 )
 
 // OAuth 2.1 for /mcp, the way Claude's connectors expect it. The server is its
@@ -153,7 +153,7 @@ func (o *OAuth) protectedResource(w http.ResponseWriter, _ *http.Request) {
 		"authorization_servers":    []string{o.Base},
 		"scopes_supported":         []string{scope},
 		"bearer_methods_supported": []string{"header"},
-		"resource_name":            "Siren",
+		"resource_name":            "Ziren",
 	})
 }
 
@@ -235,7 +235,7 @@ var page = template.Must(template.New("").Parse(`<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Connect Siren</title>
+<title>Connect Ziren</title>
 <style>
 :root { color-scheme: light dark; --accent: #E0457B }
 body { font: 1rem/1.5 system-ui, sans-serif; max-width: 24rem; margin: 15vh auto; padding: 0 1rem }
@@ -253,8 +253,8 @@ button { margin-top: .75rem; padding: .6rem; min-height: 2.75rem; background: va
 <p>{{.Fatal}}</p>
 <p>Start again from the app that sent you here.</p>
 {{else}}<h1>Let {{if .Client}}“{{.Client}}”{{else}}this app{{end}} build your warm-ups?</h1>
-<p>It will be able to read, make, change and delete your routines and exercises in Siren. You will go back to <strong>{{.Host}}</strong>.</p>
-<p class="muted">In the Siren app, open Settings and tap Connect Claude to get a code.</p>
+<p>It will be able to read, make, change and delete your routines and exercises in Ziren. You will go back to <strong>{{.Host}}</strong>.</p>
+<p class="muted">In the Ziren app, open Settings and tap Connect Claude to get a code.</p>
 <form method="post" action="/oauth/authorize">
 {{range $name, $value := .Params}}<input type="hidden" name="{{$name}}" value="{{$value}}">
 {{end}}<label for="code">Code from the app</label>

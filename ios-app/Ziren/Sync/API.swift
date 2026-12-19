@@ -29,8 +29,8 @@ final class API {
 
     var baseURL: URL {
         if let s = UserDefaults.standard.string(forKey: "serverURL"), !s.isEmpty, let u = URL(string: s) { return u }
-        let s = Bundle.main.object(forInfoDictionaryKey: "SirenServerURL") as? String ?? "https://siren.gnarhard.com"
-        return URL(string: s) ?? URL(string: "https://siren.gnarhard.com")!
+        let s = Bundle.main.object(forInfoDictionaryKey: "ZirenServerURL") as? String ?? "https://ziren.gnarhard.com"
+        return URL(string: s) ?? URL(string: "https://ziren.gnarhard.com")!
     }
 
     // MARK: Sign-in
@@ -178,7 +178,7 @@ final class API {
 /// The sign-in tokens, in the Keychain, readable after first unlock so a
 /// warm-up started from the lock screen can still sync.
 enum Keychain {
-    private static let service = "com.gnarhard.siren"
+    private static let service = "com.gnarhard.ziren"
     private static let account = "tokens"
 
     static func load() -> API.Tokens? {

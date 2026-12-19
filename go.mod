@@ -1,4 +1,4 @@
-module github.com/gnarhard/siren
+module github.com/gnarhard/ziren
 
 go 1.27.4
 

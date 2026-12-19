@@ -15,9 +15,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gnarhard/siren/web/internal/auth"
-	"github.com/gnarhard/siren/web/internal/contract"
-	"github.com/gnarhard/siren/web/internal/store"
+	"github.com/gnarhard/ziren/web/internal/auth"
+	"github.com/gnarhard/ziren/web/internal/contract"
+	"github.com/gnarhard/ziren/web/internal/store"
 )
 
 type fakeApple struct{}

@@ -8,16 +8,16 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/gnarhard/siren/web/internal/api"
-	"github.com/gnarhard/siren/web/internal/contract"
-	"github.com/gnarhard/siren/web/internal/mcpserver"
-	"github.com/gnarhard/siren/web/internal/r2"
-	"github.com/gnarhard/siren/web/internal/store"
+	"github.com/gnarhard/ziren/web/internal/api"
+	"github.com/gnarhard/ziren/web/internal/contract"
+	"github.com/gnarhard/ziren/web/internal/mcpserver"
+	"github.com/gnarhard/ziren/web/internal/r2"
+	"github.com/gnarhard/ziren/web/internal/store"
 )
 
 // Config is everything the server needs.
 type Config struct {
-	BaseURL  string // public origin, such as https://siren.gnarhard.com
+	BaseURL  string // public origin, such as https://ziren.gnarhard.com
 	Store    *store.Store
 	Apple    api.Verifier
 	Bucket   *r2.Bucket
@@ -42,7 +42,7 @@ func New(c Config) http.Handler {
 	mux.Handle("/mcp", oauth.Protect(mcp))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.Write([]byte("Siren: vocal warm-ups. This is the app's server.\n"))
+		w.Write([]byte("Ziren: vocal warm-ups. This is the app's server.\n"))
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		api.Error(w, http.StatusNotFound, "not_found", "There is nothing here.")

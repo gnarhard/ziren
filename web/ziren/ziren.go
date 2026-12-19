@@ -1,8 +1,8 @@
-// Package siren is Siren's server as a library: the app's sync API, the
+// Package ziren is Ziren's server as a library: the app's sync API, the
 // OAuth server and the MCP server Claude builds routines through, as one
-// http.Handler. cmd/siren runs it on its own; another Go server can mount it
+// http.Handler. cmd/ziren runs it on its own; another Go server can mount it
 // on a hostname of its own.
-package siren
+package ziren
 
 import (
 	"context"
@@ -12,23 +12,23 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gnarhard/siren/contract"
-	"github.com/gnarhard/siren/web/internal/auth"
-	seedfiles "github.com/gnarhard/siren/web/internal/contract"
-	"github.com/gnarhard/siren/web/internal/r2"
-	"github.com/gnarhard/siren/web/internal/server"
-	"github.com/gnarhard/siren/web/internal/store"
+	"github.com/gnarhard/ziren/contract"
+	"github.com/gnarhard/ziren/web/internal/auth"
+	seedfiles "github.com/gnarhard/ziren/web/internal/contract"
+	"github.com/gnarhard/ziren/web/internal/r2"
+	"github.com/gnarhard/ziren/web/internal/server"
+	"github.com/gnarhard/ziren/web/internal/store"
 )
 
 // Options configure a Server. BaseURL and DatabasePath are required.
 type Options struct {
-	// BaseURL is the public origin, such as https://siren.gnarhard.com. It
+	// BaseURL is the public origin, such as https://ziren.gnarhard.com. It
 	// is also the OAuth issuer, so it must match what Claude connects to.
 	BaseURL string
-	// DatabasePath is the SQLite file. Siren owns it; share it with nothing.
+	// DatabasePath is the SQLite file. Ziren owns it; share it with nothing.
 	DatabasePath string
 	// AppleAudiences are the bundle IDs Sign in with Apple tokens may be
-	// for. Empty means com.gnarhard.siren.
+	// for. Empty means com.gnarhard.ziren.
 	AppleAudiences []string
 	// R2 holds recorded cues. Without credentials, uploads answer 503 and
 	// everything else works.
@@ -42,7 +42,7 @@ type Options struct {
 	Log      *slog.Logger
 }
 
-// Server is an open Siren server.
+// Server is an open Ziren server.
 type Server struct {
 	handler http.Handler
 	db      *store.Store
@@ -54,7 +54,7 @@ type Server struct {
 // more than 30 days ago. Close stops both.
 func Open(ctx context.Context, o Options) (*Server, error) {
 	if o.BaseURL == "" || o.DatabasePath == "" {
-		return nil, errors.New("siren: BaseURL and DatabasePath are required")
+		return nil, errors.New("ziren: BaseURL and DatabasePath are required")
 	}
 	log := o.Log
 	if log == nil {
@@ -76,17 +76,17 @@ func Open(ctx context.Context, o Options) (*Server, error) {
 		Endpoint:        o.R2Endpoint,
 	}
 	if bucket.Name == "" {
-		bucket.Name = "siren-audio"
+		bucket.Name = "ziren-audio"
 	}
 	if !bucket.Configured() {
-		log.Warn("siren: R2 is not set up, so recorded cues will not sync")
+		log.Warn("ziren: R2 is not set up, so recorded cues will not sync")
 	}
 	if o.DevLogin {
-		log.Warn("siren: dev login is on, so anyone can sign in as the test singer")
+		log.Warn("ziren: dev login is on, so anyone can sign in as the test singer")
 	}
 	audiences := o.AppleAudiences
 	if len(audiences) == 0 {
-		audiences = []string{"com.gnarhard.siren"}
+		audiences = []string{"com.gnarhard.ziren"}
 	}
 	h := server.New(server.Config{
 		BaseURL:   strings.TrimRight(o.BaseURL, "/"),
@@ -104,7 +104,7 @@ func Open(ctx context.Context, o Options) (*Server, error) {
 	return s, nil
 }
 
-// Handler serves every Siren route. Mount it at the root of its own
+// Handler serves every Ziren route. Mount it at the root of its own
 // hostname: the OAuth metadata lives under /.well-known.
 func (s *Server) Handler() http.Handler { return s.handler }
 
@@ -122,9 +122,9 @@ func (s *Server) purge(ctx context.Context, log *slog.Logger) {
 	defer t.Stop()
 	for {
 		if n, err := s.db.PurgeDeleted(ctx); err != nil && ctx.Err() == nil {
-			log.Error("siren: purge", "err", err)
+			log.Error("ziren: purge", "err", err)
 		} else if n > 0 {
-			log.Info("siren: purged deleted records", "count", n)
+			log.Info("ziren: purged deleted records", "count", n)
 		}
 		select {
 		case <-ctx.Done():

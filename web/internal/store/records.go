@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/gnarhard/siren/web/internal/contract"
+	"github.com/gnarhard/ziren/web/internal/contract"
 )
 
 // PageSize is the most records one pull returns.

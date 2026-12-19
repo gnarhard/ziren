@@ -28,12 +28,12 @@ func TestPresignMatchesAWSExample(t *testing.T) {
 }
 
 func TestPresignPutSignsTypeAndLength(t *testing.T) {
-	b := &Bucket{AccountID: "acct", Name: "siren-audio", AccessKeyID: "k", SecretAccessKey: "s"}
+	b := &Bucket{AccountID: "acct", Name: "ziren-audio", AccessKeyID: "k", SecretAccessKey: "s"}
 	got, err := b.Presign(http.MethodPut, "users/u/blobs/abc.m4a", 15*time.Minute, "audio/mp4", 1234)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(got, "https://acct.r2.cloudflarestorage.com/siren-audio/users/u/blobs/abc.m4a?") {
+	if !strings.HasPrefix(got, "https://acct.r2.cloudflarestorage.com/ziren-audio/users/u/blobs/abc.m4a?") {
 		t.Errorf("url %s", got)
 	}
 	u, _ := url.Parse(got)

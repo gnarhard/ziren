@@ -22,7 +22,7 @@ const (
 	accessPrefix  = "sna_"
 	refreshPrefix = "snr_"
 
-	// AppClient is the client ID of sign-ins from the Siren app itself.
+	// AppClient is the client ID of sign-ins from the Ziren app itself.
 	AppClient = ""
 
 	connectLife = 10 * time.Minute

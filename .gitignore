@@ -2,15 +2,15 @@
 .DS_Store
 
 # Go (web/)
-/siren
-/web/cmd/siren/siren
+/ziren
+/web/cmd/ziren/ziren
 /web/tmp/
 /web/*.db
 /web/*.db-*
 /web/.env
 
 # Xcode (ios-app/)
-/ios-app/Siren.xcodeproj/
+/ios-app/Ziren.xcodeproj/
 /ios-app/build/
 /ios-app/DerivedData/
 xcuserdata/

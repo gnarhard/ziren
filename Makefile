@@ -1,6 +1,6 @@
 # Run from the repo root. `make help` lists the targets.
 IOS_SIM ?= iPhone 18 Pro
-XCODEBUILD = xcodebuild -project ios-app/Siren.xcodeproj -scheme Siren \
+XCODEBUILD = xcodebuild -project ios-app/Ziren.xcodeproj -scheme Ziren \
 	-destination 'platform=iOS Simulator,name=$(IOS_SIM)' \
 	-derivedDataPath ios-app/build/DerivedData CODE_SIGNING_ALLOWED=NO
 
@@ -11,7 +11,7 @@ help:
 	@echo "make contract-check  every contract JSON parses; seed and fixtures validate"
 	@echo "make web-test        go vet and go test"
 	@echo "make web-run         local server on :8080 with dev sign-in"
-	@echo "make ios-project     regenerate ios-app/Siren.xcodeproj"
+	@echo "make ios-project     regenerate ios-app/Ziren.xcodeproj"
 	@echo "make ios-build       build the app for the simulator ($(IOS_SIM))"
 	@echo "make ios-test        run the app's tests on the simulator"
 
@@ -26,7 +26,7 @@ web-test:
 
 web-run:
 	mkdir -p web/tmp
-	cd web && SIREN_DEV_LOGIN=1 DATABASE_PATH=tmp/siren.db go run ./cmd/siren
+	cd web && ZIREN_DEV_LOGIN=1 DATABASE_PATH=tmp/ziren.db go run ./cmd/ziren
 
 ios-project:
 	cd ios-app && xcodegen generate

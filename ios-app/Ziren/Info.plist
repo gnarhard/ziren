@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Siren</string>
+	<string>Ziren</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -22,10 +22,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.gnarhard.siren</string>
+			<string>com.gnarhard.ziren</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>siren</string>
+				<string>ziren</string>
 			</array>
 		</dict>
 	</array>
@@ -39,9 +39,9 @@
 		<true/>
 	</dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Siren records your own spoken cues so you hear your voice before each exercise.</string>
-	<key>SirenServerURL</key>
-	<string>$(SIREN_SERVER_URL)</string>
+	<string>Ziren records your own spoken cues so you hear your voice before each exercise.</string>
+	<key>ZirenServerURL</key>
+	<string>$(ZIREN_SERVER_URL)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

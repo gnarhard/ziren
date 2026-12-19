@@ -37,7 +37,7 @@ func TestVerify(t *testing.T) {
 	}))
 	defer srv.Close()
 	now := time.Unix(1_800_000_000, 0)
-	a := NewApple("com.gnarhard.siren")
+	a := NewApple("com.gnarhard.ziren")
 	a.KeysURL, a.Now = srv.URL, func() time.Time { return now }
 
 	nonceHash := func(n string) string { s := sha256.Sum256([]byte(n)); return hex.EncodeToString(s[:]) }
@@ -49,7 +49,7 @@ func TestVerify(t *testing.T) {
 		return head + "." + body + "." + base64.RawURLEncoding.EncodeToString(sig)
 	}
 	good := func() map[string]any {
-		return map[string]any{"iss": AppleIssuer, "aud": "com.gnarhard.siren", "exp": now.Unix() + 600, "iat": now.Unix(),
+		return map[string]any{"iss": AppleIssuer, "aud": "com.gnarhard.ziren", "exp": now.Unix() + 600, "iat": now.Unix(),
 			"sub": "001234.abc", "email": "x@privaterelay.appleid.com", "nonce": nonceHash("n1")}
 	}
 	id, err := a.Verify(context.Background(), sign(key, "k1", good()), "n1")

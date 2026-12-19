@@ -85,7 +85,7 @@ struct WarmupWidgetView: View {
                 }
                 .buttonStyle(.plain)
             } else {
-                Text("Open Siren to set up warm-ups.").font(.caption)
+                Text("Open Ziren to set up warm-ups.").font(.caption)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -108,7 +108,7 @@ struct WarmupWidgetView: View {
                 }
                 .buttonStyle(.plain)
             }
-            if entry.items.isEmpty { Text("Open Siren to set up warm-ups.").font(.caption) }
+            if entry.items.isEmpty { Text("Open Ziren to set up warm-ups.").font(.caption) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -126,7 +126,7 @@ struct WarmupWidget: Widget {
 }
 
 @main
-struct SirenWidgets: WidgetBundle {
+struct ZirenWidgets: WidgetBundle {
     var body: some Widget {
         WarmupWidget()
     }

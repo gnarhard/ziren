@@ -1,4 +1,4 @@
-name: Siren
+name: Ziren
 options:
   bundleIdPrefix: com.gnarhard
   deploymentTarget:
@@ -19,11 +19,11 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: "YES"
 
 targets:
-  Siren:
+  Ziren:
     type: application
     platform: iOS
     sources:
-      - path: Siren
+      - path: Ziren
       - path: Shared
       # The contract's seed, by reference: the app starts with exactly what the server seeds.
       - path: ../contract/seed
@@ -31,89 +31,89 @@ targets:
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.gnarhard.siren
-        INFOPLIST_KEY_CFBundleDisplayName: Siren
+        PRODUCT_BUNDLE_IDENTIFIER: com.gnarhard.ziren
+        INFOPLIST_KEY_CFBundleDisplayName: Ziren
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
       configs:
         Debug:
-          SIREN_SERVER_URL: http://localhost:8080
+          ZIREN_SERVER_URL: http://localhost:8080
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
         Release:
-          SIREN_SERVER_URL: https://siren.gnarhard.com
+          ZIREN_SERVER_URL: https://ziren.gnarhard.com
     info:
-      path: Siren/Info.plist
+      path: Ziren/Info.plist
       properties:
-        CFBundleDisplayName: Siren
+        CFBundleDisplayName: Ziren
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
-        NSMicrophoneUsageDescription: Siren records your own spoken cues so you hear your voice before each exercise.
-        SirenServerURL: $(SIREN_SERVER_URL)
+        NSMicrophoneUsageDescription: Ziren records your own spoken cues so you hear your voice before each exercise.
+        ZirenServerURL: $(ZIREN_SERVER_URL)
         CFBundleURLTypes:
-          - CFBundleURLName: com.gnarhard.siren
-            CFBundleURLSchemes: [siren]
+          - CFBundleURLName: com.gnarhard.ziren
+            CFBundleURLSchemes: [ziren]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     entitlements:
-      path: Siren/Siren.entitlements
+      path: Ziren/Ziren.entitlements
       properties:
         com.apple.developer.applesignin: [Default]
-        com.apple.security.application-groups: [group.com.gnarhard.siren]
+        com.apple.security.application-groups: [group.com.gnarhard.ziren]
     dependencies:
-      - target: SirenWidget
+      - target: ZirenWidget
 
-  SirenWidget:
+  ZirenWidget:
     type: app-extension
     platform: iOS
     sources:
-      - path: SirenWidget
+      - path: ZirenWidget
       - path: Shared
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.gnarhard.siren.widget
+        PRODUCT_BUNDLE_IDENTIFIER: com.gnarhard.ziren.widget
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: WIDGET
-        INFOPLIST_KEY_CFBundleDisplayName: Siren
+        INFOPLIST_KEY_CFBundleDisplayName: Ziren
       configs:
         Debug:
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG WIDGET
     info:
-      path: SirenWidget/Info.plist
+      path: ZirenWidget/Info.plist
       properties:
-        CFBundleDisplayName: Siren
+        CFBundleDisplayName: Ziren
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
-      path: SirenWidget/SirenWidget.entitlements
+      path: ZirenWidget/ZirenWidget.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.gnarhard.siren]
+        com.apple.security.application-groups: [group.com.gnarhard.ziren]
 
-  SirenTests:
+  ZirenTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: SirenTests
+      - path: ZirenTests
       # The whole contract, by reference: fixtures and seed are read, never copied.
       - path: ../contract
         type: folder
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.gnarhard.siren.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.gnarhard.ziren.tests
         GENERATE_INFOPLIST_FILE: "YES"
     dependencies:
-      - target: Siren
+      - target: Ziren
 
 schemes:
-  Siren:
+  Ziren:
     build:
       targets:
-        Siren: all
-        SirenTests: [test]
+        Ziren: all
+        ZirenTests: [test]
     test:
       config: Debug
       targets:
-        - SirenTests
+        - ZirenTests
     run:
       config: Debug

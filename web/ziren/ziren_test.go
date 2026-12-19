@@ -1,4 +1,4 @@
-package siren
+package ziren
 
 import (
 	"context"
@@ -11,8 +11,8 @@ import (
 
 func TestOpenServesFromEmbeddedSeed(t *testing.T) {
 	s, err := Open(context.Background(), Options{
-		BaseURL:      "https://siren.example.com/",
-		DatabasePath: filepath.Join(t.TempDir(), "siren.db"),
+		BaseURL:      "https://ziren.example.com/",
+		DatabasePath: filepath.Join(t.TempDir(), "ziren.db"),
 		DevLogin:     true,
 	})
 	if err != nil {
@@ -29,7 +29,7 @@ func TestOpenServesFromEmbeddedSeed(t *testing.T) {
 	var meta struct{ Issuer string }
 	json.NewDecoder(res.Body).Decode(&meta)
 	res.Body.Close()
-	if meta.Issuer != "https://siren.example.com" {
+	if meta.Issuer != "https://ziren.example.com" {
 		t.Fatalf("issuer %q", meta.Issuer)
 	}
 

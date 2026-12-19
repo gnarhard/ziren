@@ -46,7 +46,7 @@ struct PlayerView: View {
                 Spacer()
                 VStack(spacing: 6) {
                     ProgressView(value: player.stepSeconds > 0 ? min(1, player.elapsed / player.stepSeconds) : 0)
-                        .tint(.siren)
+                        .tint(.ziren)
                     HStack {
                         Text("Exercise \(player.index + 1) of \(player.items.count)")
                         Spacer()
@@ -65,7 +65,7 @@ struct PlayerView: View {
                     Button { player.togglePlayPause() } label: {
                         Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
                             .font(.system(size: 88))
-                            .foregroundStyle(Color.siren)
+                            .foregroundStyle(Color.ziren)
                     }
                     .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
                     Button { player.next() } label: { Image(systemName: "forward.fill").font(.system(size: 34)) }

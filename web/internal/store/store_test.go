@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gnarhard/siren/web/internal/contract"
+	"github.com/gnarhard/ziren/web/internal/contract"
 )
 
 const contractDir = "../../../contract"

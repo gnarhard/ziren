@@ -52,7 +52,7 @@ struct RoutineQuery: EntityStringQuery {
 /// system run it in the app's process, in the background.
 struct StartRoutineIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Start Warm-up"
-    static let description = IntentDescription("Plays a Siren warm-up routine, hands-free.")
+    static let description = IntentDescription("Plays a Ziren warm-up routine, hands-free.")
 
     @Parameter(title: "Warm-up")
     var routine: RoutineEntity?
