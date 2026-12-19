@@ -602,6 +602,8 @@ func (s *Server) apply(e *contract.Exercise, in exerciseIn) error {
 	if in.Instructions != nil {
 		if t := strings.TrimSpace(*in.Instructions); t == "" {
 			e.Instructions = nil
+		} else if e.Instructions != nil {
+			e.Instructions.Text = t // read_aloud stays as it was
 		} else {
 			e.Instructions = &contract.Instructions{Text: t}
 		}

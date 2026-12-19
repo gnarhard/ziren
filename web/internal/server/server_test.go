@@ -423,6 +423,14 @@ func TestClaudeExerciseParts(t *testing.T) {
 		t.Errorf("text exercise view: %s", text)
 	}
 
+	// Rewording the text keeps read-aloud as the singer set it.
+	if text, isErr = h.tool(claude, "update_exercise", map[string]any{"id": made.ID, "instructions": "Massage your jaw in slow circles."}); isErr {
+		t.Fatalf("reword: %s", text)
+	}
+	if !strings.Contains(text, `"read_aloud":true`) {
+		t.Errorf("rewording turned read-aloud off: %s", text)
+	}
+
 	// Claude can't attach media.
 	text, isErr = h.tool(claude, "create_exercise", map[string]any{"name": "Demo", "instructions": "Watch.", "media": map[string]any{"sha256": strings.Repeat("a", 64)}})
 	if !isErr || !strings.Contains(text, "Claude can't attach audio or video. Add it in the app.") {
