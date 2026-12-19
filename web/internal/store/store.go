@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
 	id         TEXT PRIMARY KEY,
 	apple_sub  TEXT UNIQUE,
 	email      TEXT,
+	display_name TEXT,
 	created_at INTEGER NOT NULL
 );
 
@@ -31,7 +32,7 @@ CREATE TABLE IF NOT EXISTS users (
 -- contract shapes it; the other columns are copies for querying.
 CREATE TABLE IF NOT EXISTS records (
 	user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-	type       TEXT NOT NULL CHECK (type IN ('project', 'routine', 'exercise', 'settings')),
+	type       TEXT NOT NULL CHECK (type IN ('pack', 'routine', 'exercise', 'settings')),
 	id         TEXT NOT NULL,
 	seq        INTEGER NOT NULL,
 	updated_at TEXT NOT NULL,
@@ -94,6 +95,10 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
+	if err := migrate(ctx, db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
 	fresh := make([]byte, 32)
 	rand.Read(fresh)
 	if _, err := db.ExecContext(ctx, `INSERT OR IGNORE INTO meta VALUES ('key', ?)`, fresh); err != nil {
@@ -105,6 +110,47 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// migrate brings a database made by an older server up to the current
+// schema. Version 2 renamed the project record to pack and added
+// users.display_name.
+func migrate(ctx context.Context, db *sql.DB) error {
+	var has int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM pragma_table_info('users') WHERE name = 'display_name'`).Scan(&has); err != nil {
+		return err
+	}
+	if has == 1 {
+		return nil
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{
+		`ALTER TABLE users ADD COLUMN display_name TEXT`,
+		`CREATE TABLE records_v2 (
+			user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+			type       TEXT NOT NULL CHECK (type IN ('pack', 'routine', 'exercise', 'settings')),
+			id         TEXT NOT NULL,
+			seq        INTEGER NOT NULL,
+			updated_at TEXT NOT NULL,
+			deleted_at TEXT,
+			body       TEXT NOT NULL,
+			PRIMARY KEY (user_id, type, id)
+		)`,
+		`INSERT INTO records_v2 SELECT user_id, CASE type WHEN 'project' THEN 'pack' ELSE type END, id, seq, updated_at, deleted_at,
+			replace(body, '"project_id"', '"pack_id"') FROM records`,
+		`DROP TABLE records`,
+		`ALTER TABLE records_v2 RENAME TO records`,
+		`CREATE INDEX IF NOT EXISTS records_seq ON records (user_id, seq)`,
+	} {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -129,6 +175,25 @@ func (s *Store) UserForApple(ctx context.Context, sub, email string) (string, er
 	}
 	err = s.db.QueryRowContext(ctx, `SELECT id FROM users WHERE apple_sub = ?`, sub).Scan(&id)
 	return id, err
+}
+
+// MaxDisplayName is the longest name a singer can give themselves.
+const MaxDisplayName = 40
+
+// DisplayName is the name the singer gave themselves, or "" if none.
+func (s *Store) DisplayName(ctx context.Context, user string) (string, error) {
+	var n sql.NullString
+	err := s.db.QueryRowContext(ctx, `SELECT display_name FROM users WHERE id = ?`, user).Scan(&n)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return n.String, err
+}
+
+// SetDisplayName saves the singer's name. The caller trims and checks it.
+func (s *Store) SetDisplayName(ctx context.Context, user, name string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE users SET display_name = ? WHERE id = ?`, name, user)
+	return err
 }
 
 // UserExists reports whether a singer with this ID exists.

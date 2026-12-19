@@ -91,6 +91,19 @@ final class API {
         try await send("POST", "/api/v1/sync", raw: try Wire.encoder().encode(c))
     }
 
+    struct Me: Decodable {
+        var userID: String
+        var displayName: String?
+        enum CodingKeys: String, CodingKey { case userID = "user_id", displayName = "display_name" }
+    }
+
+    func me() async throws -> Me { try await send("GET", "/api/v1/me") }
+
+    /// Trimmed by the server; must be 1 to 40 characters.
+    func setDisplayName(_ name: String) async throws -> Me {
+        try await send("PATCH", "/api/v1/me", body: ["display_name": name])
+    }
+
     struct ConnectCode: Decodable {
         var code: String
         var expiresAt: Date

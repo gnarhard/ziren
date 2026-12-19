@@ -112,8 +112,8 @@ func TestAppFlow(t *testing.T) {
 	// A new singer starts with the seed library, identical to the app's copy.
 	var pull contract.PullResponse
 	h.do("GET", "/api/v1/sync", tk.AccessToken, nil, &pull)
-	if len(pull.Routines) != 3 || len(pull.Exercises) != 14 || len(pull.Projects) != 1 {
-		t.Fatalf("seed: %d routines %d exercises %d projects", len(pull.Routines), len(pull.Exercises), len(pull.Projects))
+	if len(pull.Routines) != 3 || len(pull.Exercises) != 14 || len(pull.Packs) != 1 {
+		t.Fatalf("seed: %d routines %d exercises %d packs", len(pull.Routines), len(pull.Exercises), len(pull.Packs))
 	}
 
 	// An edit from the phone lands, and a stale one is refused.
@@ -354,5 +354,45 @@ func TestClaudeFlow(t *testing.T) {
 	h.do("DELETE", "/api/v1/connections", tk.AccessToken, nil, nil)
 	if code := h.do("POST", "/mcp", claude, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, nil); code != 401 {
 		t.Errorf("Claude still connected: %d", code)
+	}
+}
+
+func TestMe(t *testing.T) {
+	h := newHarness(t)
+	var tk tokens
+	h.do("POST", "/api/v1/auth/dev", "", nil, &tk)
+	if code := h.do("GET", "/api/v1/me", "", nil, nil); code != 401 {
+		t.Errorf("me signed out: %d", code)
+	}
+	var me struct {
+		UserID      string  `json:"user_id"`
+		DisplayName *string `json:"display_name"`
+	}
+	if code := h.do("GET", "/api/v1/me", tk.AccessToken, nil, &me); code != 200 || me.UserID != tk.UserID || me.DisplayName != nil {
+		t.Fatalf("me: %d %+v", code, me)
+	}
+	for _, bad := range []string{"", "   ", strings.Repeat("x", 41)} {
+		if code := h.do("PATCH", "/api/v1/me", tk.AccessToken, map[string]string{"display_name": bad}, nil); code != 400 {
+			t.Errorf("display_name %q: %d", bad, code)
+		}
+	}
+	if code := h.do("PATCH", "/api/v1/me", tk.AccessToken, map[string]string{"display_name": "  Sam Rivers  "}, &me); code != 200 || me.DisplayName == nil || *me.DisplayName != "Sam Rivers" {
+		t.Fatalf("patch: %d %+v", code, me)
+	}
+	if code := h.do("PATCH", "/api/v1/me", tk.AccessToken, map[string]string{"display_name": strings.Repeat("é", 40)}, nil); code != 200 {
+		t.Errorf("40 characters: %d", code)
+	}
+	h.do("PATCH", "/api/v1/me", tk.AccessToken, map[string]string{"display_name": "Sam"}, nil)
+
+	// Packs come back owned by the singer, with their name.
+	var pull contract.PullResponse
+	h.do("GET", "/api/v1/sync", tk.AccessToken, nil, &pull)
+	if len(pull.Packs) == 0 {
+		t.Fatal("no packs")
+	}
+	for _, p := range pull.Packs {
+		if p.OwnerID == nil || *p.OwnerID != tk.UserID || p.OwnerName == nil || *p.OwnerName != "Sam" {
+			t.Errorf("pack %s owner %v %v", p.ID, p.OwnerID, p.OwnerName)
+		}
 	}
 }

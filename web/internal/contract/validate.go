@@ -55,7 +55,7 @@ func (p *problems) midi(field string, n int) {
 	}
 }
 
-func (pr Project) Validate() error {
+func (pr Pack) Validate() error {
 	var p problems
 	p.base(pr.Base)
 	p.text("name", pr.Name, 80)
@@ -69,11 +69,14 @@ func (r Routine) Validate() error {
 	var p problems
 	p.base(r.Base)
 	p.text("name", r.Name, 80)
+	if r.Description != nil && utf8.RuneCountInString(*r.Description) > 280 {
+		p.add("description is longer than 280 characters")
+	}
 	if !slices.Contains(Kinds, r.Kind) {
 		p.add("kind must be one of %s", strings.Join(Kinds, ", "))
 	}
-	if r.ProjectID != nil && !ValidID(*r.ProjectID) {
-		p.add("project_id must be a lowercase UUID")
+	if r.PackID != nil && !ValidID(*r.PackID) {
+		p.add("pack_id must be a lowercase UUID")
 	}
 	if r.TargetMinutes != nil && (*r.TargetMinutes < 1 || *r.TargetMinutes > 120) {
 		p.add("target_minutes must be from 1 to 120")

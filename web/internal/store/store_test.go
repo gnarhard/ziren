@@ -32,20 +32,25 @@ func open(t *testing.T) (*Store, string) {
 type syncFixture struct {
 	Description string `json:"description"`
 	Steps       []struct {
-		Push   *contract.Changes        `json:"push"`
-		Pull   *struct{ Since *string } `json:"pull"`
-		Expect struct {
+		Push           *contract.Changes        `json:"push"`
+		Pull           *struct{ Since *string } `json:"pull"`
+		SetDisplayName *string                  `json:"set_display_name"`
+		Expect         struct {
 			Accepted *int `json:"accepted"`
 			Rejected []struct {
 				Type, ID, Reason string
 				CurrentName      string `json:"current_name"`
 			} `json:"rejected"`
-			Projects  []string `json:"projects"`
+			Packs     []string `json:"packs"`
 			Exercises []string `json:"exercises"`
 			Routines  []string `json:"routines"`
 			Names     []string `json:"names"`
 			Deleted   []string `json:"deleted"`
 			HasMore   bool     `json:"has_more"`
+			// Owner "self" means every pulled pack's owner_id is the singer.
+			Owner        string          `json:"owner"`
+			OwnerName    json.RawMessage `json:"owner_name"`
+			Descriptions []string        `json:"descriptions"`
 		} `json:"expect"`
 	} `json:"steps"`
 }
@@ -89,6 +94,10 @@ func TestSyncFixtures(t *testing.T) {
 			for i, step := range fx.Steps {
 				want := step.Expect
 				switch {
+				case step.SetDisplayName != nil:
+					if err := s.SetDisplayName(ctx, u, *step.SetDisplayName); err != nil {
+						t.Fatalf("step %d: %v", i+1, err)
+					}
 				case step.Push != nil:
 					got, err := s.Push(ctx, u, *step.Push)
 					if err != nil {
@@ -125,8 +134,8 @@ func TestSyncFixtures(t *testing.T) {
 					if last, err = ParseCursor(got.Cursor); err != nil {
 						t.Fatal(err)
 					}
-					if want.Projects != nil && !eq(ids(got.Projects, func(p contract.Project) string { return p.ID }), want.Projects) {
-						t.Errorf("step %d: projects %v, want %v", i+1, ids(got.Projects, func(p contract.Project) string { return p.ID }), want.Projects)
+					if want.Packs != nil && !eq(ids(got.Packs, func(p contract.Pack) string { return p.ID }), want.Packs) {
+						t.Errorf("step %d: packs %v, want %v", i+1, ids(got.Packs, func(p contract.Pack) string { return p.ID }), want.Packs)
 					}
 					if want.Exercises != nil && !eq(ids(got.Exercises, func(e contract.Exercise) string { return e.ID }), want.Exercises) {
 						t.Errorf("step %d: exercises differ", i+1)
@@ -137,8 +146,31 @@ func TestSyncFixtures(t *testing.T) {
 					if want.Names != nil && !eq(ids(got.Exercises, func(e contract.Exercise) string { return e.Name }), want.Names) {
 						t.Errorf("step %d: names %v, want %v", i+1, ids(got.Exercises, func(e contract.Exercise) string { return e.Name }), want.Names)
 					}
+					for _, p := range got.Packs {
+						if want.Owner == "self" && (p.OwnerID == nil || *p.OwnerID != u) {
+							t.Errorf("step %d: pack %s owner_id %v, want the singer", i+1, p.ID, p.OwnerID)
+						}
+						if want.OwnerName != nil {
+							var name *string
+							json.Unmarshal(want.OwnerName, &name)
+							if (name == nil) != (p.OwnerName == nil) || name != nil && *name != *p.OwnerName {
+								t.Errorf("step %d: pack %s owner_name %v, want %s", i+1, p.ID, p.OwnerName, want.OwnerName)
+							}
+						}
+					}
+					if want.Descriptions != nil {
+						var ds []string
+						for _, r := range got.Routines {
+							if r.Description != nil {
+								ds = append(ds, *r.Description)
+							}
+						}
+						if !eq(ds, want.Descriptions) {
+							t.Errorf("step %d: descriptions %v, want %v", i+1, ds, want.Descriptions)
+						}
+					}
 					var deleted []string
-					for _, p := range got.Projects {
+					for _, p := range got.Packs {
 						if p.DeletedAt != nil {
 							deleted = append(deleted, p.ID)
 						}
@@ -195,19 +227,19 @@ func TestPullPages(t *testing.T) {
 	var c contract.Changes
 	for i := range PageSize + 3 {
 		id := contract.Time{Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
-		c.Projects = append(c.Projects, contract.Project{Base: contract.Base{ID: uuidN(i), UpdatedAt: id}, Name: "p", Color: "#000000", Sort: i})
+		c.Packs = append(c.Packs, contract.Pack{Base: contract.Base{ID: uuidN(i), UpdatedAt: id}, Name: "p", Color: "#000000", Sort: i})
 	}
 	if err := s.Put(ctx, u, c); err != nil {
 		t.Fatal(err)
 	}
 	first, _ := s.Pull(ctx, u, 0)
-	if len(first.Projects) != PageSize || !first.HasMore {
-		t.Fatalf("first page: %d has_more=%v", len(first.Projects), first.HasMore)
+	if len(first.Packs) != PageSize || !first.HasMore {
+		t.Fatalf("first page: %d has_more=%v", len(first.Packs), first.HasMore)
 	}
 	since, _ := ParseCursor(first.Cursor)
 	second, _ := s.Pull(ctx, u, since)
-	if len(second.Projects) != 3 || second.HasMore {
-		t.Fatalf("second page: %d has_more=%v", len(second.Projects), second.HasMore)
+	if len(second.Packs) != 3 || second.HasMore {
+		t.Fatalf("second page: %d has_more=%v", len(second.Packs), second.HasMore)
 	}
 	since, _ = ParseCursor(second.Cursor)
 	third, _ := s.Pull(ctx, u, since)

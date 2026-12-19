@@ -89,10 +89,10 @@ func (s *Server) server() *mcp.Server {
 	writes := func(title string, destructive bool) *mcp.ToolAnnotations {
 		return &mcp.ToolAnnotations{Title: title, DestructiveHint: &destructive, OpenWorldHint: &closed}
 	}
-	mcp.AddTool(srv, &mcp.Tool{Name: "list_projects", Annotations: reads("List projects"),
-		Description: "List the singer's projects, which group routines (a tour, solo gigs, a band)."}, s.listProjects)
+	mcp.AddTool(srv, &mcp.Tool{Name: "list_packs", Annotations: reads("List packs"),
+		Description: "List the singer's packs, which group routines (a tour, solo gigs, a band)."}, s.listPacks)
 	mcp.AddTool(srv, &mcp.Tool{Name: "list_routines", Annotations: reads("List routines"),
-		Description: "List routines with their project, kind, step count and estimated length."}, s.listRoutines)
+		Description: "List routines with their pack, kind, step count and estimated length."}, s.listRoutines)
 	mcp.AddTool(srv, &mcp.Tool{Name: "get_routine", Annotations: reads("Read a routine"),
 		Description: "Get one routine with every step: the exercise, its pattern, sound, cue text and how long the step runs."}, s.getRoutine)
 	mcp.AddTool(srv, &mcp.Tool{Name: "list_exercises", Annotations: reads("List exercises"),
@@ -105,8 +105,8 @@ func (s *Server) server() *mcp.Server {
 		Description: "Get the singer's saved low and high notes. Every sung note must stay inside them."}, s.getVocalRange)
 	mcp.AddTool(srv, &mcp.Tool{Name: "estimate_duration", Annotations: reads("Estimate a routine's length"),
 		Description: "Work out how long a saved routine, or a list of steps you plan, takes to play, step by step."}, s.estimate)
-	mcp.AddTool(srv, &mcp.Tool{Name: "create_project", Annotations: writes("Make a project", false),
-		Description: "Make a project to group routines."}, s.createProject)
+	mcp.AddTool(srv, &mcp.Tool{Name: "create_pack", Annotations: writes("Make a pack", false),
+		Description: "Make a pack to group routines."}, s.createPack)
 	mcp.AddTool(srv, &mcp.Tool{Name: "create_exercise", Annotations: writes("Make an exercise", false),
 		Description: "Make an exercise from a template, explicit notes, or both (notes replace the template's). Refused if any sung note leaves the singer's range."}, s.createExercise)
 	mcp.AddTool(srv, &mcp.Tool{Name: "update_exercise", Annotations: writes("Change an exercise", false),
@@ -114,7 +114,7 @@ func (s *Server) server() *mcp.Server {
 	mcp.AddTool(srv, &mcp.Tool{Name: "create_routine", Annotations: writes("Make a routine", false),
 		Description: "Make a routine from ordered steps. Grit exercises may not come first."}, s.createRoutine)
 	mcp.AddTool(srv, &mcp.Tool{Name: "update_routine", Annotations: writes("Change a routine", false),
-		Description: "Rename, re-kind or move a routine, or replace its steps (send the whole ordered list)."}, s.updateRoutine)
+		Description: "Rename, describe, re-kind or move a routine, or replace its steps (send the whole ordered list)."}, s.updateRoutine)
 	mcp.AddTool(srv, &mcp.Tool{Name: "delete_routine", Annotations: writes("Delete a routine", true),
 		Description: "Delete a routine. It can be restored with restore_deleted for 30 days."}, s.deleteRoutine)
 	mcp.AddTool(srv, &mcp.Tool{Name: "delete_exercise", Annotations: writes("Delete an exercise", true),
@@ -265,17 +265,17 @@ func round1(f float64) float64 { return float64(int(f*10+0.5)) / 10 }
 
 type empty struct{}
 
-func (s *Server) listProjects(ctx context.Context, req *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, any, error) {
+func (s *Server) listPacks(ctx context.Context, req *mcp.CallToolRequest, _ empty) (*mcp.CallToolResult, any, error) {
 	u, err := user(req)
 	if err != nil {
 		return failed(err)
 	}
-	ps, err := s.Store.Projects(ctx, u)
+	ps, err := s.Store.Packs(ctx, u)
 	if err != nil {
 		return failed(err)
 	}
-	slices.SortFunc(ps, func(a, b contract.Project) int { return a.Sort - b.Sort })
-	return asJSON(map[string]any{"projects": ps})
+	slices.SortFunc(ps, func(a, b contract.Pack) int { return a.Sort - b.Sort })
+	return asJSON(map[string]any{"packs": ps})
 }
 
 func (s *Server) exerciseMap(ctx context.Context, u string) (map[string]contract.Exercise, error) {
@@ -307,8 +307,9 @@ func (s *Server) listRoutines(ctx context.Context, req *mcp.CallToolRequest, _ e
 	type row struct {
 		ID            string   `json:"id"`
 		Name          string   `json:"name"`
+		Description   *string  `json:"description,omitempty"`
 		Kind          string   `json:"kind"`
-		ProjectID     *string  `json:"project_id,omitempty"`
+		PackID        *string  `json:"pack_id,omitempty"`
 		Steps         int      `json:"steps"`
 		Minutes       float64  `json:"minutes"`
 		TargetMinutes *float64 `json:"target_minutes,omitempty"`
@@ -318,7 +319,7 @@ func (s *Server) listRoutines(ctx context.Context, req *mcp.CallToolRequest, _ e
 	out := []row{}
 	for _, r := range rs {
 		sec, _, _ := contract.RoutineSeconds(r, ex)
-		out = append(out, row{r.ID, r.Name, r.Kind, r.ProjectID, len(r.Steps), round1(sec / 60), r.TargetMinutes, r.Origin, r.WidgetPinned})
+		out = append(out, row{r.ID, r.Name, r.Description, r.Kind, r.PackID, len(r.Steps), round1(sec / 60), r.TargetMinutes, r.Origin, r.WidgetPinned})
 	}
 	return asJSON(map[string]any{"routines": out})
 }
@@ -362,12 +363,12 @@ func (s *Server) getRoutine(ctx context.Context, req *mcp.CallToolRequest, in id
 		total += sec
 		steps = append(steps, step{Step: st, Exercise: &v, Seconds: round1(sec)})
 	}
-	return asJSON(map[string]any{"id": r.ID, "name": r.Name, "kind": r.Kind, "project_id": r.ProjectID, "target_minutes": r.TargetMinutes,
+	return asJSON(map[string]any{"id": r.ID, "name": r.Name, "description": r.Description, "kind": r.Kind, "pack_id": r.PackID, "target_minutes": r.TargetMinutes,
 		"widget_pinned": r.WidgetPinned, "origin": r.Origin, "minutes": round1(total / 60), "steps": steps})
 }
 
 type listExercisesIn struct {
-	Category string `json:"category,omitempty" jsonschema:"only this category: scale, arpeggio, lip_trill, ziren, sustain, staccato, grit or other"`
+	Category string `json:"category,omitempty" jsonschema:"only this category: scale, arpeggio, lip_trill, siren, sustain, staccato, grit or other"`
 	Tag      string `json:"tag,omitempty" jsonschema:"only exercises with this tag"`
 }
 
@@ -508,25 +509,25 @@ func (s *Server) estimate(ctx context.Context, req *mcp.CallToolRequest, in esti
 
 // --- writes ---
 
-type projectIn struct {
+type packIn struct {
 	Name  string `json:"name" jsonschema:"what the singer calls it, such as Adelitas Way tour"`
 	Color string `json:"color,omitempty" jsonschema:"hex color such as #E0457B"`
 }
 
-func (s *Server) createProject(ctx context.Context, req *mcp.CallToolRequest, in projectIn) (*mcp.CallToolResult, any, error) {
+func (s *Server) createPack(ctx context.Context, req *mcp.CallToolRequest, in packIn) (*mcp.CallToolResult, any, error) {
 	u, err := user(req)
 	if err != nil {
 		return failed(err)
 	}
-	ps, err := s.Store.Projects(ctx, u)
+	ps, err := s.Store.Packs(ctx, u)
 	if err != nil {
 		return failed(err)
 	}
-	p := contract.Project{Base: contract.Base{ID: uuid.NewString(), UpdatedAt: contract.Now()}, Name: strings.TrimSpace(in.Name), Color: in.Color, Sort: len(ps)}
+	p := contract.Pack{Base: contract.Base{ID: uuid.NewString(), UpdatedAt: contract.Now()}, Name: strings.TrimSpace(in.Name), Color: in.Color, Sort: len(ps)}
 	if p.Color == "" {
 		p.Color = "#E0457B"
 	}
-	if err := s.Store.Put(ctx, u, contract.Changes{Projects: []contract.Project{p}}); err != nil {
+	if err := s.Store.Put(ctx, u, contract.Changes{Packs: []contract.Pack{p}}); err != nil {
 		return failed(err)
 	}
 	return asJSON(p)
@@ -539,7 +540,7 @@ type noteIn struct {
 
 type exerciseIn struct {
 	Name         string   `json:"name,omitempty" jsonschema:"short name the singer sees, such as Lip trill five-note scale"`
-	Category     string   `json:"category,omitempty" jsonschema:"scale, arpeggio, lip_trill, ziren, sustain, staccato, grit or other"`
+	Category     string   `json:"category,omitempty" jsonschema:"scale, arpeggio, lip_trill, siren, sustain, staccato, grit or other"`
 	Tags         []string `json:"tags,omitempty" jsonschema:"short tags such as the vowel"`
 	TemplateID   string   `json:"template_id,omitempty" jsonschema:"start from this template (see list_templates)"`
 	Notes        []noteIn `json:"notes,omitempty" jsonschema:"the pattern for one key; replaces the template's notes"`
@@ -726,8 +727,9 @@ func (s *Server) updateExercise(ctx context.Context, req *mcp.CallToolRequest, i
 
 type routineIn struct {
 	Name          string   `json:"name,omitempty" jsonschema:"what the singer sees, such as Giggable (10 min)"`
+	Description   *string  `json:"description,omitempty" jsonschema:"one or two plain sentences on what the routine is for, at most 280 characters; an empty string clears it"`
 	Kind          string   `json:"kind,omitempty" jsonschema:"quick, giggable, full or custom"`
-	ProjectID     string   `json:"project_id,omitempty" jsonschema:"the project it belongs to"`
+	PackID        string   `json:"pack_id,omitempty" jsonschema:"the pack it belongs to"`
 	TargetMinutes *float64 `json:"target_minutes,omitempty" jsonschema:"how long it should run"`
 	WidgetPinned  *bool    `json:"widget_pinned,omitempty" jsonschema:"offer it in the home screen widget"`
 	Steps         []stepIn `json:"steps,omitempty" jsonschema:"every step in order; replaces the existing steps"`
@@ -742,14 +744,20 @@ func (s *Server) applyRoutine(ctx context.Context, u string, r *contract.Routine
 	if in.Name != "" {
 		r.Name = strings.TrimSpace(in.Name)
 	}
+	if in.Description != nil {
+		r.Description = nil
+		if d := strings.TrimSpace(*in.Description); d != "" {
+			r.Description = &d
+		}
+	}
 	if in.Kind != "" {
 		r.Kind = in.Kind
 	}
-	if in.ProjectID != "" {
-		if _, err := s.Store.Project(ctx, u, in.ProjectID); err != nil {
-			return fmt.Errorf("there is no project %q; see list_projects", in.ProjectID)
+	if in.PackID != "" {
+		if _, err := s.Store.Pack(ctx, u, in.PackID); err != nil {
+			return fmt.Errorf("there is no pack %q; see list_packs", in.PackID)
 		}
-		r.ProjectID = &in.ProjectID
+		r.PackID = &in.PackID
 	}
 	if in.TargetMinutes != nil {
 		r.TargetMinutes = in.TargetMinutes

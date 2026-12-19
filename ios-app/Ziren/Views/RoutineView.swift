@@ -105,14 +105,14 @@ struct RoutineView: View {
                     }
                     .accessibilityLabel("Kind, \(Self.kindNames[routine.kind] ?? routine.kind)")
                     Menu {
-                        Picker("Project", selection: binding(routine, \.projectID)) {
+                        Picker("Pack", selection: binding(routine, \.packID)) {
                             Text("None").tag(String?.none)
-                            ForEach(store.liveProjects) { p in Text(p.name).tag(Optional(p.id)) }
+                            ForEach(store.livePacks) { p in Text(p.name).tag(Optional(p.id)) }
                         }
                     } label: {
-                        Chip(icon: "folder", text: projectName(routine) ?? "No project", menu: true)
+                        Chip(icon: "folder", text: packName(routine) ?? "No pack", menu: true)
                     }
-                    .accessibilityLabel("Project, \(projectName(routine) ?? "none")")
+                    .accessibilityLabel("Pack, \(packName(routine) ?? "none")")
                     Button {
                         guard var r = store.routine(routineID) else { return }
                         r.widgetPinned.toggle()
@@ -130,8 +130,8 @@ struct RoutineView: View {
         }
     }
 
-    private func projectName(_ r: Routine) -> String? {
-        r.projectID.flatMap { store.projects[$0] }.flatMap { $0.deletedAt == nil ? $0.name : nil }
+    private func packName(_ r: Routine) -> String? {
+        r.packID.flatMap { store.packs[$0] }.flatMap { $0.deletedAt == nil ? $0.name : nil }
     }
 
     private func remove(at i: Int) {

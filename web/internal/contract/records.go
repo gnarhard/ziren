@@ -45,11 +45,15 @@ type Base struct {
 	DeletedAt *Time  `json:"deleted_at,omitempty"`
 }
 
-type Project struct {
+type Pack struct {
 	Base
 	Name  string `json:"name"`
 	Color string `json:"color,omitempty"`
 	Sort  int    `json:"sort"`
+	// OwnerID and OwnerName are stamped by the server on pull and ignored on
+	// push.
+	OwnerID   *string `json:"owner_id,omitempty"`
+	OwnerName *string `json:"owner_name,omitempty"`
 }
 
 type Step struct {
@@ -71,8 +75,9 @@ func (s Step) Repeats() int {
 
 type Routine struct {
 	Base
-	ProjectID     *string  `json:"project_id,omitempty"`
+	PackID        *string  `json:"pack_id,omitempty"`
 	Name          string   `json:"name"`
+	Description   *string  `json:"description,omitempty"`
 	Kind          string   `json:"kind"`
 	TargetMinutes *float64 `json:"target_minutes,omitempty"`
 	WidgetPinned  bool     `json:"widget_pinned"`
@@ -136,14 +141,14 @@ func DefaultSettings() Settings {
 
 // Changes is the body of a sync push, and most of a pull.
 type Changes struct {
-	Projects  []Project  `json:"projects,omitempty"`
+	Packs     []Pack     `json:"packs,omitempty"`
 	Routines  []Routine  `json:"routines,omitempty"`
 	Exercises []Exercise `json:"exercises,omitempty"`
 	Settings  []Settings `json:"settings,omitempty"`
 }
 
 func (c Changes) Len() int {
-	return len(c.Projects) + len(c.Routines) + len(c.Exercises) + len(c.Settings)
+	return len(c.Packs) + len(c.Routines) + len(c.Exercises) + len(c.Settings)
 }
 
 type PullResponse struct {
@@ -167,7 +172,7 @@ type PushResponse struct {
 
 // Record types as the wire names them.
 const (
-	TypeProject  = "project"
+	TypePack     = "pack"
 	TypeRoutine  = "routine"
 	TypeExercise = "exercise"
 	TypeSettings = "settings"

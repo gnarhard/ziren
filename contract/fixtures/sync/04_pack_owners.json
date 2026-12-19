@@ -1,0 +1,97 @@
+{
+  "description": "A pack comes back from pull stamped with its owner: the singer who holds it, with the display name they set (null until they set one). Owner fields the app pushes are ignored. A routine keeps its description; one over 280 characters is refused.",
+  "steps": [
+    {
+      "push": {
+        "packs": [
+          {
+            "id": "77777777-7777-4777-8777-777777777777",
+            "updated_at": "2026-12-04T08:00:00.000Z",
+            "deleted_at": null,
+            "name": "Tour",
+            "color": "#E8C36A",
+            "sort": 0,
+            "owner_id": "99999999-9999-4999-8999-999999999999",
+            "owner_name": "Someone else"
+          }
+        ],
+        "routines": [
+          {
+            "id": "88888888-8888-4888-8888-888888888888",
+            "updated_at": "2026-12-04T08:00:00.000Z",
+            "deleted_at": null,
+            "pack_id": "77777777-7777-4777-8777-777777777777",
+            "name": "Before the set",
+            "description": "Five easy minutes in the green room.",
+            "kind": "quick",
+            "target_minutes": 5,
+            "widget_pinned": false,
+            "sort": 0,
+            "origin": "user",
+            "steps": []
+          },
+          {
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "updated_at": "2026-12-04T08:00:00.000Z",
+            "deleted_at": null,
+            "pack_id": null,
+            "name": "Too long",
+            "description": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "kind": "custom",
+            "target_minutes": null,
+            "widget_pinned": false,
+            "sort": 1,
+            "origin": "user",
+            "steps": []
+          }
+        ]
+      },
+      "expect": {
+        "accepted": 2,
+        "rejected": [
+          {
+            "type": "routine",
+            "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "reason": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "pull": {
+        "since": null
+      },
+      "expect": {
+        "packs": [
+          "77777777-7777-4777-8777-777777777777"
+        ],
+        "owner": "self",
+        "owner_name": null,
+        "routines": [
+          "88888888-8888-4888-8888-888888888888"
+        ],
+        "descriptions": [
+          "Five easy minutes in the green room."
+        ],
+        "has_more": false
+      }
+    },
+    {
+      "set_display_name": "Robin",
+      "expect": {}
+    },
+    {
+      "pull": {
+        "since": null
+      },
+      "expect": {
+        "packs": [
+          "77777777-7777-4777-8777-777777777777"
+        ],
+        "owner": "self",
+        "owner_name": "Robin",
+        "has_more": false
+      }
+    }
+  ]
+}

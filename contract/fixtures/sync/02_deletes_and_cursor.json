@@ -3,7 +3,7 @@
   "steps": [
     {
       "push": {
-        "projects": [
+        "packs": [
           { "id": "22222222-2222-4222-8222-222222222222", "updated_at": "2026-12-02T08:00:00.000Z", "deleted_at": null, "name": "Tour", "color": "#3366FF", "sort": 0 },
           { "id": "33333333-3333-4333-8333-333333333333", "updated_at": "2026-12-02T08:00:00.000Z", "deleted_at": null, "name": "Solo", "color": "#33AA66", "sort": 1 }
         ]
@@ -12,11 +12,11 @@
     },
     {
       "pull": { "since": null },
-      "expect": { "projects": ["22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"], "has_more": false }
+      "expect": { "packs": ["22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"], "has_more": false }
     },
     {
       "push": {
-        "projects": [
+        "packs": [
           { "id": "33333333-3333-4333-8333-333333333333", "updated_at": "2026-12-02T09:00:00.000Z", "deleted_at": "2026-12-02T09:00:00.000Z", "name": "Solo", "color": "#33AA66", "sort": 1 }
         ]
       },
@@ -24,11 +24,11 @@
     },
     {
       "pull": { "since": "last" },
-      "expect": { "projects": ["33333333-3333-4333-8333-333333333333"], "deleted": ["33333333-3333-4333-8333-333333333333"], "has_more": false }
+      "expect": { "packs": ["33333333-3333-4333-8333-333333333333"], "deleted": ["33333333-3333-4333-8333-333333333333"], "has_more": false }
     },
     {
       "pull": { "since": "last" },
-      "expect": { "projects": [], "has_more": false }
+      "expect": { "packs": [], "has_more": false }
     }
   ]
 }

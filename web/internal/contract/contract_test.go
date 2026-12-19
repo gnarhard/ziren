@@ -72,7 +72,7 @@ func TestExpansionFixtures(t *testing.T) {
 }
 
 type library struct {
-	Projects  []Project  `json:"projects"`
+	Packs     []Pack     `json:"packs"`
 	Routines  []Routine  `json:"routines"`
 	Exercises []Exercise `json:"exercises"`
 }
@@ -92,9 +92,9 @@ func TestSeedLibraryIsValid(t *testing.T) {
 		}
 		byID[e.ID] = e
 	}
-	for _, p := range lib.Projects {
+	for _, p := range lib.Packs {
 		if err := p.Validate(); err != nil {
-			t.Errorf("project %q: %v", p.Name, err)
+			t.Errorf("pack %q: %v", p.Name, err)
 		}
 	}
 	for _, r := range lib.Routines {

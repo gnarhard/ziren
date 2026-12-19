@@ -4,7 +4,7 @@ import Observation
 import WidgetKit
 #endif
 
-/// The singer's routines, exercises, projects and settings, kept as one JSON
+/// The singer's routines, exercises, packs and settings, kept as one JSON
 /// file in the App Group so the widget and App Intents read the same copy.
 /// There are dozens of records, not thousands, so a file beats a database.
 @Observable
@@ -12,7 +12,7 @@ final class LibraryStore {
     nonisolated static let appGroup = "group.com.gnarhard.ziren"
     static let shared = LibraryStore()
 
-    private(set) var projects: [String: Project] = [:]
+    private(set) var packs: [String: Pack] = [:]
     private(set) var routinesByID: [String: Routine] = [:]
     private(set) var exercisesByID: [String: Exercise] = [:]
     private(set) var settings = Settings()
@@ -23,7 +23,7 @@ final class LibraryStore {
     @ObservationIgnored private let url: URL?
 
     nonisolated struct Snapshot: Codable {
-        var projects: [Project] = []
+        var packs: [Pack] = []
         var routines: [Routine] = []
         var exercises: [Exercise] = []
         var settings: Settings?
@@ -39,7 +39,7 @@ final class LibraryStore {
             apply(snap)
         } else if let lib = seed ?? Self.bundledLibrary() {
             // First launch: the seed library, clean, so it never overwrites what the server has.
-            for p in lib.projects { projects[p.id] = p }
+            for p in lib.packs { packs[p.id] = p }
             for r in lib.routines { routinesByID[r.id] = r }
             for e in lib.exercises { exercisesByID[e.id] = e }
             persist()
@@ -83,7 +83,7 @@ final class LibraryStore {
     }
 
     private func apply(_ snap: Snapshot) {
-        projects = Dictionary(snap.projects.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        packs = Dictionary(snap.packs.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         routinesByID = Dictionary(snap.routines.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         exercisesByID = Dictionary(snap.exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         settings = snap.settings ?? Settings()
@@ -93,7 +93,7 @@ final class LibraryStore {
 
     private func persist() {
         guard let url else { return }
-        let snap = Snapshot(projects: Array(projects.values), routines: Array(routinesByID.values),
+        let snap = Snapshot(packs: Array(packs.values), routines: Array(routinesByID.values),
                             exercises: Array(exercisesByID.values),
                             settings: settings.updatedAt == .distantPast ? nil : settings,
                             dirty: dirty.sorted(), cursor: cursor)
@@ -118,8 +118,8 @@ final class LibraryStore {
         exercisesByID.values.filter { $0.deletedAt == nil }.sorted { $0.name < $1.name }
     }
 
-    var liveProjects: [Project] {
-        projects.values.filter { $0.deletedAt == nil }.sorted { ($0.sort, $0.name) < ($1.sort, $1.name) }
+    var livePacks: [Pack] {
+        packs.values.filter { $0.deletedAt == nil }.sorted { ($0.sort, $0.name) < ($1.sort, $1.name) }
     }
 
     func routine(_ id: String) -> Routine? { routinesByID[id].flatMap { $0.deletedAt == nil ? $0 : nil } }
@@ -158,11 +158,11 @@ final class LibraryStore {
         persist()
     }
 
-    func save(_ p: Project) {
+    func save(_ p: Pack) {
         var p = p
-        p.updatedAt = stamp(after: projects[p.id]?.updatedAt)
-        projects[p.id] = p
-        dirty.insert("project:\(p.id)")
+        p.updatedAt = stamp(after: packs[p.id]?.updatedAt)
+        packs[p.id] = p
+        dirty.insert("pack:\(p.id)")
         persist()
     }
 
@@ -200,7 +200,7 @@ final class LibraryStore {
             let parts = key.split(separator: ":", maxSplits: 1).map(String.init)
             guard parts.count == 2 else { continue }
             switch parts[0] {
-            case "project": if let p = projects[parts[1]] { c.projects.append(p) }
+            case "pack": if let p = packs[parts[1]] { c.packs.append(p) }
             case "routine": if let r = routinesByID[parts[1]] { c.routines.append(r) }
             case "exercise": if let e = exercisesByID[parts[1]] { c.exercises.append(e) }
             case "settings": c.settings.append(settings)
@@ -213,7 +213,7 @@ final class LibraryStore {
     /// The server accepted these (or refused them for good): stop pushing them,
     /// unless they changed again since the push was sent.
     func markPushed(_ sent: Changes) {
-        for p in sent.projects where projects[p.id]?.updatedAt == p.updatedAt { dirty.remove("project:\(p.id)") }
+        for p in sent.packs where packs[p.id]?.updatedAt == p.updatedAt { dirty.remove("pack:\(p.id)") }
         for r in sent.routines where routinesByID[r.id]?.updatedAt == r.updatedAt { dirty.remove("routine:\(r.id)") }
         for e in sent.exercises where exercisesByID[e.id]?.updatedAt == e.updatedAt { dirty.remove("exercise:\(e.id)") }
         for s in sent.settings where settings.updatedAt == s.updatedAt { dirty.remove("settings:\(s.id)") }
@@ -229,7 +229,7 @@ final class LibraryStore {
             dirty.remove(key)
             return true
         }
-        for p in c.projects where take(p, "project", projects[p.id]) { projects[p.id] = p }
+        for p in c.packs where take(p, "pack", packs[p.id]) { packs[p.id] = p }
         for r in c.routines where take(r, "routine", routinesByID[r.id]) { routinesByID[r.id] = r }
         for e in c.exercises where take(e, "exercise", exercisesByID[e.id]) { exercisesByID[e.id] = e }
         for s in c.settings where take(s, "settings", settings) { settings = s }
@@ -240,9 +240,9 @@ final class LibraryStore {
     /// After signing out, or into a different account: forget the cursor and
     /// start from the seed again.
     func reset() {
-        projects = [:]; routinesByID = [:]; exercisesByID = [:]; settings = Settings(); dirty = []; cursor = nil
+        packs = [:]; routinesByID = [:]; exercisesByID = [:]; settings = Settings(); dirty = []; cursor = nil
         if let lib = Self.bundledLibrary() {
-            for p in lib.projects { projects[p.id] = p }
+            for p in lib.packs { packs[p.id] = p }
             for r in lib.routines { routinesByID[r.id] = r }
             for e in lib.exercises { exercisesByID[e.id] = e }
         }

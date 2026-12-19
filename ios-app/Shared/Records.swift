@@ -56,17 +56,42 @@ nonisolated protocol Record: Codable, Identifiable, Equatable, Sendable {
     var deletedAt: Date? { get set }
 }
 
-nonisolated struct Project: Record, Hashable {
+nonisolated struct Pack: Record, Hashable {
     var id: String
     var updatedAt: Date
     var deletedAt: Date?
     var name: String
     var color: String?
     var sort: Int
+    /// Set by the server on pull; it ignores them on push. Nil on a pack made
+    /// here and not yet synced, which is the singer's own.
+    var ownerID: String?
+    var ownerName: String?
 
     enum CodingKeys: String, CodingKey {
         case id, name, color, sort
-        case updatedAt = "updated_at", deletedAt = "deleted_at"
+        case updatedAt = "updated_at", deletedAt = "deleted_at", ownerID = "owner_id", ownerName = "owner_name"
+    }
+
+    init(id: String = UUID().uuidString.lowercased(), name: String, color: String? = nil, sort: Int = 0) {
+        self.id = id
+        self.updatedAt = Wire.now()
+        self.name = name
+        self.color = color
+        self.sort = sort
+    }
+
+    /// Whether the singer with this user ID owns it. Unsynced packs are theirs.
+    func isOwned(by userID: String?) -> Bool { ownerID == nil || ownerID == userID }
+}
+
+extension Routine {
+    static let maxDescription = 280
+
+    /// A description as the wire wants it: trimmed, cut to 280 characters, nil when empty.
+    static func cleanDescription(_ s: String?) -> String? {
+        guard let t = s?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+        return String(t.prefix(maxDescription))
     }
 }
 
@@ -96,8 +121,10 @@ nonisolated struct Routine: Record, Hashable {
     var id: String
     var updatedAt: Date
     var deletedAt: Date?
-    var projectID: String?
+    var packID: String?
     var name: String
+    /// One or two plain sentences, at most 280 characters; nil when empty.
+    var description: String?
     var kind: String
     var targetMinutes: Double?
     var widgetPinned: Bool
@@ -106,8 +133,8 @@ nonisolated struct Routine: Record, Hashable {
     var steps: [Step]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, kind, sort, origin, steps
-        case updatedAt = "updated_at", deletedAt = "deleted_at", projectID = "project_id"
+        case id, name, description, kind, sort, origin, steps
+        case updatedAt = "updated_at", deletedAt = "deleted_at", packID = "pack_id"
         case targetMinutes = "target_minutes", widgetPinned = "widget_pinned"
     }
 
@@ -116,8 +143,9 @@ nonisolated struct Routine: Record, Hashable {
         id = try c.decode(String.self, forKey: .id)
         updatedAt = try c.decode(Date.self, forKey: .updatedAt)
         deletedAt = try c.decodeIfPresent(Date.self, forKey: .deletedAt)
-        projectID = try c.decodeIfPresent(String.self, forKey: .projectID)
+        packID = try c.decodeIfPresent(String.self, forKey: .packID)
         name = try c.decode(String.self, forKey: .name)
+        description = try c.decodeIfPresent(String.self, forKey: .description)
         kind = try c.decode(String.self, forKey: .kind)
         targetMinutes = try c.decodeIfPresent(Double.self, forKey: .targetMinutes)
         widgetPinned = try c.decodeIfPresent(Bool.self, forKey: .widgetPinned) ?? false
@@ -126,13 +154,13 @@ nonisolated struct Routine: Record, Hashable {
         steps = try c.decodeIfPresent([Step].self, forKey: .steps) ?? []
     }
 
-    init(id: String = UUID().uuidString.lowercased(), name: String, kind: String = "custom", projectID: String? = nil,
+    init(id: String = UUID().uuidString.lowercased(), name: String, kind: String = "custom", packID: String? = nil,
          steps: [Step] = [], sort: Int = 0) {
         self.id = id
         self.updatedAt = Wire.now()
         self.name = name
         self.kind = kind
-        self.projectID = projectID
+        self.packID = packID
         self.steps = steps
         self.sort = sort
         self.widgetPinned = false
@@ -229,19 +257,19 @@ nonisolated struct Settings: Record {
 
 /// The body of a push, and most of a pull.
 nonisolated struct Changes: Codable, Sendable, Equatable {
-    var projects: [Project] = []
+    var packs: [Pack] = []
     var routines: [Routine] = []
     var exercises: [Exercise] = []
     var settings: [Settings] = []
 
-    var isEmpty: Bool { projects.isEmpty && routines.isEmpty && exercises.isEmpty && settings.isEmpty }
-    var count: Int { projects.count + routines.count + exercises.count + settings.count }
+    var isEmpty: Bool { packs.isEmpty && routines.isEmpty && exercises.isEmpty && settings.isEmpty }
+    var count: Int { packs.count + routines.count + exercises.count + settings.count }
 
     init() {}
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        projects = try c.decodeIfPresent([Project].self, forKey: .projects) ?? []
+        packs = try c.decodeIfPresent([Pack].self, forKey: .packs) ?? []
         routines = try c.decodeIfPresent([Routine].self, forKey: .routines) ?? []
         exercises = try c.decodeIfPresent([Exercise].self, forKey: .exercises) ?? []
         settings = try c.decodeIfPresent([Settings].self, forKey: .settings) ?? []
@@ -277,7 +305,7 @@ nonisolated struct PushResponse: Decodable, Sendable {
 /// The seed library: contract/seed/library.json.
 nonisolated struct Library: Decodable, Sendable {
     var version: Int
-    var projects: [Project]
+    var packs: [Pack]
     var routines: [Routine]
     var exercises: [Exercise]
 }

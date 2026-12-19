@@ -11,6 +11,8 @@ final class SyncService {
     private(set) var isSyncing = false
     private(set) var lastSynced: Date?
     private(set) var lastError: String?
+    /// The name the singer goes by. Packs show it as their owner.
+    private(set) var displayName: String? = UserDefaults.standard.string(forKey: SyncService.nameKey)
 
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var api: API { .shared }
@@ -18,6 +20,35 @@ final class SyncService {
 
     private static let userKey = "syncedUserID"
     private static let uploadedKey = "uploadedCues"
+    private static let nameKey = "displayName"
+    private static let namePendingKey = "displayNamePending"
+
+    /// Save the singer's name here now, and on the server at the next sync.
+    func setDisplayName(_ name: String) {
+        let t = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
+        guard !t.isEmpty, t != displayName else { return }
+        displayName = t
+        UserDefaults.standard.set(t, forKey: Self.nameKey)
+        UserDefaults.standard.set(true, forKey: Self.namePendingKey)
+        soon()
+    }
+
+    private func syncName() async throws {
+        let me: API.Me
+        if UserDefaults.standard.bool(forKey: Self.namePendingKey), let name = displayName {
+            me = try await api.setDisplayName(name)
+            UserDefaults.standard.set(false, forKey: Self.namePendingKey)
+        } else {
+            me = try await api.me()
+        }
+        if let n = me.displayName {
+            displayName = n
+            UserDefaults.standard.set(n, forKey: Self.nameKey)
+        } else if let name = displayName {
+            // Named while signed out: send it up now.
+            _ = try await api.setDisplayName(name)
+        }
+    }
 
     /// Sync a couple of seconds from now, so a burst of edits goes up once.
     func soon() {
@@ -38,9 +69,13 @@ final class SyncService {
             let user = api.tokens?.userID
             if let last = UserDefaults.standard.string(forKey: Self.userKey), last != user {
                 store.reset()
+                displayName = nil
+                UserDefaults.standard.removeObject(forKey: Self.nameKey)
+                UserDefaults.standard.set(false, forKey: Self.namePendingKey)
             }
             UserDefaults.standard.set(user, forKey: Self.userKey)
 
+            try await syncName()
             try await pullAll()
             await uploadCues()
             let changes = store.dirtyChanges()

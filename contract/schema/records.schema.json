@@ -76,14 +76,16 @@
         "ladder_end": { "oneOf": [{ "$ref": "#/$defs/midi" }, { "type": "null" }] }
       }
     },
-    "project": {
+    "pack": {
       "allOf": [{ "$ref": "#/$defs/base" }],
       "type": "object",
       "required": ["name"],
       "properties": {
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
         "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "default": "#E0457B" },
-        "sort": { "type": "integer", "default": 0 }
+        "sort": { "type": "integer", "default": 0 },
+        "owner_id": { "oneOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }], "description": "Set by the server on pull; ignored on push." },
+        "owner_name": { "oneOf": [{ "type": "string", "maxLength": 40 }, { "type": "null" }], "description": "The owner's display name. Set by the server on pull; ignored on push." }
       }
     },
     "routine": {
@@ -91,8 +93,9 @@
       "type": "object",
       "required": ["name", "kind", "steps"],
       "properties": {
-        "project_id": { "oneOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }] },
+        "pack_id": { "oneOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }] },
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "oneOf": [{ "type": "string", "minLength": 1, "maxLength": 280 }, { "type": "null" }] },
         "kind": { "enum": ["quick", "giggable", "full", "custom"] },
         "target_minutes": { "oneOf": [{ "type": "number", "minimum": 1, "maximum": 120 }, { "type": "null" }] },
         "widget_pinned": { "type": "boolean", "default": false },
@@ -129,7 +132,7 @@
     "changes": {
       "type": "object",
       "properties": {
-        "projects": { "type": "array", "items": { "$ref": "#/$defs/project" } },
+        "packs": { "type": "array", "items": { "$ref": "#/$defs/pack" } },
         "routines": { "type": "array", "items": { "$ref": "#/$defs/routine" } },
         "exercises": { "type": "array", "items": { "$ref": "#/$defs/exercise" } },
         "settings": { "type": "array", "maxItems": 1, "items": { "$ref": "#/$defs/settings" } }
@@ -156,7 +159,7 @@
             "type": "object",
             "required": ["type", "id", "reason"],
             "properties": {
-              "type": { "enum": ["project", "routine", "exercise", "settings"] },
+              "type": { "enum": ["pack", "routine", "exercise", "settings"] },
               "id": { "$ref": "#/$defs/uuid" },
               "reason": { "enum": ["stale", "invalid"] },
               "message": { "type": "string" },

@@ -3,7 +3,7 @@
   "steps": [
     {
       "push": {
-        "projects": [
+        "packs": [
           { "id": "44444444-4444-4444-8444-444444444444", "updated_at": "2026-12-03T08:00:00.000Z", "deleted_at": null, "name": "Good", "color": "#3366FF", "sort": 0 },
           { "id": "55555555-5555-4555-8555-555555555555", "updated_at": "2026-12-03T08:00:00.000Z", "deleted_at": null, "name": "", "color": "#3366FF", "sort": 1 }
         ],
@@ -12,7 +12,7 @@
             "id": "66666666-6666-4666-8666-666666666666",
             "updated_at": "2026-12-03T08:00:00.000Z",
             "deleted_at": null,
-            "project_id": null,
+            "pack_id": null,
             "name": "Bad kind",
             "kind": "marathon",
             "target_minutes": null,
@@ -26,7 +26,7 @@
       "expect": {
         "accepted": 1,
         "rejected": [
-          { "type": "project", "id": "55555555-5555-4555-8555-555555555555", "reason": "invalid" },
+          { "type": "pack", "id": "55555555-5555-4555-8555-555555555555", "reason": "invalid" },
           { "type": "routine", "id": "66666666-6666-4666-8666-666666666666", "reason": "invalid" }
         ]
       }

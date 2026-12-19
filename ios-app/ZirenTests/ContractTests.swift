@@ -4,7 +4,7 @@ import Testing
 
 private final class Marker {}
 
-/// contract/, bundled into the test target by folder reference (see project.yml).
+/// contract/, bundled into the test target by folder reference (see pack.yml).
 private func contractURL(_ path: String) throws -> URL {
     let root = try #require(Bundle(for: Marker.self).url(forResource: "contract", withExtension: nil), "contract/ is not in the test bundle")
     return root.appending(path: path)
@@ -83,7 +83,7 @@ struct ExpansionFixture: Decodable {
 
     @Test func libraryRoundTrips() throws {
         let lib = try library()
-        let c = { var c = Changes(); c.projects = lib.projects; c.routines = lib.routines; c.exercises = lib.exercises; return c }()
+        let c = { var c = Changes(); c.packs = lib.packs; c.routines = lib.routines; c.exercises = lib.exercises; return c }()
         let again = try Wire.decoder().decode(Changes.self, from: Wire.encoder().encode(c))
         #expect(again == c)
         let json = String(decoding: try Wire.encoder().encode(c.exercises[0]), as: UTF8.self)
@@ -109,6 +109,23 @@ struct ExpansionFixture: Decodable {
                 #expect(c.count > 0, "\(url.lastPathComponent)")
             }
         }
+    }
+
+    /// Packs carry their owner; routines carry a description, sent only when set.
+    @Test func ownersAndDescriptions() throws {
+        let obj = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: contractURL("fixtures/sync/04_pack_owners.json"))) as? [String: Any])
+        let steps = try #require(obj["steps"] as? [[String: Any]])
+        let c = try Wire.decoder().decode(Changes.self, from: JSONSerialization.data(withJSONObject: try #require(steps[0]["push"])))
+        let p = try #require(c.packs.first)
+        #expect(p.ownerID == "99999999-9999-4999-8999-999999999999" && p.ownerName == "Someone else")
+        #expect(!p.isOwned(by: "11111111-1111-4111-8111-111111111111"))
+        #expect(Pack(name: "Mine").isOwned(by: "11111111-1111-4111-8111-111111111111"))
+        #expect(c.routines[0].description == "Five easy minutes in the green room.")
+        #expect((c.routines[1].description?.count ?? 0) > Routine.maxDescription)
+        let json = String(decoding: try Wire.encoder().encode(Routine(name: "x")), as: UTF8.self)
+        #expect(!json.contains("description"), "an empty description is left out: \(json)")
+        #expect(Routine.cleanDescription("  ") == nil)
+        #expect(Routine.cleanDescription(String(repeating: "a", count: 300))?.count == 280)
     }
 }
 

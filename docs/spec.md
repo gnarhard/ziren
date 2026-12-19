@@ -9,7 +9,7 @@ The original spec is the Claude Doc "Siren" (https://claude.ai/artifact/LvHNaEYJ
   - Each step plays a spoken cue, a short gap, then the exercise laddered through the singer's range, repeated as set, then the step's rest.
   - It keeps playing in the background, survives interruptions and route changes, and shows on the lock screen with remote controls.
 - **Editing.**
-  - Routines are renamed in place, and their kind, project and widget pin are set from a row of chips under the name. Steps are reordered and removed in edit mode without the list shifting.
+  - Routines are renamed in place, and their kind, pack and widget pin are set from a row of chips under the name. Steps are reordered and removed in edit mode without the list shifting.
   - The app doesn't set repeats: to do more of an exercise, extend its notes. Repeats and rests that Claude sets still play, and the step shows ×N.
   - Exercises can be made from templates, fitted to the singer's range, and given their own ladder, tempo, prelude and cue. The singer can record their own cue.
 - **Settings.**

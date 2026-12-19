@@ -5,7 +5,7 @@ info:
   description: |
     The app's API. Record shapes live in schema/records.schema.json and are
     referenced from here. Every error has the shape in components.schemas.Error.
-    Times are UTC RFC 3339 with milliseconds. /api/v1 never breaks: add, don't change.
+    Times are UTC RFC 3339 with milliseconds.
 servers:
   - url: https://ziren.gnarhard.com
   - url: http://localhost:8080
@@ -89,6 +89,27 @@ paths:
           content:
             application/json:
               schema: { type: object }
+
+  /api/v1/me:
+    get:
+      summary: Who is signed in, and the name they go by.
+      responses:
+        "200": { $ref: "#/components/responses/Me" }
+        "401": { $ref: "#/components/responses/Error" }
+    patch:
+      summary: Set the singer's display name. It is trimmed and must be 1 to 40 characters. Packs show it as their owner.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                display_name: { type: string, minLength: 1, maxLength: 40 }
+      responses:
+        "200": { $ref: "#/components/responses/Me" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
 
   /api/v1/sync:
     get:
@@ -231,6 +252,16 @@ components:
               refresh_token: { type: string }
               expires_in: { type: integer, description: Seconds the access token lasts. }
               user_id: { $ref: "schema/records.schema.json#/$defs/uuid" }
+    Me:
+      description: The signed-in singer.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [user_id, display_name]
+            properties:
+              user_id: { $ref: "schema/records.schema.json#/$defs/uuid" }
+              display_name: { type: [string, "null"], maxLength: 40 }
     Error:
       description: Something went wrong; see the code.
       content:

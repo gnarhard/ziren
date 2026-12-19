@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gnarhard/ziren/web/internal/auth"
 	"github.com/gnarhard/ziren/web/internal/contract"
@@ -56,6 +57,8 @@ func (a *API) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/catalog", a.catalog)
 	mux.Handle("POST /api/v1/connect-codes", a.signedIn(a.connectCode))
 	mux.Handle("DELETE /api/v1/connections", a.signedIn(a.disconnect))
+	mux.Handle("GET /api/v1/me", a.signedIn(a.me))
+	mux.Handle("PATCH /api/v1/me", a.signedIn(a.updateMe))
 	mux.Handle("GET /api/v1/sync", a.signedIn(a.pull))
 	mux.Handle("POST /api/v1/sync", a.signedIn(a.push))
 	mux.Handle("POST /api/v1/blobs", a.signedIn(a.newBlob))
@@ -248,6 +251,48 @@ func (a *API) disconnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+type meResponse struct {
+	UserID      string  `json:"user_id"`
+	DisplayName *string `json:"display_name"`
+}
+
+func (a *API) writeMe(w http.ResponseWriter, r *http.Request) {
+	user := User(r.Context())
+	name, err := a.Store.DisplayName(r.Context(), user)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	out := meResponse{UserID: user}
+	if name != "" {
+		out.DisplayName = &name
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) me(w http.ResponseWriter, r *http.Request) { a.writeMe(w, r) }
+
+func (a *API) updateMe(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		DisplayName *string `json:"display_name"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.DisplayName != nil {
+		name := strings.TrimSpace(*in.DisplayName)
+		if n := utf8.RuneCountInString(name); n < 1 || n > store.MaxDisplayName {
+			Error(w, http.StatusBadRequest, "bad_display_name", "Your name must be 1 to 40 characters.")
+			return
+		}
+		if err := a.Store.SetDisplayName(r.Context(), User(r.Context()), name); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+	}
+	a.writeMe(w, r)
 }
 
 func (a *API) pull(w http.ResponseWriter, r *http.Request) {

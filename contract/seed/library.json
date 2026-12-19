@@ -17,7 +17,7 @@
     "d7af2452-8720-58ab-97c6-b9dfc86fcca9": "18:35",
     "6a3c4246-1237-5bd5-80ca-570c0c5bf91e": "20:02"
   },
-  "projects": [
+  "packs": [
     {
       "id": "d2118722-4eaf-5328-8ae4-e584cc2d5c94",
       "updated_at": "2026-12-18T00:00:00.000Z",
@@ -32,7 +32,7 @@
       "id": "29bfffdf-c808-5520-96cd-8e4e058225ff",
       "updated_at": "2026-12-18T00:00:00.000Z",
       "deleted_at": null,
-      "project_id": "d2118722-4eaf-5328-8ae4-e584cc2d5c94",
+      "pack_id": "d2118722-4eaf-5328-8ae4-e584cc2d5c94",
       "name": "Quick",
       "kind": "quick",
       "target_minutes": 5,
@@ -71,7 +71,7 @@
       "id": "2b2f6306-12e6-52e7-9c4f-9cb61e36d13d",
       "updated_at": "2026-12-18T00:00:00.000Z",
       "deleted_at": null,
-      "project_id": "d2118722-4eaf-5328-8ae4-e584cc2d5c94",
+      "pack_id": "d2118722-4eaf-5328-8ae4-e584cc2d5c94",
       "name": "Giggable",
       "kind": "giggable",
       "target_minutes": 10,
@@ -120,7 +120,7 @@
       "id": "bef80735-c852-5eb2-b086-5cecea79154a",
       "updated_at": "2026-12-18T00:00:00.000Z",
       "deleted_at": null,
-      "project_id": "d2118722-4eaf-5328-8ae4-e584cc2d5c94",
+      "pack_id": "d2118722-4eaf-5328-8ae4-e584cc2d5c94",
       "name": "Full",
       "kind": "full",
       "target_minutes": 21,

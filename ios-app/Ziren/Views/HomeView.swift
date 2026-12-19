@@ -58,17 +58,17 @@ struct HomeView: View {
     private var sections: [RoutineSection] {
         let routines = store.routines
         var out: [RoutineSection] = []
-        for p in store.liveProjects {
-            let rs = routines.filter { $0.projectID == p.id }
+        for p in store.livePacks {
+            let rs = routines.filter { $0.packID == p.id }
             if !rs.isEmpty { out.append(RoutineSection(title: p.name, routines: rs)) }
         }
-        let loose = routines.filter { r in r.projectID == nil || store.projects[r.projectID!]?.deletedAt != nil }
+        let loose = routines.filter { r in r.packID == nil || store.packs[r.packID!]?.deletedAt != nil }
         if !loose.isEmpty { out.append(RoutineSection(title: out.isEmpty ? "Routines" : "Other", routines: loose)) }
         return out
     }
 
     private func addRoutine() {
-        let r = Routine(name: "New warm-up", projectID: store.liveProjects.first?.id, sort: store.routines.count)
+        let r = Routine(name: "New warm-up", packID: store.livePacks.first?.id, sort: store.routines.count)
         store.save(r)
         SyncService.shared.soon()
         newRoutine = r

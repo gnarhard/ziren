@@ -30,11 +30,11 @@ type Catalog struct {
 	raw         []byte
 }
 
-// Library is contract/seed/library.json: the starting projects, routines and
+// Library is contract/seed/library.json: the starting packs, routines and
 // exercises.
 type Library struct {
 	Version   int        `json:"version"`
-	Projects  []Project  `json:"projects"`
+	Packs     []Pack     `json:"packs"`
 	Routines  []Routine  `json:"routines"`
 	Exercises []Exercise `json:"exercises"`
 }

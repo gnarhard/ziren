@@ -19,7 +19,7 @@ ios-app/    SwiftUI app, widgets and App Intents (XcodeGen project)
 2. Then change both `web/` and `ios-app/` in the same commit, so `main` never has the two sides disagreeing.
 3. Both test suites read `contract/fixtures` and `contract/seed`. Never copy those files into a side; reference them.
 4. Golden fixtures are written by hand, or generated once and then checked by hand. Never regenerate a fixture just to make a failing test pass; find out which side is wrong.
-5. `/api/v1` never breaks. A breaking change is `/api/v2`, served next to `v1` until the app in the App Store no longer calls `v1`.
+5. Until the app is in the App Store, `/api/v1` may change in place (owner decision, 2026-12-19). After that it never breaks: a breaking change is `/api/v2`, served next to `v1` until the app in the App Store no longer calls `v1`.
 
 ## Product rules that code must keep
 

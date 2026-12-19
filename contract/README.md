@@ -21,22 +21,26 @@ Both test suites read these files directly: `web/` from `../contract`, `ios-app/
 - Absent and `null` mean the same thing.
 - Every synced record has `id`, `updated_at` and `deleted_at` (null unless deleted). Deletes are soft; the server purges after 30 days.
 - Errors: `{"error": {"code": "snake_case_code", "message": "Human sentence."}}` with a 4xx or 5xx status.
-- All API paths start with `/api/v1`. A breaking change means `/api/v2`, never a silent change under `v1`.
+- All API paths start with `/api/v1`. Until the app ships in the App Store, `v1` may change in place; after that, a breaking change means `/api/v2`.
 
 ## Records
 
 | Record | Holds | Notes |
 | --- | --- | --- |
-| `project` | name, color, sort | Groups routines (e.g. "Adelitas Way tour", "Solo") |
-| `routine` | project_id, name, kind, target_minutes, widget_pinned, origin, **steps[]** | Steps are embedded and ordered; a routine is one sync unit |
+| `pack` | name, color, sort, owner_id, owner_name | Groups routines (e.g. "Adelitas Way tour", "Solo") |
+| `routine` | pack_id, name, description, kind, target_minutes, widget_pinned, origin, **steps[]** | Steps are embedded and ordered; a routine is one sync unit |
 | `exercise` | name, category, tags, instrument_id, origin, **pattern**, **cue** | Pattern and cue are embedded; an exercise is one sync unit |
 | `settings` | vocal_low, vocal_high, voice_id, speech_rate | One per singer, `id` is always `00000000-0000-0000-0000-000000000000` |
 
 Deviation from the original spec, on purpose: Pattern, Cue and RoutineStep are not separate records. Each only ever belongs to one parent, and embedding them means an edit is one write and last-write-wins never splits a routine from its steps.
 
+A pack's `owner_id` and `owner_name` are set by the server on every pull: the singer's own user ID and the display name from `PATCH /api/v1/me` (null until they set one). The server ignores them on push. For now every pack belongs to the singer who holds it.
+
+A routine's `description` is one or two plain sentences, at most 280 characters, or null when empty.
+
 `origin` is `seed`, `user` or `claude`. The app shows "from Claude" on `claude` records until the singer edits one (the app then sets `user`) or taps Keep.
 
-`category` is one of `scale`, `arpeggio`, `lip_trill`, `ziren`, `sustain`, `staccato`, `grit`, `other`.
+`category` is one of `scale`, `arpeggio`, `lip_trill`, `siren`, `sustain`, `staccato`, `grit`, `other`.
 
 `kind` (routine) is one of `quick`, `giggable`, `full`, `custom`.
 

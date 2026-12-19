@@ -41,6 +41,12 @@ func cursor(n int64) string { return strconv.FormatInt(n, 10) }
 
 // Pull returns the singer's records changed after since, oldest first.
 func (s *Store) Pull(ctx context.Context, user string, since int64) (contract.PullResponse, error) {
+	// Read the owner's name first: the store has one connection, and the
+	// rows below hold it until closed.
+	owner, err := s.DisplayName(ctx, user)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return contract.PullResponse{}, err
+	}
 	rows, err := s.db.QueryContext(ctx, `SELECT type, id, seq, body FROM records WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT ?`, user, since, PageSize+1)
 	if err != nil {
 		return contract.PullResponse{}, err
@@ -66,6 +72,7 @@ func (s *Store) Pull(ctx context.Context, user string, since int64) (contract.Pu
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
+	stampOwners(out.Packs, user, owner)
 	if n == 0 {
 		// Nothing new: hand back the latest sequence so the next pull is cheap.
 		var last sql.NullInt64
@@ -81,12 +88,12 @@ func (s *Store) Pull(ctx context.Context, user string, since int64) (contract.Pu
 
 func appendRow(c *contract.Changes, r row) error {
 	switch r.typ {
-	case contract.TypeProject:
-		var v contract.Project
+	case contract.TypePack:
+		var v contract.Pack
 		if err := json.Unmarshal(r.body, &v); err != nil {
 			return err
 		}
-		c.Projects = append(c.Projects, v)
+		c.Packs = append(c.Packs, v)
 	case contract.TypeRoutine:
 		var v contract.Routine
 		if err := json.Unmarshal(r.body, &v); err != nil {
@@ -111,6 +118,19 @@ func appendRow(c *contract.Changes, r row) error {
 	return nil
 }
 
+// stampOwners marks packs as the singer's own. Every pack belongs to the
+// singer that holds it, until packs can be shared.
+func stampOwners(ps []contract.Pack, user, name string) {
+	for i := range ps {
+		ps[i].OwnerID = &user
+		if name != "" {
+			ps[i].OwnerName = &name
+		} else {
+			ps[i].OwnerName = nil
+		}
+	}
+}
+
 // item is one record to write, already validated or about to be.
 type item struct {
 	typ      string
@@ -121,8 +141,10 @@ type item struct {
 
 func items(c contract.Changes) []item {
 	var out []item
-	for _, v := range c.Projects {
-		out = append(out, item{contract.TypeProject, v.Base, v, v.Validate})
+	for _, v := range c.Packs {
+		// The server owns these: never store what the app sent.
+		v.OwnerID, v.OwnerName = nil, nil
+		out = append(out, item{contract.TypePack, v.Base, v, v.Validate})
 	}
 	for _, v := range c.Exercises {
 		out = append(out, item{contract.TypeExercise, v.Base, v, v.Validate})
@@ -163,6 +185,11 @@ func (s *Store) Push(ctx context.Context, user string, c contract.Changes) (cont
 		case err != nil:
 			return resp, err
 		case it.base.UpdatedAt.String() < storedAt:
+			if it.typ == contract.TypePack {
+				if current, err = s.stampedPack(ctx, tx, user, current); err != nil {
+					return resp, err
+				}
+			}
 			resp.Rejected = append(resp.Rejected, contract.Rejected{Type: it.typ, ID: it.base.ID, Reason: "stale",
 				Message: "the server has a newer copy", Current: current})
 			continue
@@ -174,6 +201,21 @@ func (s *Store) Push(ctx context.Context, user string, c contract.Changes) (cont
 		resp.Accepted++
 	}
 	return resp, tx.Commit()
+}
+
+// stampedPack is a stored pack's body with its owner filled in.
+func (s *Store) stampedPack(ctx context.Context, tx *sql.Tx, user string, body []byte) ([]byte, error) {
+	var p contract.Pack
+	if err := json.Unmarshal(body, &p); err != nil {
+		return nil, err
+	}
+	var name sql.NullString
+	if err := tx.QueryRowContext(ctx, `SELECT display_name FROM users WHERE id = ?`, user).Scan(&name); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	ps := []contract.Pack{p}
+	stampOwners(ps, user, name.String)
+	return json.Marshal(ps[0])
 }
 
 func lastSeq(ctx context.Context, tx *sql.Tx) (int64, error) {
@@ -254,13 +296,22 @@ func decodeAll[T any](rows []row) ([]T, error) {
 	return out, nil
 }
 
-// Projects lists the singer's live projects.
-func (s *Store) Projects(ctx context.Context, user string) ([]contract.Project, error) {
-	rows, err := s.list(ctx, user, contract.TypeProject, false)
+// Packs lists the singer's live packs.
+func (s *Store) Packs(ctx context.Context, user string) ([]contract.Pack, error) {
+	rows, err := s.list(ctx, user, contract.TypePack, false)
 	if err != nil {
 		return nil, err
 	}
-	return decodeAll[contract.Project](rows)
+	ps, err := decodeAll[contract.Pack](rows)
+	if err != nil {
+		return nil, err
+	}
+	owner, err := s.DisplayName(ctx, user)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return nil, err
+	}
+	stampOwners(ps, user, owner)
+	return ps, nil
 }
 
 // Routines lists the singer's live routines.
@@ -317,9 +368,9 @@ func (s *Store) Exercise(ctx context.Context, user, id string) (contract.Exercis
 	return v, s.one(ctx, user, contract.TypeExercise, id, &v)
 }
 
-func (s *Store) Project(ctx context.Context, user, id string) (contract.Project, error) {
-	var v contract.Project
-	return v, s.one(ctx, user, contract.TypeProject, id, &v)
+func (s *Store) Pack(ctx context.Context, user, id string) (contract.Pack, error) {
+	var v contract.Pack
+	return v, s.one(ctx, user, contract.TypePack, id, &v)
 }
 
 // Settings returns the singer's settings, or the defaults if they saved none.
@@ -342,5 +393,5 @@ func (s *Store) SeedIfEmpty(ctx context.Context, user string, lib contract.Libra
 	if n > 0 {
 		return false, nil
 	}
-	return true, s.Put(ctx, user, contract.Changes{Projects: lib.Projects, Routines: lib.Routines, Exercises: lib.Exercises})
+	return true, s.Put(ctx, user, contract.Changes{Packs: lib.Packs, Routines: lib.Routines, Exercises: lib.Exercises})
 }
