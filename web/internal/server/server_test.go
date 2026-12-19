@@ -396,3 +396,78 @@ func TestMe(t *testing.T) {
 		}
 	}
 }
+
+func TestClaudeExerciseParts(t *testing.T) {
+	h := newHarness(t)
+	var tk tokens
+	h.do("POST", "/api/v1/auth/dev", "", nil, &tk)
+	h.do("GET", "/api/v1/sync", tk.AccessToken, nil, nil)
+	claude := connectClaude(t, h, tk.AccessToken)
+	var init rpcResult
+	h.do("POST", "/mcp", claude, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{
+		"protocolVersion": "2025-06-18", "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "test", "version": "1"}}}, &init)
+
+	// Text alone is an exercise.
+	text, isErr := h.tool(claude, "create_exercise", map[string]any{"name": "Jaw massage", "instructions": "Massage your jaw in small circles.", "read_aloud": true})
+	if isErr {
+		t.Fatalf("text exercise: %s", text)
+	}
+	var made struct {
+		ID           string
+		Origin       string
+		Parts        []string
+		Instructions string
+	}
+	json.Unmarshal([]byte(text), &made)
+	if made.Origin != "claude" || len(made.Parts) != 1 || made.Parts[0] != "text" || made.Instructions == "" {
+		t.Errorf("text exercise view: %s", text)
+	}
+
+	// Claude can't attach media.
+	text, isErr = h.tool(claude, "create_exercise", map[string]any{"name": "Demo", "instructions": "Watch.", "media": map[string]any{"sha256": strings.Repeat("a", 64)}})
+	if !isErr || !strings.Contains(text, "Claude can't attach audio or video. Add it in the app.") {
+		t.Errorf("media accepted: %s", text)
+	}
+
+	// Nothing at all is refused.
+	text, isErr = h.tool(claude, "create_exercise", map[string]any{"name": "Empty"})
+	if !isErr || !strings.Contains(text, "Give a template_id, notes, instructions, or a mix.") {
+		t.Errorf("empty exercise: %s", text)
+	}
+
+	// The app adds a video exercise; Claude renames it and the video stays.
+	video := contract.Exercise{Base: contract.Base{ID: "b1111111-1111-4111-8111-111111111111", UpdatedAt: contract.Now()}, Name: "Jaw video",
+		Category: "other", InstrumentID: "piano", Origin: "user", Cue: contract.Cue{Text: "Watch."},
+		Media: &contract.Media{SHA256: strings.Repeat("ab", 32), Kind: "video", ContentType: "video/mp4", SizeBytes: 1000, DurationMS: 42000}}
+	var pushed contract.PushResponse
+	h.do("POST", "/api/v1/sync", tk.AccessToken, contract.Changes{Exercises: []contract.Exercise{video}}, &pushed)
+	if pushed.Accepted != 1 {
+		t.Fatalf("push video: %+v", pushed)
+	}
+	if text, isErr = h.tool(claude, "update_exercise", map[string]any{"id": video.ID, "name": "Jaw release"}); isErr {
+		t.Fatalf("rename video: %s", text)
+	}
+	var pull contract.PullResponse
+	h.do("GET", "/api/v1/sync", tk.AccessToken, nil, &pull)
+	for _, e := range pull.Exercises {
+		if e.ID == video.ID && (e.Name != "Jaw release" || e.Media == nil || *e.Media != *video.Media) {
+			t.Errorf("after rename: %+v media %+v", e, e.Media)
+		}
+	}
+
+	// Switching off the only part is refused; with instructions it works.
+	var hum string
+	for _, e := range pull.Exercises {
+		if e.Name == "Five-note hum" {
+			hum = e.ID
+		}
+	}
+	text, isErr = h.tool(claude, "update_exercise", map[string]any{"id": hum, "pattern_off": true})
+	if !isErr || !strings.Contains(text, "needs a pattern, media or instructions") {
+		t.Errorf("pattern off with nothing left: %s", text)
+	}
+	text, isErr = h.tool(claude, "update_exercise", map[string]any{"id": hum, "pattern_off": true, "instructions": "Hum softly on your own."})
+	if isErr || strings.Contains(text, `"notes"`) || !strings.Contains(text, `"parts":["text"]`) {
+		t.Errorf("pattern off with instructions: %s", text)
+	}
+}

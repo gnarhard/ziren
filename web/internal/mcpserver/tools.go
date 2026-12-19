@@ -46,6 +46,8 @@ Categories, gentlest first:
 - sustain: holding one note.
 - grit: short distorted bursts. Only after a full warm-up, never first, a minute or two at most.
 
+An exercise can also be text instructions alone (a stretch, breathing, jaw or tongue work), or carry audio or video the singer added in the app. A text-only step waits until the singer taps Next, so use it for things done away from the piano, and say plainly what to do and for how long. You can't add audio or video.
+
 Steps:
 1. Call get_vocal_range and list_exercises. Reuse what exists.
 2. Make missing exercises with create_exercise, starting ladders a third or so above the singer's low note and ending so the top sung note stays at or below their high note.
@@ -108,9 +110,9 @@ func (s *Server) server() *mcp.Server {
 	mcp.AddTool(srv, &mcp.Tool{Name: "create_pack", Annotations: writes("Make a pack", false),
 		Description: "Make a pack to group routines."}, s.createPack)
 	mcp.AddTool(srv, &mcp.Tool{Name: "create_exercise", Annotations: writes("Make an exercise", false),
-		Description: "Make an exercise from a template, explicit notes, or both (notes replace the template's). Refused if any sung note leaves the singer's range."}, s.createExercise)
+		Description: "Make an exercise from a template, explicit notes, instructions, or a mix (notes replace the template's). An exercise can be text instructions alone, such as a stretch or breathing; the player waits on it until the singer taps Next, so keep those few and say plainly what to do. Audio and video are added in the app, not here. Refused if any sung note leaves the singer's range."}, s.createExercise)
 	mcp.AddTool(srv, &mcp.Tool{Name: "update_exercise", Annotations: writes("Change an exercise", false),
-		Description: "Change any field of an exercise; fields you leave out stay as they are. notes replaces the whole note list."}, s.updateExercise)
+		Description: "Change any field of an exercise; fields you leave out stay as they are, and any audio or video the singer added stays. notes replaces the whole note list. pattern_off removes the pattern when instructions or media remain."}, s.updateExercise)
 	mcp.AddTool(srv, &mcp.Tool{Name: "create_routine", Annotations: writes("Make a routine", false),
 		Description: "Make a routine from ordered steps. Grit exercises may not come first."}, s.createRoutine)
 	mcp.AddTool(srv, &mcp.Tool{Name: "update_routine", Annotations: writes("Change a routine", false),
@@ -199,21 +201,27 @@ func parseNote(s string) (int, error) {
 }
 
 type exerciseView struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Category    string   `json:"category"`
-	Tags        []string `json:"tags,omitempty"`
-	Instrument  string   `json:"instrument_id"`
-	Origin      string   `json:"origin,omitempty"`
-	Cue         string   `json:"cue_text"`
-	Notes       string   `json:"notes"`
-	TempoBPM    float64  `json:"tempo_bpm"`
-	Ladder      string   `json:"ladder"`
-	Prelude     string   `json:"prelude,omitempty"`
-	SungRange   string   `json:"sung_range"`
-	Seconds     float64  `json:"seconds"`
-	Deleted     bool     `json:"deleted,omitempty"`
-	PatternJSON any      `json:"pattern,omitempty"`
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Category   string   `json:"category"`
+	Tags       []string `json:"tags,omitempty"`
+	Instrument string   `json:"instrument_id"`
+	Origin     string   `json:"origin,omitempty"`
+	Cue        string   `json:"cue_text"`
+	// Parts says what the exercise is made of: pattern, audio or video, text.
+	Parts        []string `json:"parts"`
+	Instructions string   `json:"instructions,omitempty"`
+	ReadAloud    bool     `json:"read_aloud,omitempty"`
+	MediaName    string   `json:"media_name,omitempty"`
+	MediaSeconds float64  `json:"media_seconds,omitempty"`
+	Notes        string   `json:"notes,omitempty"`
+	TempoBPM     float64  `json:"tempo_bpm,omitempty"`
+	Ladder       string   `json:"ladder,omitempty"`
+	Prelude      string   `json:"prelude,omitempty"`
+	SungRange    string   `json:"sung_range,omitempty"`
+	Seconds      float64  `json:"seconds"`
+	Deleted      bool     `json:"deleted,omitempty"`
+	PatternJSON  any      `json:"pattern,omitempty"`
 }
 
 func formatNotes(ns []contract.Note) string {
@@ -244,7 +252,21 @@ func sungRange(p contract.Pattern) (lo, hi int, ok bool) {
 
 func view(e contract.Exercise, full bool) exerciseView {
 	v := exerciseView{ID: e.ID, Name: e.Name, Category: e.Category, Tags: e.Tags, Instrument: e.InstrumentID, Origin: e.Origin,
-		Cue: e.Cue.Text, Deleted: e.DeletedAt != nil}
+		Cue: e.Cue.Text, Deleted: e.DeletedAt != nil, Parts: []string{}}
+	if e.Pattern != nil {
+		v.Parts = append(v.Parts, "pattern")
+	}
+	if m := e.Media; m != nil {
+		v.Parts = append(v.Parts, m.Kind)
+		v.MediaSeconds = float64(m.DurationMS) / 1000
+		if m.Name != nil {
+			v.MediaName = *m.Name
+		}
+	}
+	if in := e.Instructions; in != nil {
+		v.Parts = append(v.Parts, "text")
+		v.Instructions, v.ReadAloud = in.Text, in.ReadAloud
+	}
 	if p := e.Pattern; p != nil {
 		v.Notes, v.TempoBPM, v.Prelude = formatNotes(p.Notes), p.TempoBPM, p.Prelude
 		v.Ladder = fmt.Sprintf("%s to %s, %s, step %d", contract.NoteName(p.Ladder.Start), contract.NoteName(p.Ladder.End), p.Ladder.Direction, p.Ladder.Step)
@@ -557,6 +579,11 @@ type exerciseIn struct {
 	CountIn      *int     `json:"count_in,omitempty" jsonschema:"clicks before the first key, 0 to 8"`
 	InstrumentID string   `json:"instrument_id,omitempty" jsonschema:"sound, see list_instruments (default piano)"`
 	CueText      string   `json:"cue_text,omitempty" jsonschema:"what the phone says before the exercise"`
+	Instructions *string  `json:"instructions,omitempty" jsonschema:"what to do, shown in the player, up to 1000 characters; an exercise of only instructions waits for the singer to tap Next; an empty string removes them"`
+	ReadAloud    *bool    `json:"read_aloud,omitempty" jsonschema:"read the instructions aloud after the cue"`
+	PatternOff   bool     `json:"pattern_off,omitempty" jsonschema:"remove the piano pattern, leaving media or instructions"`
+	// Media is here only so it can be refused: Claude can't attach files.
+	Media any `json:"media,omitempty" jsonschema:"not settable: audio and video are added in the app"`
 }
 
 // setsPattern reports whether the call gives any pattern field.
@@ -572,6 +599,16 @@ type updateExerciseIn struct {
 
 // apply merges the fields given into e.
 func (s *Server) apply(e *contract.Exercise, in exerciseIn) error {
+	if in.Instructions != nil {
+		if t := strings.TrimSpace(*in.Instructions); t == "" {
+			e.Instructions = nil
+		} else {
+			e.Instructions = &contract.Instructions{Text: t}
+		}
+	}
+	if in.ReadAloud != nil && e.Instructions != nil {
+		e.Instructions.ReadAloud = *in.ReadAloud
+	}
 	if in.TemplateID != "" {
 		t, ok := s.Seed.Catalog.Template(in.TemplateID)
 		if !ok {
@@ -676,6 +713,12 @@ func (s *Server) apply(e *contract.Exercise, in exerciseIn) error {
 	if e.Cue.Text == "" {
 		e.Cue.Text = e.Name
 	}
+	if e.Category == "" {
+		e.Category = "other"
+	}
+	if in.PatternOff {
+		e.Pattern = nil
+	}
 	return nil
 }
 
@@ -701,10 +744,13 @@ func (s *Server) createExercise(ctx context.Context, req *mcp.CallToolRequest, i
 	if err != nil {
 		return failed(err)
 	}
-	if in.TemplateID == "" && len(in.Notes) == 0 {
-		return refuse("Give a template_id, notes, or both.")
+	if in.Media != nil {
+		return refuse("Claude can't attach audio or video. Add it in the app.")
 	}
-	if in.TemplateID == "" && (in.TempoBPM == 0 || in.LadderStart == "" || in.LadderEnd == "") {
+	if in.TemplateID == "" && len(in.Notes) == 0 && (in.Instructions == nil || strings.TrimSpace(*in.Instructions) == "") {
+		return refuse("Give a template_id, notes, instructions, or a mix.")
+	}
+	if in.TemplateID == "" && len(in.Notes) > 0 && (in.TempoBPM == 0 || in.LadderStart == "" || in.LadderEnd == "") {
 		return refuse("Without a template, give tempo_bpm, ladder_start and ladder_end too.")
 	}
 	e := contract.Exercise{Base: contract.Base{ID: uuid.NewString(), UpdatedAt: contract.Now()}, Origin: "claude"}
@@ -731,6 +777,9 @@ func (s *Server) updateExercise(ctx context.Context, req *mcp.CallToolRequest, i
 	}
 	if err != nil {
 		return failed(err)
+	}
+	if in.Media != nil {
+		return refuse("Claude can't attach audio or video. Add it in the app.")
 	}
 	if err := s.apply(&e, in.exerciseIn); err != nil {
 		return failed(err)
