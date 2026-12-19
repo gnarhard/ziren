@@ -30,11 +30,7 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Theme.surface)
                 Section {
-                    NavigationLink {
-                        VoicePickerView()
-                    } label: {
-                        LabeledContent("Voice", value: VoicePickerView.currentName(store.settings))
-                    }
+                    FigureLink("Voice", value: VoicePickerView.currentName(store.settings)) { VoicePickerView() }
                     VStack(alignment: .leading) {
                         HStack {
                             Text("Speaking speed")
@@ -56,11 +52,7 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Theme.surface)
                 Section {
-                    NavigationLink {
-                        SoundsView()
-                    } label: {
-                        LabeledContent("Sounds", value: "Banks and credits")
-                    }
+                    FigureLink("Sounds", value: "Banks and credits") { SoundsView() }
                 } header: {
                     Eyebrow(text: "Sounds")
                 }
@@ -82,7 +74,7 @@ struct SettingsView: View {
                         }
                         .padding(.vertical, 4)
                         .onChange(of: nameFocused) { _, f in if !f { sync.setDisplayName(name) } }
-                        NavigationLink("Connect Claude") { ConnectClaudeView() }
+                        FigureLink("Connect Claude") { ConnectClaudeView() }
                         LabeledContent("Synced", value: sync.lastSynced?.formatted(.relative(presentation: .named)) ?? "Not yet")
                         if let e = sync.lastError { Text(e).font(.caption).foregroundStyle(Theme.coral) }
                         Button("Sync now") { Task { await sync.sync() } }.disabled(sync.isSyncing)
@@ -117,6 +109,7 @@ struct SettingsView: View {
                     TextField("Server URL (blank for default)", text: $serverURL,
                               prompt: Text("Server URL (blank for default)").foregroundStyle(Theme.secondary))
                         .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                        .submitLabel(.done)
                     LabeledContent("Using", value: api.baseURL.absoluteString)
                 } header: {
                     Eyebrow(text: "Developer")
@@ -125,6 +118,7 @@ struct SettingsView: View {
                 #endif
             }
             .figureList()
+            .scrollDismissesKeyboard(.interactively)
             .font(Theme.body(16))
             .safeAreaInset(edge: .top, spacing: 0) {
                 Text("Settings").font(Theme.title(34)).foregroundStyle(Theme.onGround).accessibilityAddTraits(.isHeader)

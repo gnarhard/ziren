@@ -23,6 +23,16 @@ import Testing
         #expect(thumb.keyIndices.last == 14)
     }
 
+    @Test func marksOnlySungNotesOutsideTheRange() {
+        // Root 48 with a root prelude, then 48, 52, 55. The range stops at 53.
+        let p = pattern([(0, 0.5), (4, 0.5), (7, 1)], start: 48, end: 48, dir: "up", prelude: "root", preludeBeats: 1)
+        let row = Ridges.exercise(p, category: "scale").rows[0]
+        #expect(row.outside(40...53) == [2...3])
+        #expect(row.outside(40...60).isEmpty)
+        // The prelude plays the root but isn't sung, so it's never marked.
+        #expect(row.outside(50...60) == [1...1.5])
+    }
+
     @Test func heightAtKnownBeats() {
         let c = Contour(pattern([(0, 0.5), (4, 0.5), (7, 1)]))
         #expect(c.beats == 2)

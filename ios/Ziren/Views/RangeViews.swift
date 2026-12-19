@@ -23,7 +23,7 @@ struct RangeNoteRow: View {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(Music.noteName(midi))
                                 .font(Theme.body(34, .heavy, relativeTo: .largeTitle).monospacedDigit())
-                                .foregroundStyle(Theme.lightGold)
+                                .foregroundStyle(Theme.lightAccent)
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 13, weight: .bold))
                                 .foregroundStyle(Theme.secondary)

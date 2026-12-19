@@ -6,8 +6,11 @@ import SwiftUI
 /// or more.
 struct PlayerView: View {
     @Environment(Player.self) private var player
+    @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The exercise open in the editor, over the player.
+    @State private var editing: Exercise?
 
     var body: some View {
         Group {
@@ -21,18 +24,39 @@ struct PlayerView: View {
         }
         .foregroundStyle(Theme.onGround)
         .background(Theme.background)
-        .presentationDragIndicator(.visible)
         .presentationBackground(Theme.background)
+        .sheet(item: $editing) { e in
+            NavigationStack { ExerciseEditor(exercise: store.exercise(e.id) ?? e) }
+        }
+        // A full-screen cover has no swipe to close of its own.
+        .gesture(DragGesture(minimumDistance: 30).onEnded { v in
+            if v.translation.height > 120, abs(v.translation.width) < v.translation.height { dismiss() }
+        })
     }
 
     private func content(_ item: Player.Item, _ routine: Routine) -> some View {
         let pattern = item.exercise.pattern.withOverrides(item.step)
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 12) {
                 header(routine).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 progress
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.exercise.name).font(Theme.title(34)).lineLimit(2).accessibilityAddTraits(.isHeader)
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(item.exercise.name).font(Theme.title(34)).lineLimit(2).accessibilityAddTraits(.isHeader)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if routine.id != "preview" {
+                            Button {
+                                if player.isPlaying { player.pause() }
+                                editing = item.exercise
+                            } label: {
+                                Image(systemName: "pencil").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.text)
+                                    .frame(width: 44, height: 44)
+                                    .background(Theme.control, in: Circle())
+                                    .overlay(Circle().strokeBorder(Theme.border))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Edit \(item.exercise.name)")
+                        }
+                    }
                     Text(item.exercise.cue.text).font(Theme.body(14)).foregroundStyle(Theme.groundSecondary).lineLimit(2)
                     WaveBand().padding(.top, 8)
                 }
@@ -42,7 +66,7 @@ struct PlayerView: View {
                         NowCard(position: pos, keys: (try? pattern.ladder.keys()) ?? [], pattern: pattern)
                         ZStack(alignment: .bottomTrailing) {
                             ExerciseRidges(pattern: pattern, category: item.exercise.category, style: .player, live: true)
-                                .frame(height: 276)
+                                .frame(minHeight: 140, maxHeight: .infinity)
                                 .background(Theme.ridge, in: RoundedRectangle(cornerRadius: 8))
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
                             if let pos {
@@ -73,10 +97,10 @@ struct PlayerView: View {
                 .padding(.top, 4)
             }
             .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 22)
-        }
-        .scrollBounceBehavior(.basedOnSize)
+            .padding(.top, 8)
+            .padding(.bottom, 12)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .fitsWithoutScrolling()
     }
 
     private func header(_ routine: Routine) -> some View {
@@ -136,7 +160,7 @@ struct PlayerView: View {
                     .font(.system(size: 28, weight: .bold))
                     .foregroundStyle(Theme.ink)
                     .frame(width: 72, height: 72)
-                    .background(Theme.gold, in: Circle())
+                    .background(Theme.accent, in: Circle())
                     .overlay(Circle().stroke(Theme.ink, lineWidth: 3))
             }
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
@@ -179,7 +203,7 @@ struct NowCard: View {
                 Eyebrow(text: "Now", onFigure: true)
                 Text(position?.midi.map(Music.noteName) ?? key.map(Music.noteName) ?? "–")
                     .font(Theme.body(38, .heavy, relativeTo: .largeTitle))
-                    .foregroundStyle(position?.midi != nil ? Theme.lightGold : Theme.text)
+                    .foregroundStyle(position?.midi != nil ? Theme.lightAccent : Theme.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
@@ -242,10 +266,10 @@ struct PianoStrip: View {
                     blacks.append((CGFloat(wi) * ww - 6, m == lit))
                 } else {
                     let r = CGRect(x: CGFloat(wi) * ww + 0.5, y: 0, width: ww - 1, height: size.height)
-                    let color = m == lit ? Theme.gold : (m == root || m == root + 12) ? Theme.keyTint : Theme.whiteKey
+                    let color = m == lit ? Theme.accent : (m == root || m == root + 12) ? Theme.keyTint : Theme.whiteKey
                     ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(color))
                     if m == lit {
-                        // Bright clay is close to the keys' own clay, so the note sounding also gets a black dot.
+                        // The note sounding also gets a black dot, for singers who don't see the colour.
                         ctx.fill(Path(ellipseIn: CGRect(x: r.midX - 4, y: r.maxY - 16, width: 8, height: 8)), with: .color(Theme.ink))
                     }
                     wi += 1
@@ -254,7 +278,7 @@ struct PianoStrip: View {
             for b in blacks {
                 let r = CGRect(x: b.x, y: 0, width: 12, height: 50)
                 if b.on {
-                    ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Theme.gold))
+                    ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Theme.accent))
                 } else {
                     ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Theme.blackKey))
                 }

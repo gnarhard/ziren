@@ -21,8 +21,8 @@ struct SoundsView: View {
                             HStack(spacing: 6) {
                                 Text(inst.name).foregroundStyle(Theme.text)
                                 Spacer(minLength: 8)
-                                Text(options.first { $0.0 == picked.wrappedValue }?.1 ?? "Built-in").foregroundStyle(Theme.gold)
-                                Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.gold)
+                                Text(options.first { $0.0 == picked.wrappedValue }?.1 ?? "Built-in").foregroundStyle(Theme.accent)
+                                Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
                             }
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
@@ -39,7 +39,7 @@ struct SoundsView: View {
             .listRowBackground(Theme.surface)
 
             Section {
-                ForEach(banks.banks) { b in BankRow(bank: b, state: banks.state(b.id), remove: { removing = b }) }
+                ForEach(banks.banks) { b in BankRow(bank: b, state: banks.state(b.id), remove: { banks.remove(b); choices += 1 }) }
             } header: {
                 Eyebrow(text: "Sound banks")
             } footer: {
@@ -48,7 +48,7 @@ struct SoundsView: View {
             .listRowBackground(Theme.surface)
 
             Section {
-                NavigationLink("Credits and licenses") { CreditsView() }
+                FigureLink("Credits and licenses") { CreditsView() }
             }
             .listRowBackground(Theme.surface)
         }
@@ -57,15 +57,6 @@ struct SoundsView: View {
         .navigationTitle("Sounds")
         .figureBackButton()
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Remove \(removing?.name ?? "this bank")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                            titleVisibility: .visible) {
-            Button("Remove", role: .destructive) {
-                if let b = removing { banks.remove(b); choices += 1 }
-                removing = nil
-            }
-        } message: {
-            Text("Sounds that play from it go back to the built-in voice. You can download it again later.")
-        }
     }
 
     private func choice(_ instrument: String) -> Binding<String> {
@@ -84,8 +75,21 @@ private struct BankRow: View {
     var bank: SoundBank
     var state: SoundBankStore.State
     var remove: () -> Void
+    /// Remove asks in the row itself, where the button was.
+    @State private var asking = false
 
     var body: some View {
+        if asking {
+            DeleteQuestion(question: "Remove \(bank.name)?",
+                           detail: "Its sounds go back to the built-in voice. You can download it again.",
+                           confirm: "Remove", cancel: { asking = false }, delete: { asking = false; remove() })
+                .padding(.vertical, 4)
+        } else {
+            details
+        }
+    }
+
+    private var details: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -96,9 +100,15 @@ private struct BankRow: View {
                 Spacer()
                 action
             }
+            if let about = bank.about {
+                Text(about)
+                    .font(Theme.body(13, relativeTo: .footnote))
+                    .foregroundStyle(Theme.text.opacity(0.82))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             switch state {
             case let .downloading(p):
-                ProgressView(value: p).tint(Theme.gold)
+                ProgressView(value: p).tint(Theme.accent)
                     .accessibilityLabel("Downloading \(bank.name)")
                     .accessibilityValue("\(Int(p * 100)) percent")
             case .checking:
@@ -124,7 +134,7 @@ private struct BankRow: View {
             Button("Cancel", role: .cancel) { remove() }.buttonStyle(QuietButtonStyle())
                 .accessibilityLabel("Cancel downloading \(bank.name)")
         case .ready:
-            Button("Remove", role: .destructive) { remove() }.buttonStyle(QuietButtonStyle())
+            Button("Remove", role: .destructive) { asking = true }.buttonStyle(QuietButtonStyle())
                 .accessibilityLabel("Remove \(bank.name)")
         }
     }

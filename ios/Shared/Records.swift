@@ -360,6 +360,8 @@ nonisolated struct SoundBankPreset: Codable, Sendable, Hashable {
 nonisolated struct SoundBank: Decodable, Sendable, Hashable, Identifiable {
     var id: String
     var name: String
+    /// What the bank sounds like and what to expect from it.
+    var about: String? = nil
     var license: String
     var attribution: String
     var sizeBytes: Int64
@@ -368,7 +370,7 @@ nonisolated struct SoundBank: Decodable, Sendable, Hashable, Identifiable {
     var presets: [String: SoundBankPreset]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, license, attribution, sha256, presets, sizeBytes = "size_bytes"
+        case id, name, license, attribution, sha256, presets, sizeBytes = "size_bytes", about = "description"
     }
 
     func preset(for program: Int) -> SoundBankPreset? { presets[String(program)] }

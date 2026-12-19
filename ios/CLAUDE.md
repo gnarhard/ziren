@@ -31,10 +31,22 @@ Read the root `CLAUDE.md` first. These rules add to it.
 - `Sound` plays each sound from the bank the singer picked (`SoundChoices`, downloaded by `SoundBankStore`), then the built-in `Ziren.sf2` if the build has one, then `Synth`. `SampleBank` renders offline through `AVAudioUnitSampler`; it returns nil rather than failing, so playback never breaks because of a bank.
 - Cues are the singer's recording if there is one (`cues/<sha256>.m4a` in Application Support), otherwise text to speech written to a buffer with `AVSpeechSynthesizer.write`.
 
+## Look: black-figure pottery
+
+Every screen is a black-figure vase: black figures on bright clay. Build every control from `Theme` and its parts, never from iOS's own look.
+
+- Ground is `Theme.background` (clay). Text written on it is `Theme.onGround` or `groundSecondary`, and group labels are `Eyebrow`.
+- Content sits on black figures: `.card()`, `.figure()` or a `figureList()` row with `.listRowBackground(Theme.surface)`. Text on a figure is `Theme.text`, `secondary` or `tertiary`, and an incised `Theme.border` line runs just inside the edge.
+- Buttons: `GoldButtonStyle` for the one main action (bright clay ringed in black), `QuietButtonStyle` for the rest, `DestructiveButtonStyle` for a screen's delete or stop, `AddButtonFace` for a header's add. Choices are `Segmented`, menus `FigureMenu`, links `FigureLink`. A list's chevron, toggle, slider or spinner must take theme colours: no system greys, white knobs or blue tints.
+- Type: `Theme.title` (Cormorant) for names and headings, `Theme.body` (Manrope) for text, `Theme.mono` for numbers, notes and details.
+- No floating system UI: no `.alert`, `.confirmationDialog`, `ContentUnavailableView` or action sheet. A delete asks in place with `ConfirmingDeleteButton` or `.askingToDelete` (`Views/Deleting.swift`), and an error shows as a figure on the screen it belongs to.
+- Text fields are one line, with `.submitLabel(.done)` so Return closes the keyboard. Only a routine's description takes line breaks, and it has a Done key above the keyboard. Every screen with a text field also sets `.scrollDismissesKeyboard(.interactively)`.
+- Before you call UI finished, screenshot it in the simulator with the launch flags below and compare it with the screens around it.
+
 ## Running it
 
 - `make ios-test` runs the tests on the simulator (`IOS_SIM="iPhone 18 Pro"` by default). Signing is off for simulator builds.
-- Against a local server: `make web-run`, then launch the Debug app with `-ZirenDevSync YES` to sign in as the test singer and sync. Add `-ZirenAutoplay <routine id>` to start a routine, or `-ZirenDownloadBank <bank id>` to download a sound bank (add `-serverURL https://ziren.gnarhard.com`, since the local server has no R2). For screenshots: `-ZirenTab packs|routines|discover|exercises|settings`, `-ZirenOpenRoutine <id>`, `-ZirenOpenExercise <id>` (with `-ZirenTab exercises`), `-ZirenPatternEditor YES` and `-ZirenOpenSounds YES` (with `-ZirenTab settings`). These flags exist only in Debug builds.
+- Against a local server: `make web-run`, then launch the Debug app with `-ZirenDevSync YES` to sign in as the test singer and sync. Add `-ZirenAutoplay <routine id>` to start a routine, or `-ZirenDownloadBank <bank id>` to download a sound bank (add `-serverURL https://ziren.gnarhard.com`, since the local server has no R2). For screenshots: `-ZirenTab packs|routines|discover|exercises|settings`, `-ZirenOpenRoutine <id>`, `-ZirenOpenExercise <id>` (with `-ZirenTab exercises`), `-ZirenPatternEditor YES`, `-ZirenExercisePart Sound|Keys|Cue` (with `-ZirenOpenExercise`) and `-ZirenOpenSounds YES` (with `-ZirenTab settings`), `-ZirenMiniPlayer YES` (with `-ZirenAutoplay`, keeps the player minimised). These flags exist only in Debug builds.
 - Don't pass `-allowProvisioningUpdates` or register IDs in the developer account without the owner asking.
 
 ## Releasing to TestFlight

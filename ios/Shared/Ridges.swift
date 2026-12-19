@@ -17,6 +17,8 @@ nonisolated struct Contour: Equatable, Sendable {
         var from: Double
         /// How many beats the glide takes; 0 is a step.
         var glide: Double
+        /// False for the prelude, which the instrument plays but nobody sings.
+        var sung = true
     }
 
     var segments: [Segment]
@@ -63,7 +65,7 @@ nonisolated struct Contour: Equatable, Sendable {
         var prev: Double?
         let pre = p.preludeBeats ?? 0
         if let prelude = p.prelude, prelude != "none", pre > 0 {
-            segs.append(Segment(start: 0, beats: pre, pitch: 0, from: 0, glide: 0))
+            segs.append(Segment(start: 0, beats: pre, pitch: 0, from: 0, glide: 0, sung: false))
             prev = 0
             t = pre
         }
@@ -85,6 +87,18 @@ nonisolated struct Contour: Equatable, Sendable {
 nonisolated struct RidgeRow: Equatable, Sendable {
     var contour: Contour
     var shift: Double
+    /// The key's root as a MIDI note, when the row stands for one key.
+    var root: Int?
+
+    /// The stretches, in beats, where the singer would leave `range`. The
+    /// notes still play; the ridge marks them.
+    func outside(_ range: ClosedRange<Int>) -> [ClosedRange<Double>] {
+        guard let root else { return [] }
+        return contour.segments.compactMap { s in
+            guard s.sung, !range.contains(root + Int(s.pitch.rounded())) else { return nil }
+            return s.start...(s.start + s.beats)
+        }
+    }
 }
 
 /// Where each ridge of a stack sits in a box. Row 0 is at the back (top);
@@ -144,7 +158,7 @@ nonisolated enum Ridges {
         let contour = Contour(p, category: category)
         let lo = keys.min()!, span = Swift.max(keys.max()! - lo, 1)
         let idx = sample(keys.count, max: max ?? keys.count)
-        let rows = idx.map { RidgeRow(contour: contour, shift: Double(keys[$0] - lo) / Double(span)) }
+        let rows = idx.map { RidgeRow(contour: contour, shift: Double(keys[$0] - lo) / Double(span), root: keys[$0]) }
         return (rows, idx, keys)
     }
 

@@ -46,12 +46,14 @@ struct ExerciseListView: View {
                         .padding(.leading, 10)
                         .padding(.trailing, 12)
                         .figure(radius: 14, incised: false)
+                        .askingToDelete(deleting?.id == e.id, "Delete \(e.name)?", detail: store.deleteExerciseDetail(e),
+                                        cancel: { deleting = nil },
+                                        delete: { store.deleteExercise(e.id); deleting = nil })
                         .clayRow()
                         .deletable { deleting = e }
                 }
         }
         .clayList()
-        .confirmDeleting(exercise: $deleting, store: store)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: Exercise.self) { e in ExerciseEditor(exercise: e) }
         .navigationDestination(for: NewExerciseRoute.self) { _ in
@@ -112,7 +114,7 @@ struct NewExerciseView: View {
                 choice(name: "Blank exercise", detail: "One note. Build the pattern yourself.") {
                     Image(systemName: "plus")
                         .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(Theme.lightGold)
+                        .foregroundStyle(Theme.lightAccent)
                         .frame(width: 64, height: 48)
                         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.border, lineWidth: 1))
                 } action: { create(blank()) }
@@ -193,7 +195,7 @@ struct ExerciseRow: View {
                 Task { try? await player.preview(exercise) }
             } label: {
                 RidgeThumbnail(exercise: exercise)
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(previewing ? Theme.gold : .clear, lineWidth: 1.5))
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(previewing ? Theme.accent : .clear, lineWidth: 1.5))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Play \(exercise.name)")
@@ -226,184 +228,212 @@ struct ExerciseEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var exercise: Exercise
     @State private var recorder = CueRecorder()
-    @State private var confirmDelete = false
     @State private var editingPattern = false
 
     private var instruments: [Instrument] { LibraryStore.bundledCatalog()?.instruments ?? [] }
     private var keys: [Int] { (try? exercise.pattern.ladder.keys()) ?? [] }
     private var previewing: Bool { player.routine?.id == "preview" && player.current?.exercise.id == exercise.id }
 
+    /// The settings below the run, one group at a time so the screen fits
+    /// without scrolling.
+    private enum Part: String, CaseIterable { case sound = "Sound", keys = "Keys", cue = "Cue" }
+    @State private var part: Part = .sound
+    @State private var askingDelete = false
+    @Environment(\.tabBarInset) private var tabBarInset
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 4) {
-                    TextField("Name", text: $exercise.name)
-                        .font(Theme.title(34))
-                        .padding(.bottom, 2)
-                        .overlay(alignment: .bottom) { DashedLine() }
-                        .accessibilityLabel("Name")
-                    Text("\(Wire.categoryName(exercise.category)) · \(instrumentName) · \(keys.count) keys")
-                        .font(Theme.mono(13, relativeTo: .footnote)).foregroundStyle(Theme.groundSecondary)
-                    if let saved = store.exercisesByID[exercise.id] {
-                        UpdatedLine(date: saved.updatedAt)
-                    }
-                }
-                if let problem = exercise.pattern.rangeProblem(low: store.settings.vocalLow, high: store.settings.vocalHigh) {
-                    Label(problem, systemImage: "exclamationmark.triangle.fill")
-                        .font(Theme.body(14, .semibold)).foregroundStyle(Theme.coralOnGround)
-                }
-                wholeRun
-                patternCard
-                soundSection
-                keysSection
-                cueSection
-                if exercise.origin == "claude" {
-                    Label("Made by Claude", systemImage: "sparkles").font(Theme.body(13)).foregroundStyle(Theme.groundSecondary)
-                }
-                Button("Delete exercise", role: .destructive) { confirmDelete = true }
-                    .buttonStyle(DestructiveButtonStyle())
+        VStack(alignment: .leading, spacing: 10) {
+            header
+            if let problem = exercise.pattern.rangeProblem(low: store.settings.vocalLow, high: store.settings.vocalHigh) {
+                Label(problem, systemImage: "exclamationmark.triangle.fill")
+                    .font(Theme.body(13, .semibold)).foregroundStyle(Theme.coralOnGround).lineLimit(2)
             }
-            .padding(16)
+            wholeRun
+            PartPicker(selection: $part)
+            Group {
+                switch part {
+                case .sound: soundSection
+                case .keys: keysSection
+                case .cue: cueSection
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .top)
         }
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, tabBarInset + 8)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .fitsWithoutScrolling()
+        .scrollDismissesKeyboard(.interactively)
         .background(Theme.background)
-        .navigationBarTitleDisplayMode(.inline)
-        .figureBackButton()
+        .toolbar(.hidden, for: .navigationBar)
         .onDisappear { save() }
         #if DEBUG
-        .task { if UserDefaults.standard.bool(forKey: "ZirenPatternEditor") { editingPattern = true } }
+        .task {
+            if UserDefaults.standard.bool(forKey: "ZirenPatternEditor") { editingPattern = true }
+            if let p = UserDefaults.standard.string(forKey: "ZirenExercisePart").flatMap(Part.init(rawValue:)) { part = p }
+        }
         #endif
-        .sheet(isPresented: $editingPattern) {
+        // Full screen: the keyboard and the ridge get the whole height.
+        .fullScreenCover(isPresented: $editingPattern) {
             PatternEditor(exercise: exercise) { p in
                 exercise.pattern = p
                 save()
             }
             .noTabBarMargin()
         }
-        .confirmationDialog(store.deleteExerciseMessage(exercise), isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                store.deleteExercise(exercise.id)
-                dismiss()
+    }
+
+    /// Back, the name and the trash in one row, where a navigation bar
+    /// would be, so the run below gets the height. The trash asks right
+    /// here, over the row. One line of details follows.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Button { dismiss() } label: { NavCircle(systemImage: "chevron.left") }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Back")
+                TextField("Name", text: $exercise.name)
+                    .font(Theme.title(26, relativeTo: .title))
+                    .foregroundStyle(Theme.onGround)
+                    .submitLabel(.done)
+                    .padding(.bottom, 2)
+                    .overlay(alignment: .bottom) { DashedLine() }
+                    .accessibilityLabel("Name")
+                Button { askingDelete = true } label: {
+                    Image(systemName: "trash").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.text)
+                        .frame(width: 44, height: 44)
+                        .background(Theme.control, in: Circle())
+                        .overlay(Circle().strokeBorder(Theme.border))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Delete exercise")
             }
+            .frame(minHeight: askingDelete ? 64 : 44)
+            .askingToDelete(askingDelete, "Delete \(exercise.name)?", detail: store.deleteExerciseDetail(exercise),
+                            cancel: { askingDelete = false },
+                            delete: { store.deleteExercise(exercise.id); dismiss() })
+            Text(details)
+                .font(Theme.mono(12, relativeTo: .footnote)).foregroundStyle(Theme.groundSecondary).lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
+    }
+
+    /// "Scale · piano · 17 keys · made by Claude · updated 1 day ago"
+    private var details: String {
+        var parts = [Wire.categoryName(exercise.category), instrumentName, "\(keys.count) keys"]
+        if exercise.origin == "claude" { parts.append("made by Claude") }
+        if let saved = store.exercisesByID[exercise.id] {
+            parts.append("updated " + saved.updatedAt.formatted(.relative(presentation: .named)))
+        }
+        return parts.joined(separator: " · ")
     }
 
     private var instrumentName: String { instruments.first { $0.id == exercise.instrumentID }?.name.lowercased() ?? exercise.instrumentID }
 
+    /// The run's ridges, which take whatever height is left, then Play once
+    /// and Edit pattern side by side.
     private var wholeRun: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             HStack {
-                Text("Whole run").font(Theme.body(12, .bold, relativeTo: .caption)).foregroundStyle(Theme.tertiary)
-                Spacer()
-                Text("\(keys.count) keys · \(Estimate.label((try? exercise.pattern.expand().seconds) ?? 0))")
+                Text(PatternEditor.summary(exercise.pattern)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Text(Estimate.label((try? exercise.pattern.expand().seconds) ?? 0))
                     .font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
             }
             ExerciseRidges(pattern: exercise.pattern, category: exercise.category, style: .overview, live: previewing)
-                .frame(height: 150)
+                .frame(minHeight: 56, maxHeight: 280)
                 .background(Theme.ridge, in: RoundedRectangle(cornerRadius: 8))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
-            Button {
-                if previewing { player.stop(); return }
-                save()
-                Task { try? await player.preview(exercise) }
-            } label: {
-                Label(previewing ? "Stop" : "Play once", systemImage: previewing ? "stop.fill" : "play.fill").frame(maxWidth: .infinity)
+            HStack(spacing: 10) {
+                Button {
+                    if previewing { player.stop(); return }
+                    save()
+                    Task { try? await player.preview(exercise) }
+                } label: {
+                    Label(previewing ? "Stop" : "Play once", systemImage: previewing ? "stop.fill" : "play.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(AccentButtonStyle(radius: 14, height: 48))
+                Button { editingPattern = true } label: {
+                    Label("Edit pattern", systemImage: "slider.horizontal.3").frame(minHeight: 48)
+                }
+                .buttonStyle(QuietButtonStyle(radius: 14))
+                .accessibilityLabel("Edit pattern, \(PatternEditor.summary(exercise.pattern))")
             }
-            .buttonStyle(GoldButtonStyle(radius: 14, height: 52))
         }
         .card(radius: 18, padding: 14)
     }
 
-    private var patternCard: some View {
-        Button { editingPattern = true } label: {
-            HStack(spacing: 12) {
-                RidgeThumbnail(exercise: exercise)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Pattern").font(Theme.body(16, .bold))
-                    Text(PatternEditor.summary(exercise.pattern)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Text("Edit").font(Theme.body(14, .heavy)).foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 14).frame(minHeight: 36).background(Theme.text, in: Capsule())
-            }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 76)
-            .figure(radius: 18)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Edit pattern, \(PatternEditor.summary(exercise.pattern))")
-    }
-
     private var soundSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Eyebrow(text: "Sound").padding(.leading, 4)
-            VStack(spacing: 0) {
-                FigureMenu(selection: $exercise.category, options: Wire.categories.map { ($0, Wire.categoryName($0)) }) {
-                    FormRow(label: "Kind", value: Wire.categoryName(exercise.category), menu: true)
-                }
-                Divider().overlay(Theme.tabBorder)
-                HStack(spacing: 0) {
-                    FigureMenu(selection: $exercise.instrumentID, options: instruments.map { ($0.id, $0.name) }) {
-                        FormRow(label: "Sound", value: instruments.first { $0.id == exercise.instrumentID }?.name ?? exercise.instrumentID, menu: true)
-                    }
-                    SoundPreviewButton(instrumentID: exercise.instrumentID).padding(.trailing, 6)
-                }
+        VStack(spacing: 0) {
+            FigureMenu(selection: $exercise.category, options: Wire.categories.map { ($0, Wire.categoryName($0)) }) {
+                FormRow(label: "Kind", value: Wire.categoryName(exercise.category), menu: true)
             }
-            .figure(radius: 18, incised: false)
+            Divider().overlay(Theme.tabBorder)
+            HStack(spacing: 0) {
+                FigureMenu(selection: $exercise.instrumentID, options: instruments.map { ($0.id, $0.name) }) {
+                    FormRow(label: "Sound", value: instruments.first { $0.id == exercise.instrumentID }?.name ?? exercise.instrumentID, menu: true)
+                }
+                SoundPreviewButton(instrumentID: exercise.instrumentID).padding(.trailing, 6)
+            }
         }
+        .figure(radius: 18, incised: false)
     }
 
+    /// Start, End, Step and Tempo two to a row, then the two choices.
     private var keysSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Eyebrow(text: "Keys").padding(.leading, 4)
-            VStack(spacing: 0) {
-                StepperRow(label: "Start", value: Music.noteName(exercise.pattern.ladder.start),
-                           down: { exercise.pattern.ladder.start = max(28, exercise.pattern.ladder.start - 1) },
-                           up: { exercise.pattern.ladder.start = min(84, exercise.pattern.ladder.start + 1) })
-                StepperRow(label: "End", value: Music.noteName(exercise.pattern.ladder.end),
-                           down: { exercise.pattern.ladder.end = max(28, exercise.pattern.ladder.end - 1) },
-                           up: { exercise.pattern.ladder.end = min(84, exercise.pattern.ladder.end + 1) })
-                Segmented(label: "Direction", options: [("up", "Up"), ("down", "Down"), ("up_down", "Up & back")],
-                          selection: $exercise.pattern.ladder.direction)
-                StepperRow(label: "Step", value: "\(exercise.pattern.ladder.step) st",
-                           down: { exercise.pattern.ladder.step = max(1, exercise.pattern.ladder.step - 1) },
-                           up: { exercise.pattern.ladder.step = min(12, exercise.pattern.ladder.step + 1) })
-                StepperRow(label: "Tempo", value: "\(Int(exercise.pattern.tempoBPM)) bpm",
-                           down: { exercise.pattern.tempoBPM = max(40, exercise.pattern.tempoBPM - 5) },
-                           up: { exercise.pattern.tempoBPM = min(200, exercise.pattern.tempoBPM + 5) })
-                Segmented(label: "Before each key", options: [("none", "None"), ("root", "Root"), ("fifth", "Fifth"), ("triad", "Chord")],
-                          selection: Binding(get: { exercise.pattern.prelude ?? "none" }, set: { exercise.pattern.prelude = $0 }), last: true)
+        VStack(spacing: 0) {
+            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+                GridRow {
+                    CompactStepper(label: "Start", value: Music.noteName(exercise.pattern.ladder.start),
+                                   down: { exercise.pattern.ladder.start = max(28, exercise.pattern.ladder.start - 1) },
+                                   up: { exercise.pattern.ladder.start = min(84, exercise.pattern.ladder.start + 1) })
+                    CompactStepper(label: "End", value: Music.noteName(exercise.pattern.ladder.end),
+                                   down: { exercise.pattern.ladder.end = max(28, exercise.pattern.ladder.end - 1) },
+                                   up: { exercise.pattern.ladder.end = min(84, exercise.pattern.ladder.end + 1) })
+                }
+                GridRow {
+                    CompactStepper(label: "Step", value: "\(exercise.pattern.ladder.step) st",
+                                   down: { exercise.pattern.ladder.step = max(1, exercise.pattern.ladder.step - 1) },
+                                   up: { exercise.pattern.ladder.step = min(12, exercise.pattern.ladder.step + 1) })
+                    CompactStepper(label: "Tempo", value: "\(Int(exercise.pattern.tempoBPM)) bpm",
+                                   down: { exercise.pattern.tempoBPM = max(40, exercise.pattern.tempoBPM - 5) },
+                                   up: { exercise.pattern.tempoBPM = min(200, exercise.pattern.tempoBPM + 5) })
+                }
             }
-            .figure(radius: 18, incised: false)
+            Divider().overlay(Theme.tabBorder)
+            Segmented(label: "Direction", options: [("up", "Up"), ("down", "Down"), ("up_down", "Up & back")],
+                      selection: $exercise.pattern.ladder.direction)
+            Segmented(label: "Before each key", options: [("none", "None"), ("root", "Root"), ("fifth", "Fifth"), ("triad", "Chord")],
+                      selection: Binding(get: { exercise.pattern.prelude ?? "none" }, set: { exercise.pattern.prelude = $0 }), last: true)
         }
+        .figure(radius: 18, incised: false)
     }
 
     private var cueSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Eyebrow(text: "Cue").padding(.leading, 4)
             VStack(alignment: .leading, spacing: 10) {
                 Text("Spoken before the exercise").font(Theme.body(12, .bold, relativeTo: .caption)).foregroundStyle(Theme.tertiary)
                 TextField("What to say before it", text: $exercise.cue.text,
-                          prompt: Text("What to say before it").foregroundStyle(Theme.secondary), axis: .vertical)
+                          prompt: Text("What to say before it").foregroundStyle(Theme.secondary))
                     .font(Theme.body(16))
-                    .lineLimit(1...4)
-                if recorder.isRecording {
-                    Button("Stop recording", systemImage: "stop.circle.fill") { finishRecording() }
-                        .buttonStyle(QuietButtonStyle()).foregroundStyle(Theme.coral)
-                } else {
-                    Button(exercise.cue.audioSHA256 == nil ? "Record your own" : "Record again", systemImage: "mic") {
-                        Task { await recorder.start() }
-                    }
-                    .buttonStyle(QuietButtonStyle())
-                }
-                if exercise.cue.audioSHA256 != nil {
-                    Button("Use spoken text instead", systemImage: "text.bubble", role: .destructive) {
+                    .submitLabel(.done)
+                    .padding(.vertical, 8)
+                if let sha = exercise.cue.audioSHA256, !recorder.isRecording {
+                    // Your recording: see it, hear it, or remove it to record another.
+                    RecordedCue(sha: sha, ms: exercise.cue.audioMS) {
                         exercise.cue.audioSHA256 = nil
                         exercise.cue.audioMS = nil
                     }
-                    .font(Theme.body(14, .semibold))
-                    .foregroundStyle(Theme.coral)
-                    .frame(minHeight: 44)
+                } else if recorder.isRecording {
+                    Button("Stop recording", systemImage: "stop.circle.fill") { finishRecording() }
+                        .buttonStyle(QuietButtonStyle()).foregroundStyle(Theme.coral)
+                } else {
+                    Button("Record your own", systemImage: "mic") {
+                        Task { await recorder.start() }
+                    }
+                    .buttonStyle(QuietButtonStyle())
                 }
                 if let err = recorder.error { Text(err).font(Theme.body(12)).foregroundStyle(Theme.coral) }
             }
@@ -412,7 +442,6 @@ struct ExerciseEditor: View {
                 .font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary).padding(.horizontal, 4)
         }
     }
-
 
     private func finishRecording() {
         if let (sha, ms) = recorder.stop() {
@@ -447,39 +476,64 @@ struct FormRow: View {
     }
 }
 
-struct StepperRow: View {
-    var label: String
-    var value: String
-    var down: () -> Void
-    var up: () -> Void
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Text(label).font(Theme.body(16, .semibold))
-                Spacer()
-                Text(value).font(Theme.mono(15, .semibold)).frame(minWidth: 64, alignment: .trailing)
-                    .accessibilityHidden(true)
-                Button(action: down) { Text("−").stepperFace() }.accessibilityLabel("Lower \(label.lowercased())")
-                Button(action: up) { Text("+").stepperFace() }.accessibilityLabel("Raise \(label.lowercased())")
-            }
-            .buttonStyle(.plain)
-            .padding(.leading, 14)
-            .padding(.trailing, 6)
-            .frame(minHeight: 56)
-            Divider().overlay(Theme.tabBorder)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(label), \(value)")
-    }
-}
-
 private extension Text {
     func stepperFace() -> some View {
         self.font(Theme.body(20, .bold))
             .foregroundStyle(Theme.text)
             .frame(width: 44, height: 44)
             .background(Theme.well, in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+/// Sound, Keys, Cue: black tabs on the clay, the chosen one turquoise.
+private struct PartPicker<Part: RawRepresentable & CaseIterable & Hashable>: View where Part.RawValue == String, Part.AllCases: RandomAccessCollection {
+    @Binding var selection: Part
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Part.allCases, id: \.self) { p in
+                let on = selection == p
+                Button { selection = p } label: {
+                    Text(p.rawValue).font(Theme.body(14, .bold)).lineLimit(1)
+                        .foregroundStyle(on ? Theme.ink : Theme.text)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background(on ? Theme.accent : .clear, in: RoundedRectangle(cornerRadius: 11))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? [.isSelected, .isHeader] : [])
+            }
+        }
+        .padding(3)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.border))
+    }
+}
+
+/// A label over a value, with − and + either side: half a row.
+struct CompactStepper: View {
+    var label: String
+    var value: String
+    var down: () -> Void
+    var up: () -> Void
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(label).font(Theme.body(12, .bold, relativeTo: .caption)).foregroundStyle(Theme.tertiary)
+            HStack(spacing: 4) {
+                Button(action: down) { Text("−").stepperFace() }.accessibilityLabel("Lower \(label.lowercased())")
+                Text(value).font(Theme.mono(15, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityHidden(true)
+                Button(action: up) { Text("+").stepperFace() }.accessibilityLabel("Raise \(label.lowercased())")
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(label), \(value)")
     }
 }
 
@@ -490,16 +544,16 @@ struct Segmented: View {
     var last = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(label).font(Theme.body(16, .semibold))
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(Theme.body(12, .bold, relativeTo: .caption)).foregroundStyle(Theme.tertiary)
             HStack(spacing: 2) {
                 ForEach(options, id: \.id) { o in
                     let on = selection == o.id
                     Button { selection = o.id } label: {
                         Text(o.label).font(Theme.body(14, .bold)).lineLimit(1).minimumScaleFactor(0.8)
                             .foregroundStyle(on ? Theme.ink : Theme.text)
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                            .background(on ? Theme.gold : .clear, in: RoundedRectangle(cornerRadius: 10))
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                            .background(on ? Theme.accent : .clear, in: RoundedRectangle(cornerRadius: 10))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -509,8 +563,8 @@ struct Segmented: View {
             .padding(2)
             .background(Theme.well, in: RoundedRectangle(cornerRadius: 12))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .overlay(alignment: .bottom) { if !last { Divider().overlay(Theme.tabBorder) } }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
@@ -526,12 +580,124 @@ struct SoundPreviewButton: View {
         Button {
             Task { try? await player.previewSound(instrumentID) }
         } label: {
-            Image(systemName: "speaker.wave.2.fill").font(.system(size: 15)).foregroundStyle(Theme.lightGold)
+            Image(systemName: "speaker.wave.2.fill").font(.system(size: 15)).foregroundStyle(Theme.lightAccent)
                 .frame(width: 44, height: 44)
                 .overlay(Circle().strokeBorder(Theme.controlBorder))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Hear this sound")
+    }
+}
+
+/// A recorded cue: its waveform, filling in as it plays, with play and
+/// remove. Remove asks in place, then the Record button comes back.
+private struct RecordedCue: View {
+    var sha: String
+    var ms: Int?
+    var remove: () -> Void
+    @State private var peaks: [Float] = []
+    @State private var audio: AVAudioPlayer?
+    @State private var playing = false
+    @State private var asking = false
+
+    var body: some View {
+        if asking {
+            DeleteQuestion(question: "Remove your recording?", detail: "Ziren speaks the text again until you record another.",
+                           confirm: "Remove", cancel: { asking = false }, delete: { stop(); remove() })
+        } else {
+            HStack(spacing: 10) {
+                Button { playing ? stop() : play() } label: {
+                    Image(systemName: playing ? "stop.fill" : "play.fill")
+                        .font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.ink)
+                        .frame(width: 44, height: 44)
+                        .background(Theme.accent, in: Circle())
+                        .overlay(Circle().stroke(Theme.ink, lineWidth: 2))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(playing ? "Stop your recording" : "Hear your recording")
+                TimelineView(.animation(paused: !playing)) { _ in
+                    let done = playing ? (audio.map { $0.duration > 0 ? $0.currentTime / $0.duration : 0 } ?? 0) : 0
+                    Waveform(peaks: peaks, progress: done)
+                }
+                .frame(height: 36)
+                .accessibilityHidden(true)
+                Text(Self.length(ms)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                Button { asking = true } label: {
+                    Image(systemName: "trash").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
+                        .frame(width: 44, height: 44)
+                        .background(Theme.control, in: Circle())
+                        .overlay(Circle().strokeBorder(Theme.border))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove your recording")
+            }
+            .task(id: sha) { peaks = await Self.peaks(Cues.file(for: sha), count: 48) }
+            .onDisappear { stop() }
+        }
+    }
+
+    private func play() {
+        guard let a = try? AVAudioPlayer(contentsOf: Cues.file(for: sha)) else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        a.play()
+        audio = a
+        playing = true
+        Task {
+            try? await Task.sleep(for: .seconds(a.duration))
+            if audio === a { playing = false }
+        }
+    }
+
+    private func stop() {
+        audio?.stop()
+        audio = nil
+        playing = false
+    }
+
+    static func length(_ ms: Int?) -> String {
+        guard let ms else { return "" }
+        return String(format: "%.1fs", Double(ms) / 1000)
+    }
+
+    /// The loudest sample in each of `count` slices, from 0 to 1.
+    nonisolated static func peaks(_ url: URL, count: Int) async -> [Float] {
+        await Task.detached {
+            guard let f = try? AVAudioFile(forReading: url),
+                  let buf = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)),
+                  (try? f.read(into: buf)) != nil, let ch = buf.floatChannelData?[0] else { return [] }
+            let n = Int(buf.frameLength), per = max(1, n / count)
+            var out = (0..<count).map { i -> Float in
+                let a = i * per, b = min(n, a + per)
+                guard a < b else { return 0 }
+                var m: Float = 0
+                for j in a..<b { m = max(m, abs(ch[j])) }
+                return m
+            }
+            let top = out.max() ?? 0
+            if top > 0 { out = out.map { $0 / top } }
+            return out
+        }.value
+    }
+}
+
+/// Bars for a recording, turquoise up to `progress` and incised after.
+private struct Waveform: View {
+    var peaks: [Float]
+    var progress: Double
+
+    var body: some View {
+        Canvas { ctx, size in
+            guard !peaks.isEmpty else { return }
+            let step = size.width / CGFloat(peaks.count)
+            let w = max(1.5, step * 0.55)
+            for (i, p) in peaks.enumerated() {
+                let h = max(3, CGFloat(p) * size.height)
+                let r = CGRect(x: CGFloat(i) * step + (step - w) / 2, y: (size.height - h) / 2, width: w, height: h)
+                let played = Double(i) / Double(peaks.count) < progress
+                ctx.fill(Path(roundedRect: r, cornerRadius: w / 2), with: .color(played ? Theme.lightAccent : Theme.restingRidge))
+            }
+        }
     }
 }
 

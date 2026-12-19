@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Draw a pattern by tapping keys. The ridges show it on every key of the
-/// ladder; tap a note on the top ridge, or its chip, to change it.
+/// Draw a pattern by tapping keys. Only the pattern is edited here: one
+/// ridge shows it once on the root, and Play plays just that. The ladder,
+/// tempo, prelude and cue belong to the exercise screen.
 struct PatternEditor: View {
     @Environment(Player.self) private var player
     @Environment(\.dismiss) private var dismiss
@@ -27,28 +28,41 @@ struct PatternEditor: View {
     private static let degrees = ["R", "♭2", "2", "♭3", "3", "4", "♭5", "5", "♭6", "6", "♭7", "7"]
 
     private var root: Int { pattern.ladder.start }
+
+    /// The pattern alone, as the editor shows and plays it: once, on the
+    /// root, with no count-in, prelude or rest.
+    private var alone: Pattern {
+        var p = pattern
+        p.ladder = Ladder(start: root, end: root, step: 1, direction: "up")
+        p.countIn = nil
+        p.prelude = nil
+        p.preludeBeats = nil
+        p.restBeats = nil
+        return p
+    }
     private var previewing: Bool { player.routine?.id == "preview" && player.current?.exercise.id == exercise.id }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 12) {
-                    ridgePanel
-                    Group {
-                        chips
-                        if let selected, pattern.notes.indices.contains(selected) { editBar(selected) } else { addBar }
-                    }
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    Group {
-                        hint
-                        keyPad
-                    }
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    bottomBar
+            VStack(spacing: 12) {
+                ridgePanel
+                Group {
+                    chips
+                    if let selected, pattern.notes.indices.contains(selected) { editBar(selected) } else { addBar }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 20)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                Group {
+                    hint
+                    keyPad
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                playButton
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 12)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .fitsWithoutScrolling()
             .foregroundStyle(Theme.onGround)
             .background(Theme.background)
             .navigationBarTitleDisplayMode(.inline)
@@ -77,56 +91,46 @@ struct PatternEditor: View {
     // MARK: Ridges
 
     private var ridgePanel: some View {
-        let ridges = Ridges.exercise(pattern, category: exercise.category)
+        let ridges = Ridges.exercise(alone, category: exercise.category)
         let contour = ridges.rows.first?.contour
         let range = selectedBeats
         return GeometryReader { g in
             ZStack {
                 if previewing {
                     // Playing: the ridges follow the sound, siren and all.
-                    ExerciseRidges(pattern: pattern, category: exercise.category, style: .editor, live: true)
+                    ExerciseRidges(pattern: alone, category: exercise.category, style: .editor, live: true)
                 } else {
                     RidgeCanvas(rows: ridges.rows, style: .editor, current: ridges.rows.isEmpty ? nil : 0,
                                 playhead: nil, highlight: range)
-                }
-                if pattern.notes.isEmpty {
-                    Text("Tap the keys below to add notes").font(Theme.body(14)).foregroundStyle(Theme.secondary)
                 }
             }
             .contentShape(Rectangle())
             .gesture(SpatialTapGesture().onEnded { tap in
                 guard !previewing, let contour, !ridges.rows.isEmpty else { return }
                 let l = RidgeStyle.editor.layout(ridges.rows, in: g.size)
-                // Only the top ridge is tappable, as on the boards.
-                guard tap.location.y <= l.baseY(0) + 12 else { return }
                 let t = (Double(tap.location.x) - l.x0(0)) / l.ridgeWidth * contour.beats
                 select(beat: t)
             })
         }
-        .frame(height: 180)
-        .overlay(alignment: .topLeading) {
-            if previewing { PreviewStatus().padding(8) }
-        }
+        .frame(minHeight: 110, maxHeight: .infinity)
         .background(Theme.ridge, in: RoundedRectangle(cornerRadius: 12))
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .padding(10)
         .figure(radius: 16)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("The pattern on every key of the ladder")
+        .accessibilityLabel("The pattern")
         .accessibilityValue(Self.summary(pattern))
     }
 
-    /// The beats the selected note covers in the top ridge, prelude included.
+    /// The beats the selected note covers in the ridge.
     private var selectedBeats: ClosedRange<Double>? {
         guard let selected, pattern.notes.indices.contains(selected) else { return nil }
-        let pre = (pattern.prelude ?? "none") != "none" ? (pattern.preludeBeats ?? 0) : 0
-        let start = pre + pattern.notes[..<selected].reduce(0) { $0 + $1.beats }
+        let start = pattern.notes[..<selected].reduce(0) { $0 + $1.beats }
         return start...(start + pattern.notes[selected].beats)
     }
 
     private func select(beat t: Double) {
-        let pre = (pattern.prelude ?? "none") != "none" ? (pattern.preludeBeats ?? 0) : 0
-        var s = pre
+        var s = 0.0
         for (i, n) in pattern.notes.enumerated() {
             if t < s + n.beats { selected = i; return }
             s += n.beats
@@ -211,7 +215,7 @@ struct PatternEditor: View {
                     Text(Self.lengthLabel(v)).font(Theme.mono(14, .semibold))
                         .foregroundStyle(on ? Theme.ink : Theme.text)
                         .frame(width: 44, height: 40)
-                        .background(on ? Theme.gold : .clear, in: RoundedRectangle(cornerRadius: 10))
+                        .background(on ? Theme.accent : .clear, in: RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(v == 0.5 ? "Half beat" : v == 1 ? "1 beat" : "2 beats")
@@ -314,7 +318,7 @@ struct PatternEditor: View {
             .overlay(Capsule().strokeBorder(Theme.border))
             .overlay(alignment: down ? .topLeading : .topTrailing) {
                 if marked {
-                    Circle().fill(Theme.gold).frame(width: 9, height: 9)
+                    Circle().fill(Theme.accent).frame(width: 9, height: 9)
                         .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 1.5))
                 }
             }
@@ -334,61 +338,27 @@ struct PatternEditor: View {
         }
     }
 
-    // MARK: Play, tempo, ladder
-
-    private var bottomBar: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 22) {
-                transportButton("backward.fill", "Previous key") { player.previousKey() }
-                playButton
-                transportButton("forward.fill", "Next key") { player.nextKey() }
-            }
-            HStack(spacing: 12) {
-                HStack(spacing: 4) {
-                    Button { change { $0.tempoBPM = max(40, $0.tempoBPM - 4) } } label: { Text("−").stepperText() }
-                        .accessibilityLabel("Slower")
-                    VStack(spacing: 0) {
-                        Text("\(Int(pattern.tempoBPM))").font(Theme.mono(16, .semibold))
-                        Text("bpm").font(Theme.mono(10)).foregroundStyle(Theme.secondary)
-                    }
-                    .frame(minWidth: 44)
-                    .accessibilityElement(children: .combine)
-                    Button { change { $0.tempoBPM = min(200, $0.tempoBPM + 4) } } label: { Text("+").stepperText() }
-                        .accessibilityLabel("Faster")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.text)
-                .padding(4)
-                .background(Theme.control, in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.border))
-                Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text("Ladder").font(Theme.body(11, .bold, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary)
-                    Text(ladderLabel).font(Theme.mono(13, .semibold))
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-        .padding(.top, 6)
-    }
+    // MARK: Play
 
     /// Play, or Stop while this pattern plays; a ring pulses out while it does.
     private var playButton: some View {
         Button {
             if previewing { player.stop(); return }
+            // Just the pattern: no spoken cue, and one pass on the root.
             var e = exercise
-            e.pattern = pattern
+            e.pattern = alone
+            e.cue = Cue(text: "")
             selected = nil
             Task { try? await player.preview(e) }
         } label: {
             ZStack {
                 if previewing {
-                    Circle().stroke(Theme.gold, lineWidth: 3)
+                    Circle().stroke(Theme.accent, lineWidth: 3)
                         .phaseAnimator([false, true]) { v, out in
                             v.scaleEffect(out ? 1.45 : 1).opacity(out ? 0 : 0.9)
                         } animation: { out in out ? .easeOut(duration: 1.1) : .linear(duration: 0.01) }
                 }
-                Circle().fill(previewing ? Theme.text : Theme.gold)
+                Circle().fill(previewing ? Theme.text : Theme.accent)
                     .overlay(Circle().stroke(Theme.ink, lineWidth: 3))
                 Image(systemName: previewing ? "stop.fill" : "play.fill")
                     .font(.system(size: 24, weight: .bold))
@@ -400,26 +370,6 @@ struct PatternEditor: View {
         .buttonStyle(.plain)
         .disabled(!previewing && pattern.notes.allSatisfy { $0.offset == nil })
         .accessibilityLabel(previewing ? "Stop" : "Play the pattern")
-    }
-
-    private func transportButton(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon).font(.system(size: 18, weight: .bold))
-                .foregroundStyle(Theme.text)
-                .frame(width: 50, height: 50)
-                .background(Theme.control, in: Circle())
-                .overlay(Circle().strokeBorder(Theme.border))
-        }
-        .buttonStyle(.plain)
-        .disabled(!previewing)
-        .opacity(previewing ? 1 : 0.4)
-        .accessibilityLabel(label)
-    }
-
-    private var ladderLabel: String {
-        let l = pattern.ladder
-        let arrow = l.direction == "up_down" ? "↑↓" : l.direction == "down" ? "↓" : "↑"
-        return "\(Music.noteName(l.start))→\(Music.noteName(l.end)) \(arrow)"
     }
 
     private func change(_ f: (inout Pattern) -> Void) {
@@ -458,34 +408,7 @@ struct PatternEditor: View {
     }
 }
 
-private extension Text {
-    func stepperText() -> some View {
-        self.font(Theme.body(20, .bold)).foregroundStyle(Theme.text).frame(width: 44, height: 44)
-    }
-}
-
-/// "Cue", or "Key 3 of 12", over the ridges while the pattern plays.
-private struct PreviewStatus: View {
-    @Environment(Player.self) private var player
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.2)) { _ in
-            Text(text(player.position(at: player.playhead())))
-                .font(Theme.mono(11, .semibold))
-                .foregroundStyle(Theme.lightGold)
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(Theme.ink.opacity(0.8), in: Capsule())
-        }
-    }
-
-    private func text(_ pos: StepPosition?) -> String {
-        guard let pos else { return "Getting ready" }
-        guard pos.pass != nil || pos.beat > 0 else { return "Cue" }
-        return "Key \(pos.keyIndex + 1) of \(pos.keyCount)"
-    }
-}
-
-/// One octave of a piano, C to B. Keys in the pattern are gold, the one
+/// One octave of a piano, C to B. Keys in the pattern are turquoise, the one
 /// being changed is ringed, and the root's key carries a dot.
 struct PianoOctave: View {
     var start: Int
@@ -526,7 +449,7 @@ struct PianoOctave: View {
     private func key(_ m: Int, black: Bool) -> some View {
         let on = lit.contains(m), isSel = selected == m, ok = allowed.contains(m)
         let isRoot = ((m - root) % 12 + 12) % 12 == 0
-        let fill: Color = on ? Theme.gold : black ? Theme.ink : Theme.text
+        let fill: Color = on ? Theme.accent : black ? Theme.ink : Theme.text
         let ink: Color = on || !black ? Theme.ink : Theme.text
         let shape = RoundedRectangle(cornerRadius: black ? 6 : 8)
         return Button { tap(m) } label: {
@@ -534,7 +457,7 @@ struct PianoOctave: View {
                 .overlay(shape.strokeBorder(isSel ? Theme.coral : Theme.ink, lineWidth: isSel ? 3 : 1.5))
                 .overlay(alignment: .bottom) {
                     VStack(spacing: 2) {
-                        if isRoot { Circle().fill(on ? Theme.ink : Theme.gold).frame(width: 7, height: 7) }
+                        if isRoot { Circle().fill(on ? Theme.ink : Theme.accent).frame(width: 7, height: 7) }
                         if !black { Text(Music.noteName(m)).font(Theme.mono(11, .semibold)) }
                         Text(degree(m)).font(Theme.mono(black ? 9 : 10)).opacity(0.75)
                     }

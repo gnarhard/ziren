@@ -1,11 +1,24 @@
 import SwiftUI
 
-/// Pack colours the sheet offers. Packs keep whatever colour they have.
+/// Pack colours: the earth and mineral pigments of a painted vase, muted to
+/// sit with the clay and the black glaze, each light enough for an ink glyph.
 enum PackColors {
     static let swatches: [(hex: String, name: String)] = [
-        ("#E0457B", "Pink"), ("#F08A3C", "Orange"), ("#E6B93A", "Gold"), ("#4CB77A", "Green"),
-        ("#2FB3B3", "Teal"), ("#5B93F2", "Blue"), ("#9B6CF0", "Violet"), ("#7894A5", "Slate"),
+        ("#D9A23F", "Ochre"), ("#C8643B", "Terracotta"), ("#B4553E", "Oxblood"), ("#9A9A55", "Olive"),
+        ("#6E9C88", "Verdigris"), ("#6A93AB", "Aegean"), ("#9A7294", "Murex"), ("#E2CFB0", "Bone"),
     ]
+
+    /// The bright colours packs used to offer, shown as the pigment nearest
+    /// each, so older packs fit the theme without rewriting their records.
+    static let retired: [String: String] = [
+        "#E6B93A": "#D9A23F", "#F08A3C": "#C8643B", "#E0457B": "#B4553E", "#4CB77A": "#9A9A55",
+        "#2FB3B3": "#6E9C88", "#5B93F2": "#6A93AB", "#9B6CF0": "#9A7294", "#7894A5": "#6A93AB",
+    ]
+
+    /// How a pack's colour is drawn.
+    static func color(_ hex: String?) -> Color? {
+        Color(hexString: hex.map { retired[$0.uppercased()] ?? $0 })
+    }
 }
 
 struct PacksView: View {
@@ -37,7 +50,7 @@ struct PacksView: View {
                         VStack(spacing: 14) {
                             Text("Group your routines into packs, like a show, a tour or a teacher's set. Share a pack and other singers see it in Discover.")
                                 .font(Theme.body(15)).foregroundStyle(Theme.tertiary).multilineTextAlignment(.center)
-                            Button("New pack") { editing = PackDraft(pack: nil) }.buttonStyle(GoldButtonStyle())
+                            Button("New pack") { editing = PackDraft(pack: nil) }.buttonStyle(AccentButtonStyle())
                         }
                         .frame(maxWidth: .infinity)
                         .card(radius: 18, padding: 20)
@@ -133,7 +146,7 @@ struct PackRow: View {
                 .font(.system(size: 20))
                 .foregroundStyle(Theme.ink)
                 .frame(width: 48, height: 48)
-                .background(Color(hexString: pack?.color) ?? Theme.restingRidge, in: RoundedRectangle(cornerRadius: 12))
+                .background(PackColors.color(pack?.color) ?? Theme.restingRidge, in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 1) {
                 Text(pack?.name ?? "No pack").font(Theme.body(16, .bold, relativeTo: .headline)).lineLimit(1)
                 if let by { Text(by).font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.tertiary) }
@@ -172,7 +185,7 @@ struct PackDetail: View {
                         .font(.system(size: 26))
                         .foregroundStyle(Theme.ink)
                         .frame(width: 64, height: 64)
-                        .background(Color(hexString: pack?.color) ?? Theme.restingRidge, in: RoundedRectangle(cornerRadius: 16))
+                        .background(PackColors.color(pack?.color) ?? Theme.restingRidge, in: RoundedRectangle(cornerRadius: 16))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(pack?.name ?? "No pack").font(Theme.title(32)).lineLimit(2)
                         if let pack {
@@ -191,6 +204,9 @@ struct PackDetail: View {
                 Eyebrow(text: "Routines").clayRow(top: 9, bottom: 9)
                 ForEach(routines) { r in
                     RoutineRow(routine: r, showPack: false).routineTile()
+                        .askingToDelete(deleting?.id == r.id, "Delete \(r.name)?",
+                                        cancel: { deleting = nil },
+                                        delete: { store.delete(routine: r.id); SyncService.shared.soon(); deleting = nil })
                         .clayRow()
                         .deletable(enabled: mine) { deleting = r }
                 }
@@ -213,7 +229,6 @@ struct PackDetail: View {
                 .clayRow(top: 14, bottom: 16)
         }
         .clayList()
-        .confirmDeleting(routine: $deleting, store: store)
         .navigationBarTitleDisplayMode(.inline)
         .figureBackButton()
         .toolbar {
@@ -254,7 +269,6 @@ struct PackSheet: View {
     @State private var color = PackColors.swatches[0].hex
     @State private var shared = false
     @State private var price: Int?
-    @State private var confirming = false
 
     var body: some View {
         NavigationStack {
@@ -263,7 +277,7 @@ struct PackSheet: View {
                     HStack(spacing: 10) {
                         Image(systemName: "folder.fill").foregroundStyle(Theme.ink)
                             .frame(width: 40, height: 40)
-                            .background(Color(hexString: color) ?? Theme.restingRidge, in: RoundedRectangle(cornerRadius: 10))
+                            .background(PackColors.color(color) ?? Theme.restingRidge, in: RoundedRectangle(cornerRadius: 10))
                         Text(trimmed.isEmpty ? "New pack" : trimmed).font(Theme.body(17, .bold)).lineLimit(1)
                     }
                     .accessibilityHidden(true)
@@ -274,7 +288,7 @@ struct PackSheet: View {
                             .padding(.horizontal, 14)
                             .frame(minHeight: 48)
                             .foregroundStyle(Theme.text)
-                            .tint(Theme.gold)
+                            .tint(Theme.accent)
                             .background(Theme.control, in: RoundedRectangle(cornerRadius: 12))
                             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
                             .onChange(of: name) { _, v in if v.count > 40 { name = String(v.prefix(40)) } }
@@ -303,12 +317,13 @@ struct PackSheet: View {
                     }
                     sharing
                     if draft.pack != nil {
-                        Button("Delete pack", role: .destructive) { confirming = true }
-                            .buttonStyle(DestructiveButtonStyle())
+                        ConfirmingDeleteButton(title: "Delete pack", question: "Delete “\(draft.pack?.name ?? "")”?",
+                                               detail: confirmBody) { delete() }
                     }
                 }
                 .padding(20)
             }
+            .scrollDismissesKeyboard(.interactively)
             .foregroundStyle(Theme.onGround)
             .background(Theme.background)
             .navigationTitle(draft.pack == nil ? "New pack" : "Edit pack")
@@ -319,15 +334,10 @@ struct PackSheet: View {
                     Button(draft.pack == nil ? "Create" : "Save") { save() }.disabled(trimmed.isEmpty).buttonStyle(NavChipStyle(prominent: true))
                 }
             }
-            .confirmationDialog("Delete “\(draft.pack?.name ?? "")”?", isPresented: $confirming, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) { delete() }
-            } message: {
-                Text(confirmBody)
-            }
         }
         .onAppear {
             name = draft.pack?.name ?? ""
-            color = draft.pack?.color ?? PackColors.swatches[store.livePacks.count % PackColors.swatches.count].hex
+            color = draft.pack?.color.map { PackColors.retired[$0.uppercased()] ?? $0 } ?? PackColors.swatches[store.livePacks.count % PackColors.swatches.count].hex
             shared = draft.pack?.shared ?? false
             price = draft.pack?.priceCents
         }
@@ -344,7 +354,7 @@ struct PackSheet: View {
                             .font(Theme.body(13)).foregroundStyle(Theme.secondary)
                     }
                 }
-                .tint(Theme.gold)
+                .tint(Theme.accent)
                 .padding(.vertical, 14)
                 if shared {
                     Rectangle().fill(Theme.divider).frame(height: 1)
@@ -353,7 +363,7 @@ struct PackSheet: View {
                         Spacer()
                         FigureMenu(selection: $price, options: priceOptions) {
                             HStack(spacing: 6) {
-                                Text(Pack.priceLabel(price)).font(Theme.mono(15)).foregroundStyle(Theme.lightGold)
+                                Text(Pack.priceLabel(price)).font(Theme.mono(15)).foregroundStyle(Theme.lightAccent)
                                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
                             }
                             .frame(minHeight: 44)
@@ -420,7 +430,7 @@ struct UndoToast: View {
             Spacer(minLength: 0)
             Button("Undo", action: undo)
                 .font(Theme.body(14, .heavy))
-                .foregroundStyle(Theme.lightGold)
+                .foregroundStyle(Theme.lightAccent)
                 .frame(minWidth: 44, minHeight: 44)
         }
         .padding(.leading, 16)

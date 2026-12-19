@@ -28,9 +28,11 @@ struct Playhead: Equatable {
     var beat: Double
 }
 
-/// Stacked ridges on black glaze. Rows before `current` are finished (added
-/// red), `current` is bright clay and drawn again on top, later rows are
-/// incised. With no current row every ridge is drawn in the resting colour.
+/// Stacked ridges on black glaze. Rows before `current` are played (dull
+/// added white), `current` is turquoise and drawn again on top, later rows
+/// are incised. With no current row every ridge is drawn in the resting
+/// colour. With `range`, any stretch the singer can't reach is red on every
+/// row that isn't played yet.
 struct RidgeCanvas: View {
     var rows: [RidgeRow]
     var style: RidgeStyle
@@ -43,6 +45,8 @@ struct RidgeCanvas: View {
     /// A highlighted stretch of the current row, in beats: the selected note.
     var highlight: ClosedRange<Double>?
     var background: Color = Theme.ridge
+    /// The singer's range, to mark the notes outside it.
+    var range: ClosedRange<Int>?
 
     var body: some View {
         Canvas { ctx, size in
@@ -54,16 +58,20 @@ struct RidgeCanvas: View {
                 ctx.fill(Path { $0.addLines(fill); $0.closeSubpath() }, with: .color(background))
                 let color: Color
                 if let current {
-                    color = k < current ? Theme.finishedRidge : k == current ? Theme.gold : Theme.upcomingRidge
+                    color = k < current ? Theme.playedRidge : k == current ? Theme.accent : Theme.upcomingRidge
                 } else {
                     color = Theme.restingRidge
                 }
                 ctx.stroke(Path { $0.addLines(line) }, with: .color(color),
                            style: StrokeStyle(lineWidth: style.line, lineCap: .round, lineJoin: .round))
+                if let range, current.map({ k >= $0 }) ?? true {
+                    strokeOutside(k, range, l, samples, width: style.line, in: &ctx)
+                }
             }
             guard let current, rows.indices.contains(current) else { return }
-            ctx.stroke(Path { $0.addLines(l.line(current, samples: samples)) }, with: .color(Theme.gold),
+            ctx.stroke(Path { $0.addLines(l.line(current, samples: samples)) }, with: .color(Theme.accent),
                        style: StrokeStyle(lineWidth: style.currentLine, lineCap: .round, lineJoin: .round))
+            if let range { strokeOutside(current, range, l, samples, width: style.currentLine, in: &ctx) }
             if let highlight {
                 ctx.stroke(Path { $0.addLines(l.line(current, from: highlight.lowerBound, to: highlight.upperBound, samples: samples)) },
                            with: .color(Theme.siren), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
@@ -75,9 +83,20 @@ struct RidgeCanvas: View {
                     let bob = bobbing ? sin(time * 7) * 0.8 : 0
                     Siren.draw(in: &ctx, at: CGPoint(x: p.x, y: p.y + bob), singing: bobbing && Int(time * 3) % 2 == 0)
                 } else {
-                    ctx.fill(Path(ellipseIn: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)), with: .color(Theme.lightGold))
+                    ctx.fill(Path(ellipseIn: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)), with: .color(Theme.lightAccent))
                 }
             }
+        }
+    }
+}
+
+extension RidgeCanvas {
+    /// Row k's out-of-range stretches, in red over its own colour.
+    fileprivate func strokeOutside(_ k: Int, _ range: ClosedRange<Int>, _ l: RidgeLayout, _ samples: Int,
+                                   width: Double, in ctx: inout GraphicsContext) {
+        for s in rows[k].outside(range) {
+            ctx.stroke(Path { $0.addLines(l.line(k, from: s.lowerBound, to: s.upperBound, samples: samples)) },
+                       with: .color(Theme.outOfRange), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
         }
     }
 }
@@ -102,7 +121,7 @@ enum Siren {
         // Incised in the glaze colour: wing bands, breast, the fillet in her hair.
         g.stroke(incise, with: .color(Theme.ridge), style: StrokeStyle(lineWidth: 3, lineCap: .round))
         // Song: two arcs at her mouth, the far one only every other beat.
-        let song = GraphicsContext.Shading.color(Theme.lightGold)
+        let song = GraphicsContext.Shading.color(Theme.lightAccent)
         var near = Path()
         near.addArc(center: CGPoint(x: 6.306, y: -14.5), radius: 2.4, startAngle: .degrees(-45.1), endAngle: .degrees(45.1), clockwise: false)
         outer.stroke(near, with: song, style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
@@ -188,10 +207,11 @@ enum Siren {
 private nonisolated func sirenPoint(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
 
 /// An exercise's ridges, one per key, for the player and the exercise screen.
-/// While the player plays this step, the current key is bright clay and the siren
+/// While the player plays this step, the current key is turquoise and the siren
 /// rides it; Reduce Motion moves her note to note.
 struct ExerciseRidges: View {
     @Environment(Player.self) private var player
+    @Environment(LibraryStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var pattern: Pattern
     var category: String?
@@ -207,15 +227,19 @@ struct ExerciseRidges: View {
                 let head = pos.map { Playhead(row: $0.keyIndex, beat: snapped($0.beatInKey, ridges.rows, $0.keyIndex)) }
                 RidgeCanvas(rows: ridges.rows, style: style, current: pos?.keyIndex ?? 0, playhead: head,
                             showSiren: true, bobbing: player.isPlaying && !reduceMotion,
-                            time: tl.date.timeIntervalSinceReferenceDate)
+                            time: tl.date.timeIntervalSinceReferenceDate, range: range)
                     .accessibilityElement()
                     .accessibilityLabel(label(pos, keys: ridges.keys))
             }
         } else {
-            RidgeCanvas(rows: ridges.rows, style: style, current: nil)
+            RidgeCanvas(rows: ridges.rows, style: style, current: nil, range: range)
                 .accessibilityElement()
                 .accessibilityLabel(summary(ridges.keys))
         }
+    }
+
+    private var range: ClosedRange<Int> {
+        store.settings.vocalLow...max(store.settings.vocalLow, store.settings.vocalHigh)
     }
 
     /// With Reduce Motion the siren jumps from note to note instead of gliding.

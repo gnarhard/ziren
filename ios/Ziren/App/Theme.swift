@@ -3,7 +3,7 @@ import UIKit
 
 /// The black-figure look of an Attic vase: the clay is the ground, and
 /// cards, keys and controls are glaze-black figures on it. Text on the clay
-/// is ink; text on a figure is cream. Bright clay marks what is live, added
+/// is ink; text on a figure is cream. Turquoise marks what is live, added
 /// red what is done, coral what can't be undone. Pack colours are the
 /// singer's own data and stay as they chose them.
 enum Theme {
@@ -35,14 +35,21 @@ enum Theme {
     static let onGround = Color(hex: 0x1A1612)
     static let groundSecondary = Color(hex: 0x4A2E14)
 
-    /// Bright clay: what is live, and the main action.
-    static let gold = Color(hex: 0xF2B56A)
-    static let lightGold = Color(hex: 0xF6C27F)
+    /// Faience turquoise, the clay's complement: what is live, and the
+    /// main action. Bright on the glaze, and it stands off the clay where
+    /// a lighter clay would melt into it.
+    static let accent = Color(hex: 0x4FB3A6)
+    /// Accent text on the glaze.
+    static let lightAccent = Color(hex: 0x86D3C8)
     static let ink = Color(hex: 0x1A1612)
-    static let goldBorder = Color(hex: 0x5A3A22)
+    static let accentBorder = Color(hex: 0x1F4F49)
 
     /// Added red.
     static let finishedRidge = Color(hex: 0xA34A36)
+    /// A ridge already sung in the player: dull added white.
+    static let playedRidge = Color(hex: 0x9E968A)
+    /// Notes outside the singer's range, marked on the ridge.
+    static let outOfRange = Color(hex: 0xE8503A)
     static let upcomingRidge = Color(hex: 0x9A6A3E)
     /// Ridges in a thumbnail, where nothing is playing.
     static let restingRidge = Color(hex: 0x9A6A3E)
@@ -118,6 +125,20 @@ enum Theme {
         UINavigationBar.appearance().scrollEdgeAppearance = nav
         UINavigationBar.appearance().compactAppearance = nav
         UITableView.appearance().backgroundColor = UIColor(background)
+
+        // Sliders: a turquoise knob ringed in black on a dark well, not iOS's white.
+        let knob = UIGraphicsImageRenderer(size: CGSize(width: 28, height: 28)).image { _ in
+            let r = CGRect(x: 1.5, y: 1.5, width: 25, height: 25)
+            UIColor(accent).setFill()
+            UIColor(ink).setStroke()
+            let p = UIBezierPath(ovalIn: r)
+            p.lineWidth = 3
+            p.fill()
+            p.stroke()
+        }
+        UISlider.appearance().setThumbImage(knob, for: .normal)
+        UISlider.appearance().minimumTrackTintColor = UIColor(accent)
+        UISlider.appearance().maximumTrackTintColor = UIColor(well)
     }
 }
 
@@ -154,7 +175,7 @@ struct Figure: ViewModifier {
     func body(content: Content) -> some View {
         content
             .foregroundStyle(Theme.text)
-            .tint(Theme.gold)
+            .tint(Theme.accent)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: radius))
             .overlay {
                 if incised {
@@ -176,7 +197,36 @@ extension View {
         scrollContentBackground(.hidden)
             .background(Theme.background)
             .foregroundStyle(Theme.text)
-            .tint(Theme.gold)
+            .tint(Theme.accent)
+    }
+}
+
+/// A row that opens another screen: label, value, and a chevron in the
+/// figure's colours. Use it in place of a bare NavigationLink, whose
+/// chevron is the system's grey.
+struct FigureLink<Destination: View>: View {
+    var label: String
+    var value: String?
+    var destination: () -> Destination
+    init(_ label: String, value: String? = nil, @ViewBuilder destination: @escaping () -> Destination) {
+        self.label = label
+        self.value = value
+        self.destination = destination
+    }
+
+    var body: some View {
+        ZStack {
+            NavigationLink(destination: destination) { EmptyView() }.opacity(0)
+            HStack(spacing: 8) {
+                Text(label).foregroundStyle(Theme.text)
+                Spacer(minLength: 8)
+                if let value { Text(value).foregroundStyle(Theme.secondary).lineLimit(1) }
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.secondary)
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -189,8 +239,8 @@ struct GroundFooter: View {
     }
 }
 
-/// Bright clay capsule ringed in black: the main action on a screen.
-struct GoldButtonStyle: ButtonStyle {
+/// Turquoise capsule ringed in black: the main action on a screen.
+struct AccentButtonStyle: ButtonStyle {
     /// Nil is a capsule.
     var radius: CGFloat?
     var height: CGFloat = 48
@@ -203,7 +253,7 @@ struct GoldButtonStyle: ButtonStyle {
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 20)
             .frame(minHeight: height)
-            .background(Theme.gold.opacity(configuration.isPressed ? 0.8 : 1), in: shape)
+            .background(Theme.accent.opacity(configuration.isPressed ? 0.8 : 1), in: shape)
             .overlay(shape.stroke(Theme.ink, lineWidth: 3))
             .opacity(enabled ? 1 : 0.45)
             .contentShape(shape)
@@ -238,14 +288,14 @@ struct Eyebrow: View {
     }
 }
 
-/// A plus in a bright clay circle ringed in black, for a screen's header.
+/// A plus in a turquoise circle ringed in black, for a screen's header.
 struct AddButtonFace: View {
     var body: some View {
         Image(systemName: "plus")
             .font(.system(size: 20, weight: .bold))
             .foregroundStyle(Theme.ink)
             .frame(width: 44, height: 44)
-            .background(Theme.gold, in: Circle())
+            .background(Theme.accent, in: Circle())
             .overlay(Circle().stroke(Theme.ink, lineWidth: 3))
     }
 }
@@ -287,6 +337,99 @@ struct MeanderRing: View {
         }
         .frame(width: (radius + 7) * 2, height: (radius + 7) * 2)
         .accessibilityHidden(true)
+    }
+}
+
+/// The Greek key run round a rounded box as one unbroken band, bending
+/// with the corners as on the rim of a vase. `inset` is from the box's
+/// edge; `radius` is the corner of the band's outer line, and must be more
+/// than `depth` so the inner line still turns.
+struct MeanderFrame: View {
+    var color: Color = Theme.border
+    var inset: CGFloat = 5
+    var radius: CGFloat = 14
+    var lineWidth: CGFloat = 1
+
+    /// Band depth; the hooks rise from the inner line toward the outer.
+    static let depth: CGFloat = 7
+
+    var body: some View {
+        Canvas { ctx, size in
+            let d = Self.depth
+            let rect = CGRect(origin: .zero, size: size).insetBy(dx: inset, dy: inset)
+            let r = min(radius, rect.width / 2, rect.height / 2)
+            guard r > d, rect.width > 4 * d, rect.height > 4 * d else { return }
+            let edge = RoundedEdge(rect: rect, radius: r)
+            var p = Path()
+            p.addRoundedRect(in: rect, cornerSize: CGSize(width: r, height: r), style: .circular)
+            p.addRoundedRect(in: rect.insetBy(dx: d, dy: d), cornerSize: CGSize(width: r - d, height: r - d), style: .circular)
+            // Whole keys round the edge, each about 12 points along the outer line.
+            let n = max(4, (edge.length / 12).rounded())
+            let u = edge.length / n
+            let hook: [(CGFloat, CGFloat)] = [(0.25, d), (0.25, d * 0.25), (0.75, d * 0.25), (0.75, d * 0.65), (0.5, d * 0.65)]
+            for i in 0..<Int(n) {
+                let x0 = CGFloat(i) * u
+                p.move(to: edge.point(x0 + hook[0].0 * u, inward: hook[0].1))
+                for (a, b) in zip(hook, hook.dropFirst()) {
+                    // Split each run so it bends with a corner it crosses.
+                    for k in 1...4 {
+                        let t = CGFloat(k) / 4
+                        p.addLine(to: edge.point(x0 + (a.0 + (b.0 - a.0) * t) * u, inward: a.1 + (b.1 - a.1) * t))
+                    }
+                }
+            }
+            ctx.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The edge of a rounded rectangle walked by distance, clockwise from the
+/// start of the top side.
+private struct RoundedEdge {
+    var rect: CGRect
+    var radius: CGFloat
+
+    private var w: CGFloat { rect.width - 2 * radius }
+    private var h: CGFloat { rect.height - 2 * radius }
+    private var arc: CGFloat { .pi / 2 * radius }
+    var length: CGFloat { 2 * (w + h) + 4 * arc }
+
+    /// The point `s` along the edge, moved `inward` toward the middle.
+    func point(_ s: CGFloat, inward: CGFloat) -> CGPoint {
+        var s = s.truncatingRemainder(dividingBy: length)
+        if s < 0 { s += length }
+        let r = radius
+        // Sides as start point and inward normal; corners as centre and start angle.
+        let sides: [(CGPoint, CGVector, CGFloat)] = [
+            (CGPoint(x: rect.minX + r, y: rect.minY), CGVector(dx: 1, dy: 0), w),
+            (CGPoint(x: rect.maxX, y: rect.minY + r), CGVector(dx: 0, dy: 1), h),
+            (CGPoint(x: rect.maxX - r, y: rect.maxY), CGVector(dx: -1, dy: 0), w),
+            (CGPoint(x: rect.minX, y: rect.maxY - r), CGVector(dx: 0, dy: -1), h),
+        ]
+        let corners: [(CGPoint, CGFloat)] = [
+            (CGPoint(x: rect.maxX - r, y: rect.minY + r), -.pi / 2),
+            (CGPoint(x: rect.maxX - r, y: rect.maxY - r), 0),
+            (CGPoint(x: rect.minX + r, y: rect.maxY - r), .pi / 2),
+            (CGPoint(x: rect.minX + r, y: rect.minY + r), .pi),
+        ]
+        for i in 0..<4 {
+            let (start, dir, len) = sides[i]
+            if s <= len {
+                // Inward is the direction of travel turned a quarter clockwise.
+                return CGPoint(x: start.x + dir.dx * s - dir.dy * inward, y: start.y + dir.dy * s + dir.dx * inward)
+            }
+            s -= len
+            if s <= arc || i == 3 {
+                let (c, a0) = corners[i]
+                let a = a0 + min(s, arc) / r
+                let rr = r - inward
+                return CGPoint(x: c.x + rr * cos(a), y: c.y + rr * sin(a))
+            }
+            s -= arc
+        }
+        return rect.origin
     }
 }
 

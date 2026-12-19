@@ -21,6 +21,9 @@ struct RoutinesView: View {
                 filters.clayRow(top: 7, bottom: 7, horizontal: 0)
                 ForEach(shown) { r in
                     RoutineRow(routine: r).routineTile()
+                        .askingToDelete(deleting?.id == r.id, "Delete \(r.name)?",
+                                        cancel: { deleting = nil },
+                                        delete: { store.delete(routine: r.id); SyncService.shared.soon(); deleting = nil })
                         .clayRow()
                         .deletable { deleting = r }
                 }
@@ -33,7 +36,6 @@ struct RoutinesView: View {
                 }
             }
             .clayList()
-            .confirmDeleting(routine: $deleting, store: store)
             .refreshable { await sync.sync() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { id in RoutineView(routineID: id) }
@@ -61,7 +63,7 @@ struct RoutinesView: View {
             HStack(spacing: 8) {
                 chip(.all, "All", count: store.routines.count, color: nil)
                 ForEach(store.livePacks) { p in
-                    chip(.pack(p.id), p.name, count: store.routines.filter { $0.packID == p.id }.count, color: Color(hexString: p.color) ?? Theme.secondary)
+                    chip(.pack(p.id), p.name, count: store.routines.filter { $0.packID == p.id }.count, color: PackColors.color(p.color) ?? Theme.secondary)
                 }
                 let loose = store.routines.filter(isLoose).count
                 if loose > 0 { chip(.none, "No pack", count: loose, color: Theme.restingRidge) }
@@ -143,7 +145,7 @@ struct HeroCard: View {
                 } label: {
                     Label("Play", systemImage: "play.fill").lineLimit(1).fixedSize()
                 }
-                .buttonStyle(GoldButtonStyle())
+                .buttonStyle(AccentButtonStyle())
                 .accessibilityLabel("Play \(routine.name)")
             }
         }
@@ -167,15 +169,15 @@ struct RoutineRow: View {
                         HStack(spacing: 6) {
                             Text(routine.name).font(Theme.body(16, .bold, relativeTo: .headline)).lineLimit(1)
                             if routine.widgetPinned {
-                                Image(systemName: "pin.fill").font(.system(size: 11)).foregroundStyle(Theme.lightGold)
+                                Image(systemName: "pin.fill").font(.system(size: 11)).foregroundStyle(Theme.lightAccent)
                                     .accessibilityLabel("In the widget")
                             }
                             if routine.origin == "claude" {
                                 Text("Claude")
                                     .font(Theme.body(10, .heavy, relativeTo: .caption2))
-                                    .foregroundStyle(Theme.lightGold)
+                                    .foregroundStyle(Theme.lightAccent)
                                     .padding(.horizontal, 5).padding(.vertical, 1)
-                                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.goldBorder))
+                                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.accentBorder))
                                     .accessibilityLabel("Made by Claude")
                             }
                         }
@@ -200,7 +202,7 @@ struct RoutineRow: View {
             } label: {
                 Image(systemName: "play.fill")
                     .font(.system(size: 16))
-                    .foregroundStyle(Theme.lightGold)
+                    .foregroundStyle(Theme.lightAccent)
                     .frame(width: 44, height: 44)
                     .overlay(Circle().strokeBorder(Theme.controlBorder, lineWidth: 1.5))
             }
@@ -211,7 +213,7 @@ struct RoutineRow: View {
     }
 
     private var pack: Pack? { routine.packID.flatMap { store.packs[$0] }.flatMap { $0.deletedAt == nil ? $0 : nil } }
-    private var packColor: Color { Color(hexString: pack?.color) ?? Theme.restingRidge }
+    private var packColor: Color { PackColors.color(pack?.color) ?? Theme.restingRidge }
 
     private var meta: String {
         var parts = ["\(Estimate.label(store.seconds(routine)))", "\(routine.steps.count) exercises"]

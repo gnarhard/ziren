@@ -6,7 +6,7 @@ struct RoutineView: View {
     @Environment(\.dismiss) private var dismiss
     var routineID: String
     @State private var adding = false
-    @State private var confirmDelete = false
+    @FocusState private var editingDescription: Bool
 
     static let kindNames = ["quick": "Quick", "giggable": "Giggable", "full": "Full", "custom": "Custom"]
 
@@ -14,7 +14,14 @@ struct RoutineView: View {
         if let routine = store.routine(routineID) {
             content(routine)
         } else {
-            ContentUnavailableView("Deleted", systemImage: "trash", description: Text("This warm-up was deleted."))
+            VStack(spacing: 12) {
+                Image(systemName: "trash").font(.system(size: 40, weight: .light))
+                Text("Deleted").font(Theme.title(34))
+                Text("This warm-up was deleted.").font(Theme.body(15)).foregroundStyle(Theme.groundSecondary)
+            }
+            .foregroundStyle(Theme.onGround)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.background)
         }
     }
 
@@ -65,13 +72,17 @@ struct RoutineView: View {
                 VStack(spacing: 12) {
                     Button { adding = true } label: { Label("Add exercise", systemImage: "plus") }
                         .buttonStyle(DashedButtonStyle())
-                    Button("Delete warm-up", role: .destructive) { confirmDelete = true }
-                        .buttonStyle(DestructiveButtonStyle())
+                    ConfirmingDeleteButton(title: "Delete warm-up", question: "Delete \(routine.name)?") {
+                        store.delete(routine: routine.id)
+                        SyncService.shared.soon()
+                        dismiss()
+                    }
                 }
                 .padding(.top, 14)
             }
             .listRowSeparator(.hidden)
         }
+        .scrollDismissesKeyboard(.interactively)
         .scrollContentBackground(.hidden)
         .background(Theme.background)
         .navigationTitle(routine.name)
@@ -80,6 +91,13 @@ struct RoutineView: View {
         .toolbar {
             // The name is edited in the header, so the bar stays empty.
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
+            // Return adds a line in the description, so it needs its own way out.
+            ToolbarItemGroup(placement: .keyboard) {
+                if editingDescription {
+                    Spacer()
+                    Button("Done") { editingDescription = false }.fontWeight(.semibold)
+                }
+            }
         }
         .sheet(isPresented: $adding) {
             ExercisePicker { e in
@@ -88,13 +106,6 @@ struct RoutineView: View {
                 save(r)
             }
             .noTabBarMargin()
-        }
-        .confirmationDialog("Delete \(routine.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                store.delete(routine: routine.id)
-                SyncService.shared.soon()
-                dismiss()
-            }
         }
     }
 
@@ -113,7 +124,7 @@ struct RoutineView: View {
                 Label("Play · \(Estimate.label(store.seconds(routine)))", systemImage: "play.fill")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(GoldButtonStyle(radius: 14, height: 52))
+            .buttonStyle(AccentButtonStyle(radius: 14, height: 52))
             .disabled(routine.steps.isEmpty)
         }
         .card(radius: 18)
@@ -133,6 +144,7 @@ struct RoutineView: View {
                 .font(Theme.body(15))
                 .foregroundStyle(Theme.groundSecondary)
                 .lineLimit(2...4)
+                .focused($editingDescription)
                 .accessibilityLabel("Description")
                 .padding(.bottom, 4)
                 .overlay(alignment: .bottom) { DashedLine() }
@@ -166,7 +178,7 @@ struct RoutineView: View {
     }
 
     private func packColor(_ r: Routine) -> Color {
-        Color(hexString: r.packID.flatMap { store.packs[$0] }?.color) ?? Theme.restingRidge
+        PackColors.color(r.packID.flatMap { store.packs[$0] }?.color) ?? Theme.restingRidge
     }
 
     /// Edits keep what was typed; what's saved is trimmed and cut to 280.
@@ -265,7 +277,7 @@ struct Chip: View {
         .foregroundStyle(on ? Theme.ink : Theme.text)
         .padding(.horizontal, 12)
         .frame(minHeight: 36)
-        .background(on ? Theme.gold : Theme.control, in: Capsule())
+        .background(on ? Theme.accent : Theme.control, in: Capsule())
         .overlay(Capsule().strokeBorder(on ? Theme.ink : Theme.border, lineWidth: on ? 1.5 : 1))
         .frame(minHeight: 44)
         .contentShape(Rectangle())
@@ -355,7 +367,7 @@ struct ExercisePicker: View {
                                             Text(detail(e)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
                                         }
                                         Spacer(minLength: 0)
-                                        Image(systemName: "plus.circle").font(.system(size: 20)).foregroundStyle(Theme.lightGold)
+                                        Image(systemName: "plus.circle").font(.system(size: 20)).foregroundStyle(Theme.lightAccent)
                                     }
                                     .padding(.vertical, 4)
                                     .frame(maxWidth: .infinity, alignment: .leading)

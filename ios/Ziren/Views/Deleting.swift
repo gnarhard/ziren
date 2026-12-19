@@ -74,32 +74,101 @@ extension LibraryStore {
         return DeletedPack(pack: pack, routineIDs: moved.map(\.id))
     }
 
-    /// "Delete Scales? It will also come out of Quick, Full."
-    func deleteExerciseMessage(_ e: Exercise) -> String {
+    /// "It will also come out of Quick, Full.", or nil if no routine uses it.
+    func deleteExerciseDetail(_ e: Exercise) -> String? {
         let users = routines(using: e.id).map(\.name)
-        return users.isEmpty ? "Delete \(e.name)?" : "Delete \(e.name)? It will also come out of \(users.joined(separator: ", "))."
+        return users.isEmpty ? nil : "It will also come out of \(users.joined(separator: ", "))."
     }
 }
 
+// Deleting asks in place: the question opens where the button or row was,
+// never in a dialog floating over the screen.
+
 extension View {
-    /// Asks before deleting the routine in `item`, then deletes it.
-    func confirmDeleting(routine item: Binding<Routine?>, store: LibraryStore) -> some View {
-        confirmationDialog(item.wrappedValue.map { "Delete \($0.name)?" } ?? "",
-                           isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } }),
-                           titleVisibility: .visible, presenting: item.wrappedValue) { r in
-            Button("Delete", role: .destructive) {
-                store.delete(routine: r.id)
-                SyncService.shared.soon()
+    /// Covers a row with the delete question while `asking` is true, so it
+    /// keeps the row's place and shape.
+    func askingToDelete(_ asking: Bool, _ question: String, detail: String? = nil, confirm: String = "Delete",
+                        radius: CGFloat = 14, cancel: @escaping () -> Void, delete: @escaping () -> Void) -> some View {
+        overlay {
+            if asking {
+                DeleteQuestion(question: question, detail: detail, confirm: confirm, cancel: cancel, delete: delete)
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: radius))
+                    .overlay(RoundedRectangle(cornerRadius: max(0, radius - 4)).strokeBorder(Theme.coralBorder).padding(4).allowsHitTesting(false))
+                    .contentShape(RoundedRectangle(cornerRadius: radius))
+                    .transition(.opacity)
             }
         }
+        .animation(.snappy(duration: 0.2), value: asking)
     }
+}
 
-    /// Asks before deleting the exercise in `item`, then deletes it.
-    func confirmDeleting(exercise item: Binding<Exercise?>, store: LibraryStore) -> some View {
-        confirmationDialog(item.wrappedValue.map { store.deleteExerciseMessage($0) } ?? "",
-                           isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } }),
-                           titleVisibility: .visible, presenting: item.wrappedValue) { e in
-            Button("Delete", role: .destructive) { store.deleteExercise(e.id) }
+/// The question, on a black figure: what goes, then Cancel and Delete.
+struct DeleteQuestion: View {
+    var question: String
+    var detail: String?
+    var confirm = "Delete"
+    var cancel: () -> Void
+    var delete: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(question).font(Theme.body(15, .bold)).foregroundStyle(Theme.text).lineLimit(1)
+                if let detail {
+                    Text(detail).font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                        .lineLimit(2).minimumScaleFactor(0.8)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Cancel", action: cancel).buttonStyle(QuietButtonStyle())
+            Button(confirm, role: .destructive, action: delete).buttonStyle(DeleteChipStyle())
         }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// The red button that confirms a delete.
+struct DeleteChipStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Theme.body(14, .heavy))
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(Theme.deleteRed.opacity(configuration.isPressed ? 0.75 : 1), in: RoundedRectangle(cornerRadius: 13))
+            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(Theme.ink, lineWidth: 2))
+            .contentShape(RoundedRectangle(cornerRadius: 13))
+    }
+}
+
+/// A screen's big delete button. The first tap turns it into the question,
+/// in the same place; only the second deletes.
+struct ConfirmingDeleteButton: View {
+    var title: String
+    var question: String
+    var detail: String?
+    var confirm = "Delete"
+    var action: () -> Void
+    @State private var asking = false
+
+    var body: some View {
+        Group {
+            if asking {
+                DeleteQuestion(question: question, detail: detail, confirm: confirm,
+                               cancel: { asking = false }, delete: action)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: 52)
+                    .background(Theme.coralBackground, in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.coralBorder))
+                    .transition(.opacity)
+            } else {
+                Button(title, role: .destructive) { asking = true }
+                    .buttonStyle(DestructiveButtonStyle())
+            }
+        }
+        .animation(.snappy(duration: 0.2), value: asking)
     }
 }
