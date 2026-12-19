@@ -9,12 +9,25 @@ nonisolated struct Rendered: Sendable {
 /// Where the parts of a rendered step fall, in seconds from its start.
 nonisolated struct StepTiming: Equatable, Sendable {
     var cueSeconds: Double
-    /// When each pass of the exercise starts.
+    /// The instructions read aloud, after the cue; 0 when they aren't.
+    var readAloudSeconds: Double = 0
+    /// When the media starts in each pass; empty when the step plays none.
+    var mediaStarts: [Double] = []
+    var mediaSeconds: Double = 0
+    /// When each pass of the pattern starts; empty when there is no pattern.
     var passStarts: [Double]
     /// How long one pass's notes last, leaving out the instrument's tail.
     var passSeconds: Double
     var seconds: Double
     var expansion: Expansion?
+    /// A text-only step: the player waits on it once its sound ends.
+    var holds = false
+
+    /// Seconds into the media at a time in the step, or nil outside it.
+    func mediaTime(at t: Double) -> Double? {
+        guard let s = mediaStarts.last(where: { $0 <= t }), t < s + mediaSeconds else { return nil }
+        return t - s
+    }
 
     /// When each key of each pass starts, in order.
     var keyTimes: [Double] {

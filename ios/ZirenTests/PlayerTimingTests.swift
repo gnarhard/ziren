@@ -21,7 +21,7 @@ import Testing
         let pass = [Float](repeating: 0.2, count: Int(rate * 4))
         var step = Step(exerciseID: "e", repeatCount: 2, restSeconds: 3)
         step.tempoBPM = nil
-        let r = Player.layout(cue: cue, pass: pass, step: step, expansion: x)
+        let r = Player.layout(cue: cue, readAloud: [], media: nil, pass: pass, step: step, expansion: x, holds: false)
         #expect(abs(r.timing.cueSeconds - 1.5) < 1e-6)
         #expect(r.timing.passStarts.count == 2)
         #expect(abs(r.timing.passStarts[0] - 1.9) < 1e-4)
@@ -30,11 +30,51 @@ import Testing
         #expect(r.samples.count == Int((r.timing.seconds * rate).rounded()))
     }
 
+    private func secs(_ s: Double) -> [Float] { [Float](repeating: 0.1, count: Int((s * Synth.sampleRate).rounded())) }
+
+    @Test func layoutOrder() throws {
+        let x = try pattern.expand()
+        var step = Step(exerciseID: "e", repeatCount: 2, restSeconds: 5)
+        step.tempoBPM = nil
+        let r = Player.layout(cue: secs(1), readAloud: secs(2), media: secs(3), pass: secs(4), step: step, expansion: x, holds: false)
+        let t = r.timing
+        #expect(abs(t.readAloudSeconds - 2) < 1e-4)
+        #expect(t.mediaStarts.count == 2 && t.passStarts.count == 2)
+        #expect(abs(t.mediaStarts[0] - 3.8) < 1e-4 && abs(t.mediaStarts[1] - 12.0) < 1e-4)
+        #expect(abs(t.passStarts[0] - 7.4) < 1e-4 && abs(t.passStarts[1] - 15.6) < 1e-4)
+        #expect(abs(t.mediaSeconds - 3) < 1e-4)
+        #expect(abs(t.seconds - 25.2) < 1e-4)
+        #expect(!t.holds)
+    }
+
+    @Test func textOnlyLayout() {
+        let r = Player.layout(cue: secs(1), readAloud: secs(2), media: nil, pass: [], step: Step(exerciseID: "e"), expansion: nil, holds: true)
+        #expect(r.timing.holds)
+        #expect(r.timing.passStarts.isEmpty && r.timing.mediaStarts.isEmpty)
+        #expect(abs(r.timing.seconds - 4.0) < 1e-4)
+    }
+
+    @Test func missingMediaIsSkipped() throws {
+        let x = try pattern.expand()
+        let step = Step(exerciseID: "e", repeatCount: 1, restSeconds: 0)
+        let a = Player.layout(cue: secs(1), readAloud: [], media: nil, pass: secs(4), step: step, expansion: x, holds: false)
+        #expect(a.timing.mediaStarts.isEmpty)
+        #expect(abs(a.timing.passStarts[0] - 1.4) < 1e-4)
+        #expect(abs(a.timing.seconds - (1 + 0.4 + 4 + 0.6)) < 1e-4)
+    }
+
+    @Test func holdOnLastStepWaitsForNext() {
+        #expect(Player.afterFinish(index: 2, count: 3, holds: true) == .hold)
+        #expect(Player.afterFinish(index: 2, count: 3, holds: false) == .stop)
+        #expect(Player.afterFinish(index: 0, count: 3, holds: true) == .hold)
+        #expect(Player.afterFinish(index: 0, count: 3, holds: false) == .continue)
+    }
+
     @Test func positionAtTimes() throws {
         let x = try pattern.expand()
         let rate = Synth.sampleRate
-        let r = Player.layout(cue: [Float](repeating: 0, count: Int(rate)), pass: [Float](repeating: 0, count: Int(rate * 4)),
-                              step: Step(exerciseID: "e", repeatCount: 1, restSeconds: 0), expansion: x)
+        let r = Player.layout(cue: [Float](repeating: 0, count: Int(rate)), readAloud: [], media: nil, pass: [Float](repeating: 0, count: Int(rate * 4)),
+                              step: Step(exerciseID: "e", repeatCount: 1, restSeconds: 0), expansion: x, holds: false)
         let t0 = r.timing.passStarts[0]
         // In the cue: no pass yet.
         let cue = try #require(r.timing.position(at: 0.5))
@@ -56,8 +96,8 @@ import Testing
     @Test func keyTimesCoverEveryPass() throws {
         let x = try pattern.expand()
         let rate = Synth.sampleRate
-        let r = Player.layout(cue: [Float](repeating: 0, count: Int(rate)), pass: [Float](repeating: 0, count: Int(rate * 4)),
-                              step: Step(exerciseID: "e", repeatCount: 2, restSeconds: 0), expansion: x)
+        let r = Player.layout(cue: [Float](repeating: 0, count: Int(rate)), readAloud: [], media: nil, pass: [Float](repeating: 0, count: Int(rate * 4)),
+                              step: Step(exerciseID: "e", repeatCount: 2, restSeconds: 0), expansion: x, holds: false)
         let p = r.timing.passStarts
         // Keys start 0, 2.5 and 5 beats in: 0, 1.25 and 2.5 s at 120 bpm.
         let want = [p[0], p[0] + 1.25, p[0] + 2.5, p[1], p[1] + 1.25, p[1] + 2.5]

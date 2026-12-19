@@ -25,9 +25,15 @@ final class Player {
     private(set) var stepSeconds = 0.0
     /// Where the parts of the playing step fall, once it has been rendered.
     private(set) var timing: StepTiming?
+    /// A text-only step has played its sound and waits for Next.
+    private(set) var isHolding = false
     var errorMessage: String?
 
     var current: Item? { items.indices.contains(index) ? items[index] : nil }
+    /// The playing step has media that isn't on this phone yet, so it plays without it.
+    var mediaMissing: Bool { current?.exercise.media.map { !MediaStore.has($0) } ?? false }
+    /// Seconds into the playing step's media, or nil outside it.
+    func mediaTime() -> Double? { timing?.mediaTime(at: playhead()) }
     var isActive: Bool { routine != nil }
 
     @ObservationIgnored private let engine = AVAudioEngine()
@@ -133,7 +139,10 @@ final class Player {
                 countIn: nil, prelude: nil, preludeBeats: nil, restBeats: nil, gate: nil)
     }
 
-    func togglePlayPause() { isPlaying ? pause() : resume() }
+    func togglePlayPause() {
+        if isHolding { next(); return }
+        isPlaying ? pause() : resume()
+    }
 
     func pause() {
         guard isActive, isPlaying else { return }
@@ -144,6 +153,8 @@ final class Player {
     }
 
     func resume() {
+        // Play on a held step (the lock screen, AirPods) means done: move on.
+        if isHolding { next(); return }
         guard isActive, !isPlaying else { return }
         do {
             try activateSession()
@@ -160,6 +171,7 @@ final class Player {
 
     func next() {
         guard isActive else { return }
+        isHolding = false
         if index + 1 < items.count { try? jump(to: index + 1) } else { stop() }
     }
 
@@ -198,6 +210,7 @@ final class Player {
         elapsed = 0
         isPlaying = false
         isPreparing = false
+        isHolding = false
         queue = []
         rendered = [:]
         timing = nil
@@ -259,6 +272,7 @@ final class Player {
     /// With `playing` false it is queued and waits for resume.
     private func jump(to i: Int, at seconds: Double = 0, playing: Bool = true) throws {
         generation += 1
+        isHolding = false
         node.stop()
         queue = []
         index = i
@@ -280,9 +294,11 @@ final class Player {
         scheduleAhead()
     }
 
-    /// Keep the playing step and one more queued.
+    /// Keep the playing step and one more queued, but nothing after a
+    /// text-only step: that waits for Next.
     private func scheduleAhead() {
         guard !scheduling, nextToSchedule < items.count, nextToSchedule <= index + 1 else { return }
+        if nextToSchedule > index, items[index].exercise.isTextOnly { return }
         let i = nextToSchedule
         if let r = rendered[i] {
             enqueue(i, r.buffer, r.timing)
@@ -345,43 +361,90 @@ final class Player {
 
     private func finished(_ i: Int, _ gen: Int) {
         guard gen == generation else { return }
-        if i >= items.count - 1 {
-            stop()
-            return
+        // A preview from the editor just ends.
+        let holds = routine?.id != "preview" && items.indices.contains(i) && items[i].exercise.isTextOnly
+        switch Self.afterFinish(index: i, count: items.count, holds: holds) {
+        case .stop: stop()
+        case .continue: scheduleAhead()
+        case .hold:
+            // The step's sound is done; wait here until the singer moves on.
+            index = i
+            elapsed = stepSeconds
+            isHolding = true
+            isPlaying = false
+            node.pause()
+            stopTicker()
+            updateNowPlaying()
         }
-        scheduleAhead()
     }
 
-    /// One step: cue, a breath, the exercise repeat_count times, then the rest.
+    /// One step: cue, the instructions read aloud, the media and pattern
+    /// repeat_count times, then the rest. Media not on the phone is left out.
     nonisolated static func render(_ item: Item, settings: Settings) async -> Rendered {
-        let silent = item.exercise.cue.text.trimmingCharacters(in: .whitespaces).isEmpty && item.exercise.cue.audioSHA256 == nil
-        let cue = silent ? [] : await Cues.samples(for: item.exercise.cue, settings: settings)
-        let pattern = item.exercise.pattern?.withOverrides(item.step)
-        let instrument = item.exercise.instrumentID
+        let e = item.exercise
+        let silent = e.cue.text.trimmingCharacters(in: .whitespaces).isEmpty && e.cue.audioSHA256 == nil
+        let cue = silent ? [] : await Cues.samples(for: e.cue, settings: settings)
+        let readAloud: [Float] = if let i = e.instructions, i.readAloud, !i.text.isEmpty {
+            Cues.limited(await Cues.spoken(i.text, settings: settings))
+        } else { [] }
+        let media = e.media.flatMap { MediaStore.samples($0) }.map(Cues.limited)
+        let pattern = e.pattern?.withOverrides(item.step)
         let x = try? pattern?.expand()
-        let pass: [Float] = if let x { await Sound.render(x, instrument: instrument) } else { [] }
-        return layout(cue: cue, pass: pass, step: item.step, expansion: x)
+        let pass: [Float] = if let x { await Sound.render(x, instrument: e.instrumentID) } else { [] }
+        return layout(cue: cue, readAloud: readAloud, media: media, pass: pass, step: item.step, expansion: x, holds: e.isTextOnly)
     }
 
-    /// Lays a step out: cue, 0.4 s of silence, then each pass with 0.6 s
-    /// between them, then the step's rest and 0.6 s more. Returns the samples
-    /// and where each part starts.
-    nonisolated static func layout(cue: [Float], pass: [Float], step: Step, expansion: Expansion?) -> Rendered {
+    /// Lays a step out: cue and 0.4 s; the instructions read aloud and 0.4 s;
+    /// then each pass (media, 0.6 s, pattern) with 0.6 s between passes;
+    /// then the step's rest and 0.6 s more. Returns the samples and where
+    /// each part starts.
+    nonisolated static func layout(cue: [Float], readAloud: [Float], media: [Float]?, pass: [Float], step: Step,
+                                   expansion: Expansion?, holds: Bool) -> Rendered {
         let rate = Synth.sampleRate
+        let now = { (out: [Float]) in Double(out.count) / rate }
         var out = cue
         out += Synth.silence(0.4)
-        var starts: [Double] = []
-        for r in 0..<step.repeats {
-            if r > 0 { out += Synth.silence(0.6) }
-            starts.append(Double(out.count) / rate)
-            out += pass
+        var readAloudSeconds = 0.0
+        if !readAloud.isEmpty {
+            out += readAloud
+            readAloudSeconds = Double(readAloud.count) / rate
+            out += Synth.silence(0.4)
+        }
+        var mediaStarts: [Double] = [], passStarts: [Double] = []
+        let hasMedia = !(media ?? []).isEmpty, hasPass = !pass.isEmpty
+        if hasMedia || hasPass {
+            for r in 0..<step.repeats {
+                if r > 0 { out += Synth.silence(0.6) }
+                if let media, hasMedia {
+                    mediaStarts.append(now(out))
+                    out += media
+                    if hasPass { out += Synth.silence(0.6) }
+                }
+                if hasPass {
+                    passStarts.append(now(out))
+                    out += pass
+                }
+            }
+        } else if !readAloud.isEmpty {
+            out.removeLast(Int(0.4 * rate)) // no body follows the reading
         }
         out += Synth.silence(step.restSeconds ?? 0)
         out += Synth.silence(0.6)
-        let timing = StepTiming(cueSeconds: Double(cue.count) / rate, passStarts: starts,
-                                passSeconds: expansion?.seconds ?? 0, seconds: Double(out.count) / rate,
-                                expansion: expansion)
+        let timing = StepTiming(cueSeconds: Double(cue.count) / rate, readAloudSeconds: readAloudSeconds,
+                                mediaStarts: mediaStarts, mediaSeconds: hasMedia ? Double(media?.count ?? 0) / rate : 0,
+                                passStarts: passStarts, passSeconds: hasPass ? (expansion?.seconds ?? 0) : 0,
+                                seconds: now(out), expansion: hasPass ? expansion : nil, holds: holds)
         return Rendered(samples: out, timing: timing)
+    }
+
+    nonisolated enum FinishAction: Equatable { case stop, hold, `continue` }
+
+    /// What happens when step `index` of `count` has played out: a
+    /// text-only step waits for Next, the last step ends the routine, any
+    /// other runs on into the one queued behind it.
+    nonisolated static func afterFinish(index: Int, count: Int, holds: Bool) -> FinishAction {
+        if holds { return .hold }
+        return index >= count - 1 ? .stop : .continue
     }
 
     nonisolated static func buffer(_ samples: [Float]) -> AVAudioPCMBuffer? {
@@ -451,7 +514,7 @@ final class Player {
     private func updateNowPlaying() {
         guard let routine, let item = current else { return }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [
-            MPMediaItemPropertyTitle: item.exercise.name,
+            MPMediaItemPropertyTitle: isHolding ? "Tap next when you're done." : item.exercise.name,
             MPMediaItemPropertyArtist: routine.name,
             MPMediaItemPropertyAlbumTitle: "Step \(index + 1) of \(items.count)",
             MPMediaItemPropertyPlaybackDuration: stepSeconds,
