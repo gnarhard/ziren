@@ -273,9 +273,9 @@ One commit across `contract/`, `web/` and `ios/`.
 - [ ] **Step 1: Write the failing tests** (pure `layout` with fake sample arrays at `Synth.sampleRate`):
   - `layoutOrder`: cue 1 s, read-aloud 2 s, media 3 s, pattern pass 4 s, repeats 2, rest 5:
     - `readAloud` starts at 1.4.
-    - `mediaStarts == [3.8, 11.4]`, from 1 + 0.4 + 2 + 0.4 = 3.8, then 3.8 + 3 + 0.6 + 4 = 11.4 after 0.6.
-    - `passStarts == [7.4, 15.0]`.
-    - Total is 15.0 + 4 + 5 + 0.6 = 24.6.
+    - `mediaStarts == [3.8, 12.0]`, from 1 + 0.4 + 2 + 0.4 = 3.8, then 3.8 + 3 + 0.6 + 4 + 0.6 = 12.0.
+    - `passStarts == [7.4, 15.6]`.
+    - Total is 15.6 + 4 + 5 + 0.6 = 25.2.
   - `textOnlyLayout`: cue 1 s, read-aloud 2 s, no media or pass. `holds == true`, `passStarts` and `mediaStarts` are empty, and total is 1 + 0.4 + 2 + 0.6 = 4.0, with no 0.4 after an empty body.
   - `missingMediaIsSkipped`: media nil with a pattern gives the same timing as the pattern-only layout with read-aloud empty.
   - `holdOnLastStepWaitsForNext`: drive `Player` through a seam. Make `finished(_:_:)` decide through a pure `nonisolated static func afterFinish(index: Int, count: Int, holds: Bool) -> FinishAction` with `enum FinishAction { case stop, hold, continue }`:
