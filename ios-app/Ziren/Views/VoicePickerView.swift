@@ -58,7 +58,7 @@ struct VoicePickerView: View {
                     if let detail { Text(detail).font(.caption).foregroundStyle(Color.secondary) }
                 }
                 Spacer()
-                if selected { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.ziren) }
+                if selected { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.gold) }
             }
             .contentShape(Rectangle())
         }

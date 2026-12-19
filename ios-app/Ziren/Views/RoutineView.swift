@@ -210,10 +210,10 @@ struct Chip: View {
             if menu { Image(systemName: "chevron.down").imageScale(.small).font(.caption2.weight(.semibold)) }
         }
         .font(.footnote)
-        .foregroundStyle(on ? Color.ziren : Color.secondary)
+        .foregroundStyle(on ? Theme.gold : Color.secondary)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(Capsule().fill(on ? Color.ziren.opacity(0.15) : Color(.tertiarySystemFill)))
+        .background(Capsule().fill(on ? Theme.gold.opacity(0.15) : Color(.tertiarySystemFill)))
     }
 }
 

@@ -11,6 +11,7 @@ struct ZirenApp: App {
 
     init() {
         ZirenShortcuts.updateAppShortcutParameters()
+        Theme.applyAppearance()
     }
 
     var body: some Scene {
@@ -20,7 +21,8 @@ struct ZirenApp: App {
                 .environment(player)
                 .environment(sync)
                 .environment(api)
-                .tint(.ziren)
+                .tint(Theme.gold)
+                .preferredColorScheme(.dark)
                 .onOpenURL { url in handle(url) }
                 #if DEBUG
                 .task { await debugLaunch() }
@@ -53,10 +55,6 @@ struct ZirenApp: App {
               let r = store.routine(id) else { return }
         Task { try? await player.start(r) }
     }
-}
-
-extension Color {
-    static let ziren = Color(red: 0xE0 / 255, green: 0x45 / 255, blue: 0x7B / 255)
 }
 
 /// Phrases Siri knows without setup.

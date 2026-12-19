@@ -88,7 +88,7 @@ struct RoutineRow: View {
                 } label: {
                     Image(systemName: "play.circle.fill")
                         .font(.system(size: 36))
-                        .foregroundStyle(Color.ziren)
+                        .foregroundStyle(Theme.gold)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Play \(routine.name)")
