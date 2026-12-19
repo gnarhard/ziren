@@ -4,7 +4,7 @@ import SwiftUI
 /// whether Greek key bands run above and below it.
 struct FriezeStyle {
     var pad: Double = 12
-    /// Room kept clear above the tallest figure, for the siren to stand in.
+    /// Room kept clear above the tallest figure, for the playhead's dot.
     var head: Double = 0
     /// How far above the ground the lowest note sits.
     var plinth: Double = 14
@@ -28,9 +28,9 @@ struct FriezeStyle {
         var lo: Double
     }
 
-    static let player = FriezeStyle(pad: 12, head: 24, plinth: 16, borders: true)
-    static let overview = FriezeStyle(pad: 12, head: 24, plinth: 16, borders: true)
-    /// A routine's steps, where no siren walks.
+    static let player = FriezeStyle(pad: 12, head: 8, plinth: 16, borders: true)
+    static let overview = FriezeStyle(pad: 12, head: 8, plinth: 16, borders: true)
+    /// A routine's steps, where nothing plays.
     static let routine = FriezeStyle(pad: 10, head: 4, plinth: 12, borders: true)
     static let thumbnail = FriezeStyle(pad: 5, plinth: 4, incision: 0.5, groundLine: 1)
     static let hero = FriezeStyle(pad: 9, plinth: 10, incision: 0.8, groundLine: 1.4)
@@ -64,10 +64,6 @@ struct FriezeCanvas: View {
     var style: FriezeStyle
     var current: Int?
     var playhead: Playhead?
-    /// The siren walks at the playhead; she bobs while it plays.
-    var showSiren = false
-    var bobbing = false
-    var time: Double = 0
     /// A highlighted stretch of the current figure, in beats: the selected note.
     var highlight: ClosedRange<Double>?
     /// The singer's range, to mark the notes outside it.
@@ -86,14 +82,9 @@ struct FriezeCanvas: View {
             guard let playhead, figures.indices.contains(playhead.figure) else { return }
             let c = figures[playhead.figure].contour
             let p = l.point(playhead.figure, beat: min(max(0, playhead.beat), c.beats))
-            if showSiren {
-                let bob = bobbing ? sin(time * 7) * 0.8 : 0
-                Siren.draw(in: &ctx, at: CGPoint(x: p.x, y: p.y + bob), singing: bobbing && Int(time * 3) % 2 == 0, onGlaze: style.onGlaze)
-            } else {
-                let dot = Path(ellipseIn: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8))
-                ctx.fill(dot, with: .color(style.onGlaze ? Theme.lightGold : Theme.ink))
-                if !style.onGlaze { ctx.stroke(dot, with: .color(Theme.siren), lineWidth: 1.5) }
-            }
+            let dot = Path(ellipseIn: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8))
+            ctx.fill(dot, with: .color(style.onGlaze ? Theme.lightGold : Theme.ink))
+            if !style.onGlaze { ctx.stroke(dot, with: .color(Theme.siren), lineWidth: 1.5) }
         }
     }
 }
@@ -166,115 +157,9 @@ extension FriezeCanvas {
     }
 }
 
-/// The siren who walks the frieze: the archaic half-bird woman of
-/// black-figure vases, standing on the figure being sung and facing the way
-/// the frieze runs. On the clay she is a black figure incised in clay; on
-/// the glaze she is added white. Drawn from a 120 by 100 figure whose feet rest at (78, 91),
-/// about 19 points tall.
-enum Siren {
-    static let scale: CGFloat = 0.22
-
-    static func draw(in ctx: inout GraphicsContext, at p: CGPoint, singing: Bool, onGlaze: Bool = false) {
-        var outer = ctx
-        outer.translateBy(x: p.x, y: p.y - 1.3)
-        var g = outer
-        g.scaleBy(x: scale, y: scale)
-        g.translateBy(x: -78, y: -91)
-        let white = GraphicsContext.Shading.color(onGlaze ? Theme.siren : Theme.ink)
-        for part in [tail, body, hair, head] { g.fill(part, with: white) }
-        g.stroke(legs, with: white, style: StrokeStyle(lineWidth: 4.4, lineCap: .round, lineJoin: .round))
-        g.stroke(feet, with: white, style: StrokeStyle(lineWidth: 3.8, lineCap: .round))
-        // Incised in the ground's colour: wing bands, breast, the fillet in her hair.
-        g.stroke(incise, with: .color(onGlaze ? Theme.ridge : Theme.background), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-        // Song: two arcs at her mouth, the far one only every other beat.
-        let song = GraphicsContext.Shading.color(onGlaze ? Theme.lightGold : Theme.ink)
-        var near = Path()
-        near.addArc(center: CGPoint(x: 6.306, y: -14.5), radius: 2.4, startAngle: .degrees(-45.1), endAngle: .degrees(45.1), clockwise: false)
-        outer.stroke(near, with: song, style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
-        if singing {
-            var far = Path()
-            far.addArc(center: CGPoint(x: 7.078, y: -14.5), radius: 4.4, startAngle: .degrees(-44.8), endAngle: .degrees(44.8), clockwise: false)
-            outer.stroke(far, with: song, style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
-        }
-    }
-
-    static let tail = Path { p in
-        p.move(to: sirenPoint(52, 57))
-        p.addLine(to: sirenPoint(22, 59))
-        p.addQuadCurve(to: sirenPoint(15.5, 63.5), control: sirenPoint(14, 59.5))
-        p.addQuadCurve(to: sirenPoint(16.5, 68.5), control: sirenPoint(11.5, 66.5))
-        p.addQuadCurve(to: sirenPoint(19.5, 73.5), control: sirenPoint(14, 72.5))
-        p.addQuadCurve(to: sirenPoint(24.5, 76.5), control: sirenPoint(18.5, 77.5))
-        p.addLine(to: sirenPoint(54, 67))
-        p.closeSubpath()
-    }
-    static let body = Path { p in
-        p.move(to: sirenPoint(86, 34))
-        p.addCurve(to: sirenPoint(98, 56), control1: sirenPoint(98, 37), control2: sirenPoint(103, 47))
-        p.addCurve(to: sirenPoint(78, 65), control1: sirenPoint(94, 62), control2: sirenPoint(87, 65))
-        p.addLine(to: sirenPoint(48, 64))
-        p.addCurve(to: sirenPoint(5, 25), control1: sirenPoint(34, 60), control2: sirenPoint(18, 44))
-        p.addCurve(to: sirenPoint(68, 37), control1: sirenPoint(26, 32), control2: sirenPoint(50, 37))
-        p.addCurve(to: sirenPoint(86, 34), control1: sirenPoint(76, 37), control2: sirenPoint(81, 35))
-        p.closeSubpath()
-    }
-    static let hair = Path { p in
-        p.move(to: sirenPoint(86, 6))
-        p.addCurve(to: sirenPoint(76, 18), control1: sirenPoint(80, 7), control2: sirenPoint(76, 12))
-        p.addCurve(to: sirenPoint(76, 28), control1: sirenPoint(76, 22), control2: sirenPoint(78, 24))
-        p.addCurve(to: sirenPoint(75, 39), control1: sirenPoint(74, 32), control2: sirenPoint(77, 35))
-        p.addCurve(to: sirenPoint(74, 51), control1: sirenPoint(73, 43), control2: sirenPoint(76, 47))
-        p.addLine(to: sirenPoint(88, 50))
-        p.addLine(to: sirenPoint(90, 20))
-        p.closeSubpath()
-    }
-    static let head = Path { p in
-        p.move(to: sirenPoint(86, 6))
-        p.addCurve(to: sirenPoint(101.5, 13), control1: sirenPoint(93, 4), control2: sirenPoint(100, 7))
-        p.addLine(to: sirenPoint(102, 16))
-        p.addLine(to: sirenPoint(105.5, 21.5))
-        p.addLine(to: sirenPoint(102.3, 22.7))
-        p.addLine(to: sirenPoint(103.3, 24.8))
-        p.addLine(to: sirenPoint(101.6, 25.8))
-        p.addLine(to: sirenPoint(102.2, 28.6))
-        p.addCurve(to: sirenPoint(94, 33), control1: sirenPoint(100.5, 31.5), control2: sirenPoint(97, 33))
-        p.addLine(to: sirenPoint(94.5, 38))
-        p.addLine(to: sirenPoint(82, 40))
-        p.addLine(to: sirenPoint(80, 12))
-        p.addCurve(to: sirenPoint(86, 6), control1: sirenPoint(81, 9), control2: sirenPoint(83, 7))
-        p.closeSubpath()
-    }
-    static let legs = Path { p in
-        p.move(to: sirenPoint(85, 62))
-        p.addLine(to: sirenPoint(79.5, 76))
-        p.addLine(to: sirenPoint(85, 88.5))
-        p.move(to: sirenPoint(70, 63))
-        p.addLine(to: sirenPoint(64, 76))
-        p.addLine(to: sirenPoint(68.5, 88.5))
-    }
-    static let feet = Path { p in
-        p.move(to: sirenPoint(78.5, 90))
-        p.addLine(to: sirenPoint(94, 90))
-        p.move(to: sirenPoint(61.5, 90))
-        p.addLine(to: sirenPoint(75.5, 90))
-    }
-    static let incise = Path { p in
-        p.move(to: sirenPoint(66, 39))
-        p.addLine(to: sirenPoint(61, 62))
-        p.move(to: sirenPoint(61, 39))
-        p.addLine(to: sirenPoint(56, 61.5))
-        p.move(to: sirenPoint(88, 37.5))
-        p.addCurve(to: sirenPoint(94, 53), control1: sirenPoint(93, 41), control2: sirenPoint(95.5, 47))
-        p.move(to: sirenPoint(83.5, 9.5))
-        p.addCurve(to: sirenPoint(100, 10.5), control1: sirenPoint(89, 7), control2: sirenPoint(95, 7.5))
-    }
-}
-
-private nonisolated func sirenPoint(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-
 /// An exercise's frieze, one figure per key, for the player and the exercise
 /// screen. While the player plays this step, the current key is added white
-/// and the siren walks it; Reduce Motion moves her note to note.
+/// and a dot follows the sound; Reduce Motion moves it note to note.
 struct ExerciseFrieze: View {
     @Environment(Player.self) private var player
     @Environment(LibraryStore.self) private var store
@@ -288,12 +173,10 @@ struct ExerciseFrieze: View {
     var body: some View {
         let frieze = Frieze.exercise(pattern, category: category)
         if live {
-            TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : nil, paused: !player.isPlaying)) { tl in
+            TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : nil, paused: !player.isPlaying)) { _ in
                 let pos = player.position(at: player.playhead())
                 let head = pos.map { Playhead(figure: $0.keyIndex, beat: snapped($0.beatInKey, frieze.figures, $0.keyIndex)) }
-                FriezeCanvas(figures: frieze.figures, style: style, current: pos?.keyIndex ?? 0, playhead: head,
-                             showSiren: true, bobbing: player.isPlaying && !reduceMotion,
-                             time: tl.date.timeIntervalSinceReferenceDate, range: range)
+                FriezeCanvas(figures: frieze.figures, style: style, current: pos?.keyIndex ?? 0, playhead: head, range: range)
                     .accessibilityElement()
                     .accessibilityLabel(label(pos, keys: frieze.keys))
             }
@@ -308,7 +191,7 @@ struct ExerciseFrieze: View {
         store.settings.vocalLow...max(store.settings.vocalLow, store.settings.vocalHigh)
     }
 
-    /// With Reduce Motion the siren jumps from note to note instead of gliding.
+    /// With Reduce Motion the dot jumps from note to note instead of gliding.
     private func snapped(_ beat: Double, _ figures: [FriezeFigure], _ k: Int) -> Double {
         guard reduceMotion, figures.indices.contains(k) else { return beat }
         let segs = figures[k].contour.segments

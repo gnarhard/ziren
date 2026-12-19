@@ -92,12 +92,14 @@ final class SoundBankStore {
     func remove(_ b: SoundBank) {
         let id = b.id
         session.getAllTasks { tasks in tasks.filter { $0.taskDescription == id }.forEach { $0.cancel() } }
+        let played = SoundChoices.instruments(using: id)
         SoundChoices.forget(id)
         states[id] = .absent
         let file = SoundBankFiles.file(for: id)
         Task {
             await BankCache.shared.drop(file)
             SoundBankFiles.delete(id)
+            Player.shared.soundChanged(played)
         }
     }
 

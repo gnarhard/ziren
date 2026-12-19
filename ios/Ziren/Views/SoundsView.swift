@@ -67,6 +67,7 @@ struct SoundsView: View {
         }, set: { v in
             SoundChoices.set(v, for: instrument)
             choices += 1
+            Player.shared.soundChanged([instrument])
         })
     }
 }

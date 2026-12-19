@@ -107,7 +107,7 @@ struct PatternEditor: View {
                                  starts: contour.segments.map(\.start), selected: previewing ? nil : range)
                 Group {
                     if previewing {
-                        // Playing: the line follows the sound, siren and all.
+                        // Playing: the line follows the sound.
                         ExerciseFrieze(pattern: alone, category: exercise.category, style: style, live: true)
                     } else {
                         FriezeCanvas(figures: frieze.figures, style: style, current: frieze.figures.isEmpty ? nil : 0,

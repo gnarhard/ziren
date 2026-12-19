@@ -54,6 +54,9 @@ final class Player {
     @ObservationIgnored private var latencyFrames: AVAudioFramePosition = 0
     @ObservationIgnored private var nextToSchedule = 0
     @ObservationIgnored private var scheduling = false
+    /// Bumped when a sound moves to another bank, so a step rendered with
+    /// the old bank is thrown away.
+    @ObservationIgnored private var soundEpoch = 0
     @ObservationIgnored private var ticker: Timer?
     @ObservationIgnored private var store: LibraryStore { LibraryStore.shared }
 
@@ -202,6 +205,34 @@ final class Player {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
+    /// These sounds now play from another bank. Whatever is playing or queued
+    /// in one of them is rendered again and carries on from the same place,
+    /// so the singer hears the new bank at once.
+    func soundChanged(_ instruments: Set<String>) {
+        guard isActive, !instruments.isEmpty else { return }
+        let stale = { (i: Int) in self.items.indices.contains(i) && instruments.contains(self.items[i].exercise.instrumentID) }
+        soundEpoch += 1
+        rendered = rendered.filter { !stale($0.key) }
+        let i = index
+        if stale(i), queue.contains(where: { $0.index == i }) {
+            // The old bank plays on while the new one renders.
+            let gen = generation
+            let epoch = soundEpoch
+            let item = items[i]
+            let settings = store.settings
+            Task {
+                let out = await Self.render(item, settings: settings)
+                guard gen == self.generation, epoch == self.soundEpoch, let buf = Self.buffer(out.samples) else { return }
+                self.rendered[i] = (buf, out.timing)
+                try? self.jump(to: i, at: min(self.playhead(), out.timing.seconds), playing: self.isPlaying)
+            }
+        } else if queue.contains(where: { $0.index > i && stale($0.index) }) {
+            // Only the step queued behind this one: queue it again.
+            try? jump(to: i, at: playhead(), playing: isPlaying)
+        }
+        // A step still rendering starts over when it finds the epoch moved.
+    }
+
     // MARK: Engine
 
     private func activateSession() throws {
@@ -225,7 +256,8 @@ final class Player {
 
     /// Plays step i from `seconds` into it. The node starts only once the
     /// step's audio is scheduled, so the clock and the sound start together.
-    private func jump(to i: Int, at seconds: Double = 0) throws {
+    /// With `playing` false it is queued and waits for resume.
+    private func jump(to i: Int, at seconds: Double = 0, playing: Bool = true) throws {
         generation += 1
         node.stop()
         queue = []
@@ -238,9 +270,11 @@ final class Player {
         nextToSchedule = i
         scheduling = false
         rendered = rendered.filter { abs($0.key - i) <= 1 }
-        if !engine.isRunning { try engine.start() }
-        isPlaying = true
-        startTicker()
+        if playing {
+            if !engine.isRunning { try engine.start() }
+            isPlaying = true
+            startTicker()
+        }
         updateNowPlaying()
         if let cached { enqueue(i, cached.buffer, cached.timing, from: AVAudioFramePosition(seconds * Synth.sampleRate)) }
         scheduleAhead()
@@ -256,6 +290,7 @@ final class Player {
         }
         scheduling = true
         let gen = generation
+        let epoch = soundEpoch
         let item = items[i]
         let settings = store.settings
         if queue.isEmpty { isPreparing = true }
@@ -263,6 +298,7 @@ final class Player {
             let out = await Self.render(item, settings: settings)
             guard gen == self.generation else { return }
             self.scheduling = false
+            guard epoch == self.soundEpoch else { self.scheduleAhead(); return }
             self.isPreparing = false
             guard let buf = Self.buffer(out.samples) else { return }
             self.rendered[i] = (buf, out.timing)

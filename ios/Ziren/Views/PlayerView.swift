@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The routine playing: where you are in it, the frieze with the siren on
+/// The routine playing: where you are in it, the frieze with a dot on
 /// the current key, the note sounding on a piano strip, and big controls.
 /// Used with one hand, often at a red light, so every target is 44 points
 /// or more.
@@ -279,6 +279,7 @@ struct PianoStrip: View {
                 let r = CGRect(x: b.x, y: 0, width: 12, height: 50)
                 if b.on {
                     ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Theme.gold))
+                    ctx.fill(Path(ellipseIn: CGRect(x: r.midX - 3.5, y: r.maxY - 13, width: 7, height: 7)), with: .color(Theme.ink))
                 } else {
                     ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Theme.blackKey))
                 }

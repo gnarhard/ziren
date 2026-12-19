@@ -49,7 +49,7 @@ enum Theme {
     static let outOfRange = Color(hex: 0xE8503A)
     /// The incised brown, for a pack with no colour of its own.
     static let restingRidge = Color(hex: 0x9A6A3E)
-    /// Added white: the siren.
+    /// Added white: the key being sung.
     static let siren = Color(hex: 0xF4EAD8)
 
     static let coral = Color(hex: 0xF07C6A)

@@ -111,6 +111,11 @@ nonisolated enum SoundChoices {
         defaults.set(all, forKey: key)
     }
 
+    /// The sounds that play from this bank.
+    static func instruments(using bank: String) -> Set<String> {
+        Set(((defaults.dictionary(forKey: key) as? [String: String]) ?? [:]).filter { $0.value == bank }.keys)
+    }
+
     /// Every sound that played from this bank goes back to the built-in one.
     static func forget(_ bank: String) {
         let all = (defaults.dictionary(forKey: key) as? [String: String]) ?? [:]

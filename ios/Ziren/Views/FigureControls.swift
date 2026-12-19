@@ -17,13 +17,18 @@ struct FigureMenu<Value: Hashable, Label: View>: View {
     @State private var anchor: CGRect = .zero
 
     var body: some View {
+        // Read here, so the list is always built with the label's latest place.
+        let anchor = anchor
         Button { show(true) } label: { label() }
             .buttonStyle(.plain)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { anchor = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { self.anchor = $0 }
             .fullScreenCover(isPresented: $open) {
                 DropDownList(anchor: anchor, options: options, selection: selection) { picked in
-                    if let picked { selection = picked }
                     show(false)
+                    // Once the cover is gone. A choice written in the same
+                    // update redraws the screen under the cover, and the
+                    // cover then slides away down the screen.
+                    if let picked { Task { selection = picked } }
                 }
                 .presentationBackground(.clear)
             }
