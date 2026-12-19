@@ -2,7 +2,7 @@ import CoreGraphics
 import Testing
 @testable import Ziren
 
-@Suite struct RidgesTests {
+@Suite struct FriezeTests {
     private func pattern(_ notes: [(Int?, Double)], start: Int = 48, end: Int = 55, dir: String = "up_down",
                          prelude: String? = nil, preludeBeats: Double? = nil) -> Pattern {
         Pattern(notes: notes.map { Note(offset: $0.0, beats: $0.1) }, tempoBPM: 120,
@@ -10,15 +10,16 @@ import Testing
                 countIn: nil, prelude: prelude, preludeBeats: preludeBeats, restBeats: nil, gate: nil)
     }
 
-    @Test func oneRidgePerKey() {
+    @Test func oneFigurePerKey() {
         let p = pattern([(0, 0.5), (4, 0.5), (7, 1)])
-        let all = Ridges.exercise(p, category: "scale")
-        #expect(all.rows.count == 15)
-        #expect(all.rows.first?.shift == 0)
-        #expect(all.rows[7].shift == 1)
-        #expect(all.rows.last?.shift == 0)
-        let thumb = Ridges.exercise(p, category: "scale", max: Ridges.thumbnailRows)
-        #expect(thumb.rows.count == 8)
+        let all = Frieze.exercise(p, category: "scale")
+        #expect(all.figures.count == 15)
+        // Up to the top key and back: each figure is lifted by its key.
+        #expect(all.figures.first?.lift == 0)
+        #expect(all.figures[7].lift == 7)
+        #expect(all.figures.last?.lift == 0)
+        let thumb = Frieze.exercise(p, category: "scale", max: Frieze.thumbnailFigures)
+        #expect(thumb.figures.count == 8)
         #expect(thumb.keyIndices.first == 0)
         #expect(thumb.keyIndices.last == 14)
     }
@@ -26,7 +27,7 @@ import Testing
     @Test func marksOnlySungNotesOutsideTheRange() {
         // Root 48 with a root prelude, then 48, 52, 55. The range stops at 53.
         let p = pattern([(0, 0.5), (4, 0.5), (7, 1)], start: 48, end: 48, dir: "up", prelude: "root", preludeBeats: 1)
-        let row = Ridges.exercise(p, category: "scale").rows[0]
+        let row = Frieze.exercise(p, category: "scale").figures[0]
         #expect(row.outside(40...53) == [2...3])
         #expect(row.outside(40...60).isEmpty)
         // The prelude plays the root but isn't sung, so it's never marked.
@@ -79,22 +80,35 @@ import Testing
         #expect(c.pitch(at: 2.5) == 7)
     }
 
-    @Test func layoutStacksDownAndRight() {
+    /// Figures stand side by side in the order sung, and a note's height
+    /// is its true pitch: a higher key stands higher, the same key the same.
+    @Test func figuresStandAtTheirPitch() {
         let p = pattern([(0, 0.5), (4, 0.5), (7, 1)])
-        let rows = Ridges.exercise(p, category: "scale").rows
-        let l = RidgeLayout(rows: rows, size: CGSize(width: 336, height: 180), pad: 14, amp: 42, shiftWidth: 49)
-        #expect(abs(l.gap - (180 - 28 - 42) / 14.0) < 1e-9)
-        #expect(l.baseY(0) == 56)
+        let figures = Frieze.exercise(p, category: "scale").figures
+        // 180 high: 14 of padding each side, 10 of head, a plinth of 12.
+        // The notes span 14 semitones (7 of keys, 7 of pattern) over 130.
+        let l = FriezeLayout(figures: figures, size: CGSize(width: 328, height: 180), pad: 14, head: 10, plinth: 12)
+        #expect(l.ground == 166)
+        #expect(abs(l.unit - 130.0 / 14) < 1e-9)
+        #expect(l.figureWidth == 20)
         #expect(l.x0(0) == 14)
-        #expect(l.x0(7) == 63)
-        let top = l.point(7, beat: 1.5)
-        #expect(abs(top.y - (l.baseY(7) - 42)) < 1e-9)
-        #expect(abs(l.point(0, beat: 2).x - (14 + l.ridgeWidth)) < 1e-9)
+        #expect(l.x0(7) == 154)
+        // The lowest note of the lowest key sits on the plinth.
+        #expect(abs(l.point(0, beat: 0).y - 154) < 1e-9)
+        // The top note of the top key reaches the head.
+        #expect(abs(l.point(7, beat: 1.5).y - 24) < 1e-9)
+        // The fifth of one key is as high as the root of the key a fifth up.
+        #expect(abs(l.point(0, beat: 1.5).y - l.point(7, beat: 0).y) < 1e-9)
+        // Up and back down: the first and last figures mirror each other.
+        #expect(abs(l.point(14, beat: 1.5).y - l.point(0, beat: 1.5).y) < 1e-9)
+        #expect(abs(l.point(14, beat: 2).x - 314) < 1e-9)
+        // A figure is closed along the ground.
+        #expect(l.outline(3).suffix(2) == [CGPoint(x: 94, y: 166), CGPoint(x: 74, y: 166)])
     }
 
-    /// The pattern editor draws its ridge over a grid of beats and half
+    /// The pattern editor draws its line over a grid of beats and half
     /// steps: every note must sit on its pitch's line, at its beat.
-    @Test @MainActor func editorRidgeFallsOnItsGrid() {
+    @Test @MainActor func editorLineFallsOnItsGrid() {
         let c = Contour(pattern([(0, 1), (4, 1), (7, 2)]), category: "scale")
         let size = CGSize(width: 340, height: 240)
         let grid = PatternGrid(c, in: size)
@@ -102,13 +116,14 @@ import Testing
         #expect(grid.low == -1)
         #expect(grid.high == 8)
         #expect(grid.beats == 4)
-        let canvas = CGSize(width: size.width - grid.ridgeInset, height: size.height)
-        let l = grid.ridgeStyle(c, height: size.height).layout([RidgeRow(contour: c, shift: 0)], in: canvas)
+        let l = grid.friezeStyle(c).layout([FriezeFigure(contour: c)], in: size)
         for (beat, pitch) in [(0.0, 0.0), (1.9, 4.0), (4.0, 7.0)] {
             let at = l.point(0, beat: beat)
-            #expect(abs(at.x + grid.ridgeInset - grid.x(beat)) < 1e-6)
+            #expect(abs(at.x - grid.x(beat)) < 1e-6)
             #expect(abs(at.y - grid.y(pitch)) < 1e-6)
         }
+        // The figure closes along the grid's lowest line.
+        #expect(abs(l.ground - grid.y(-1)) < 1e-6)
         #expect(abs(grid.beat(at: grid.x(2.5)) - 2.5) < 1e-9)
 
         // A pattern below the root keeps the root on the grid.
@@ -123,9 +138,11 @@ import Testing
         #expect(none.high - none.low == PatternGrid.leastSpan)
     }
 
-    @Test func routineOneRidgePerStep() {
+    @Test func routineOneFigurePerStep() {
         let p = pattern([(0, 1)])
-        let rows = Ridges.routine([(p, "scale"), (p, "siren"), (p, nil)])
-        #expect(rows.map(\.shift) == [0, 0.5, 1])
+        let figures = Frieze.routine([(p, "scale"), (p, "siren"), (p, nil)])
+        #expect(figures.count == 3)
+        // Steps all stand on the same ground.
+        #expect(figures.allSatisfy { $0.lift == 0 && $0.root == nil })
     }
 }

@@ -43,14 +43,11 @@ enum Theme {
     /// The quieter words on a chosen chip, which is cream with ink on it.
     static let inkSecondary = Color(hex: 0x5A4632)
 
-    /// Added red.
+    /// Added red: a figure of the frieze already sung.
     static let finishedRidge = Color(hex: 0xA34A36)
-    /// A ridge already sung in the player: dull added white.
-    static let playedRidge = Color(hex: 0x9E968A)
-    /// Notes outside the singer's range, marked on the ridge.
+    /// Notes outside the singer's range, marked on the frieze.
     static let outOfRange = Color(hex: 0xE8503A)
-    static let upcomingRidge = Color(hex: 0x9A6A3E)
-    /// Ridges in a thumbnail, where nothing is playing.
+    /// The incised brown, for a pack with no colour of its own.
     static let restingRidge = Color(hex: 0x9A6A3E)
     /// Added white: the siren.
     static let siren = Color(hex: 0xF4EAD8)

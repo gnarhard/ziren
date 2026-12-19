@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The routine playing: where you are in it, the ridges with the siren on
+/// The routine playing: where you are in it, the frieze with the siren on
 /// the current key, the note sounding on a piano strip, and big controls.
 /// Used with one hand, often at a red light, so every target is 44 points
 /// or more.
@@ -65,11 +65,11 @@ struct PlayerView: View {
                     VStack(spacing: 12) {
                         NowCard(position: pos, keys: (try? pattern.ladder.keys()) ?? [], pattern: pattern)
                         VStack(alignment: .trailing, spacing: 4) {
-                            ExerciseRidges(pattern: pattern, category: item.exercise.category, style: .player, live: true)
+                            ExerciseFrieze(pattern: pattern, category: item.exercise.category, style: .player, live: true)
                                 .frame(minHeight: 140, maxHeight: .infinity)
-                                .background(Theme.ridge, in: RoundedRectangle(cornerRadius: 8))
+                                .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                            // Under the ridges, so it never covers one. The line
+                            // Under the frieze, so it never covers a figure. The line
                             // keeps its height while a step is still being made.
                             Text(pos.map { "key \($0.keyIndex + 1) of \($0.keyCount)" } ?? " ")
                                 .font(Theme.mono(12, relativeTo: .caption))

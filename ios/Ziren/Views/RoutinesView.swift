@@ -126,7 +126,7 @@ struct HeroCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             GeometryReader { g in
-                RidgeThumbnail(routine: routine, store: store, size: CGSize(width: g.size.width, height: 84), style: .hero)
+                FriezeThumbnail(routine: routine, store: store, size: CGSize(width: g.size.width, height: 84), style: .hero)
             }
             .frame(height: 84)
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
@@ -164,7 +164,7 @@ struct RoutineRow: View {
     var body: some View {
         HStack(spacing: 12) {
                 HStack(spacing: 12) {
-                    RidgeThumbnail(routine: routine, store: store)
+                    FriezeThumbnail(routine: routine, store: store)
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
                             Text(routine.name).font(Theme.body(16, .bold, relativeTo: .headline)).lineLimit(1)

@@ -113,15 +113,15 @@ struct RoutineView: View {
         }
     }
 
-    /// One ridge per step, and the big Play.
+    /// One figure per step, and the big Play.
     private func overview(_ routine: Routine) -> some View {
         let steps = routine.steps.compactMap { s in store.exercise(s.exerciseID).map { (pattern: $0.pattern.withOverrides(s), category: Optional($0.category)) } }
         return VStack(spacing: 12) {
-            RidgeCanvas(rows: Ridges.routine(steps), style: .overview, current: nil)
+            FriezeCanvas(figures: Frieze.routine(steps), style: .routine, current: nil)
                 .frame(height: 120)
-                .background(Theme.ridge, in: RoundedRectangle(cornerRadius: 8))
+                .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityElement()
-                .accessibilityLabel("\(routine.steps.count) exercises, one ridge each")
+                .accessibilityLabel("\(routine.steps.count) exercises, one figure each")
             Button {
                 Task { try? await player.start(routine) }
             } label: {
@@ -326,7 +326,7 @@ struct StepRow: View {
         HStack(spacing: 10) {
             Text("\(number)").font(Theme.mono(14)).foregroundStyle(Theme.secondary)
                 .frame(width: 30)
-            RidgeThumbnail(exercise: e, size: CGSize(width: 56, height: 42))
+            FriezeThumbnail(exercise: e, size: CGSize(width: 56, height: 42))
             VStack(alignment: .leading, spacing: 2) {
                 Text(e.name).font(Theme.body(15, .bold)).lineLimit(1)
                 Text(detail(e)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
@@ -376,7 +376,7 @@ struct ExercisePicker: View {
                                     dismiss()
                                 } label: {
                                     HStack(spacing: 12) {
-                                        RidgeThumbnail(exercise: e)
+                                        FriezeThumbnail(exercise: e)
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(e.name).font(Theme.body(16, .bold, relativeTo: .headline)).foregroundStyle(Theme.text)
                                             Text(detail(e)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)

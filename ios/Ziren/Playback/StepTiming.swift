@@ -48,7 +48,7 @@ nonisolated struct StepPosition: Equatable, Sendable {
     var keyCount: Int
     /// Beats into the pass.
     var beat: Double
-    /// Beats into the key's own ridge.
+    /// Beats into the key's own figure.
     var beatInKey: Double
     /// The sung note sounding now, if any.
     var midi: Int?

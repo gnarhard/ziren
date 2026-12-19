@@ -122,7 +122,7 @@ struct NewExerciseView: View {
                 ForEach(templates) { t in
                     let e = exercise(from: t)
                     choice(name: t.name, detail: ExerciseRow.meta(e)) {
-                        RidgeThumbnail(exercise: e)
+                        FriezeThumbnail(exercise: e)
                     } action: {
                         var made = e
                         made.id = UUID().uuidString.lowercased()
@@ -184,7 +184,7 @@ struct NewExerciseView: View {
     }
 }
 
-/// One exercise: tap its ridges to hear one pass, the rest to open it.
+/// One exercise: tap its frieze to hear one pass, the rest to open it.
 struct ExerciseRow: View {
     @Environment(Player.self) private var player
     var exercise: Exercise
@@ -194,7 +194,7 @@ struct ExerciseRow: View {
             Button {
                 Task { try? await player.preview(exercise) }
             } label: {
-                RidgeThumbnail(exercise: exercise)
+                FriezeThumbnail(exercise: exercise)
                     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(previewing ? Theme.gold : .clear, lineWidth: 1.5))
             }
             .buttonStyle(.plain)
@@ -230,8 +230,8 @@ struct ExerciseEditor: View {
     @State private var recorder = CueRecorder()
     @State private var editingPattern = false
 
-    /// The ridges are never squeezed to make the screen fit: it scrolls.
-    private static let ridgeHeight: CGFloat = 260
+    /// The frieze is never squeezed to make the screen fit: it scrolls.
+    private static let friezeHeight: CGFloat = 260
 
     private var instruments: [Instrument] { LibraryStore.bundledCatalog()?.instruments ?? [] }
     private var keys: [Int] { (try? exercise.pattern.ladder.keys()) ?? [] }
@@ -246,7 +246,7 @@ struct ExerciseEditor: View {
 
     var body: some View {
         // The header stays put. The rest scrolls when it is taller than the
-        // screen, so the ridges keep their full height.
+        // screen, so the frieze keeps its full height.
         VStack(alignment: .leading, spacing: 10) {
             header
             ScrollView {
@@ -285,7 +285,7 @@ struct ExerciseEditor: View {
             if let p = UserDefaults.standard.string(forKey: "ZirenExercisePart").flatMap(Part.init(rawValue:)) { part = p }
         }
         #endif
-        // Full screen: the keyboard and the ridge get the whole height.
+        // Full screen: the keyboard and the pattern get the whole height.
         .fullScreenCover(isPresented: $editingPattern) {
             PatternEditor(exercise: exercise) { p in
                 exercise.pattern = p
@@ -342,7 +342,7 @@ struct ExerciseEditor: View {
 
     private var instrumentName: String { instruments.first { $0.id == exercise.instrumentID }?.name.lowercased() ?? exercise.instrumentID }
 
-    /// The run's ridges at their full height, then Play once and Edit
+    /// The run's frieze at its full height, then Play once and Edit
     /// pattern side by side.
     private var wholeRun: some View {
         VStack(spacing: 10) {
@@ -353,9 +353,9 @@ struct ExerciseEditor: View {
                 Text(Estimate.label((try? exercise.pattern.expand().seconds) ?? 0))
                     .font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
             }
-            ExerciseRidges(pattern: exercise.pattern, category: exercise.category, style: .overview, live: previewing)
-                .frame(height: Self.ridgeHeight)
-                .background(Theme.ridge, in: RoundedRectangle(cornerRadius: 8))
+            ExerciseFrieze(pattern: exercise.pattern, category: exercise.category, style: .overview, live: previewing)
+                .frame(height: Self.friezeHeight)
+                .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             HStack(spacing: 10) {
                 Button {

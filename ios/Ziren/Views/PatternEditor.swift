@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Draw a pattern by tapping keys. Only the pattern is edited here: one
-/// ridge shows it once on the root, and Play plays just that. The ladder,
+/// panel shows it once on the root, and Play plays just that. The ladder,
 /// tempo, prelude and cue belong to the exercise screen.
 struct PatternEditor: View {
     @Environment(Player.self) private var player
@@ -48,7 +48,7 @@ struct PatternEditor: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 12) {
-                ridgePanel
+                patternPanel
                 Group {
                     chips
                     if let selected, pattern.notes.indices.contains(selected) { editBar(selected) } else { addBar }
@@ -91,30 +91,29 @@ struct PatternEditor: View {
         .presentationBackground(Theme.background)
     }
 
-    // MARK: Ridges
+    // MARK: Pattern
 
-    /// The pattern's ridge on a grid of beats and half steps. Tap a note's
+    /// The pattern's line on a grid of beats and half steps. Tap a note's
     /// stretch to select it.
-    private var ridgePanel: some View {
-        let ridges = Ridges.exercise(alone, category: exercise.category)
-        let contour = ridges.rows.first?.contour ?? Contour(segments: [])
+    private var patternPanel: some View {
+        let frieze = Frieze.exercise(alone, category: exercise.category)
+        let contour = frieze.figures.first?.contour ?? Contour(segments: [])
         let range = selectedBeats
         return GeometryReader { g in
             let grid = PatternGrid(contour, in: g.size, gutter: gridGutter, footer: gridFooter)
-            let style = grid.ridgeStyle(contour, height: g.size.height)
+            let style = grid.friezeStyle(contour)
             ZStack {
                 PatternGridLines(grid: grid, root: root, used: Set(pattern.notes.compactMap(\.offset)),
                                  starts: contour.segments.map(\.start), selected: previewing ? nil : range)
                 Group {
                     if previewing {
-                        // Playing: the ridge follows the sound, siren and all.
-                        ExerciseRidges(pattern: alone, category: exercise.category, style: style, live: true, background: .clear)
+                        // Playing: the line follows the sound, siren and all.
+                        ExerciseFrieze(pattern: alone, category: exercise.category, style: style, live: true)
                     } else {
-                        RidgeCanvas(rows: ridges.rows, style: style, current: ridges.rows.isEmpty ? nil : 0,
-                                    playhead: nil, highlight: range, background: .clear)
+                        FriezeCanvas(figures: frieze.figures, style: style, current: frieze.figures.isEmpty ? nil : 0,
+                                     playhead: nil, highlight: range)
                     }
                 }
-                .padding(.leading, grid.ridgeInset)
             }
             .contentShape(Rectangle())
             .gesture(SpatialTapGesture().onEnded { tap in
@@ -133,7 +132,7 @@ struct PatternEditor: View {
         .accessibilityValue(Self.summary(pattern))
     }
 
-    /// The beats the selected note covers in the ridge.
+    /// The beats the selected note covers in the pattern.
     private var selectedBeats: ClosedRange<Double>? {
         guard let selected, pattern.notes.indices.contains(selected) else { return nil }
         let start = pattern.notes[..<selected].reduce(0) { $0 + $1.beats }

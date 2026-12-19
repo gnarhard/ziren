@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The pattern editor's grid: beats across and half steps up, with the
-/// pattern's ridge drawn on it, so a note's pitch and length can be read off
+/// pattern's line drawn on it, so a note's pitch and length can be read off
 /// the lines. The root is always on it, with a line to spare above and below
 /// what is sung.
 nonisolated struct PatternGrid: Equatable, Sendable {
@@ -39,19 +39,15 @@ nonisolated struct PatternGrid: Equatable, Sendable {
 
     /// The beat under a point, for a tap.
     func beat(at x: CGFloat) -> Double { Double((x - plot.minX) / plot.width) * beats }
-
-    /// A ridge canvas lies over the panel from here to its right edge, and
-    /// with `ridgeStyle` its line falls on the grid.
-    var ridgeInset: CGFloat { gutter - Self.pad }
 }
 
 extension PatternGrid {
-    /// The style that draws `contour` on the grid: its lowest pitch on that
-    /// pitch's line, its highest on that one's, its beats across the plot.
-    func ridgeStyle(_ contour: Contour, height: CGFloat) -> RidgeStyle {
-        let h = Double(max(1, height))
-        return RidgeStyle(pad: Double(Self.pad), amp: contour.range / Double(high - low) * Double(plot.height) / h, shift: 0,
-                          line: 2, currentLine: 3, base: Double(y(contour.lo)) / h)
+    /// The style that draws `contour` on the grid, on the glaze: every
+    /// pitch on its line, its beats across the plot, closed along the
+    /// grid's lowest line.
+    func friezeStyle(_ contour: Contour) -> FriezeStyle {
+        FriezeStyle(onGlaze: true, fixed: .init(minX: Double(plot.minX), width: Double(plot.width), ground: Double(plot.maxY),
+                                                unit: Double(row), plinth: (contour.lo - Double(low)) * Double(row), lo: contour.lo))
     }
 }
 

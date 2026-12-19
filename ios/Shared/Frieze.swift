@@ -1,0 +1,201 @@
+import CoreGraphics
+import Foundation
+
+// The frieze: a pattern drawn as a row of black figures on a clay band, one
+// per key of its ladder, side by side on a ground line. Every note stands at
+// its true height, so a ladder that climbs draws figures that climb, and one
+// that comes back down draws them coming back down.
+
+/// The shape of one pass of a pattern: the pitch sung at each beat, in
+/// semitones above the key's root, with a smooth glide into each note.
+nonisolated struct Contour: Equatable, Sendable {
+    struct Segment: Equatable, Sendable {
+        var start: Double
+        var beats: Double
+        /// Where it settles, in semitones above the root.
+        var pitch: Double
+        /// Where the glide into it starts.
+        var from: Double
+        /// How many beats the glide takes; 0 is a step.
+        var glide: Double
+        /// False for the prelude, which the instrument plays but nobody sings.
+        var sung = true
+    }
+
+    var segments: [Segment]
+    var beats: Double
+    var lo: Double
+    var hi: Double
+
+    /// The pitch range a figure's height maps to; at least one semitone.
+    var range: Double { max(hi - lo, 1) }
+
+    /// The pitch at a beat. Before the start it is the first pitch, after the
+    /// end the last.
+    func pitch(at t: Double) -> Double {
+        guard let first = segments.first else { return 0 }
+        if t <= first.start { return first.from }
+        let s = segments.last(where: { $0.start <= t }) ?? first
+        let u = t - s.start
+        guard s.glide > 0, u < s.glide else { return s.pitch }
+        let k = u / s.glide
+        return s.from + (s.pitch - s.from) * k * k * (3 - 2 * k)
+    }
+
+    /// Height at a beat from 0 (lowest pitch) to 1 (highest).
+    func height(at t: Double) -> Double { (pitch(at: t) - lo) / range }
+
+    /// The glide length the boards use: a short scoop, or most of the note on a siren.
+    static func glide(beats: Double, siren: Bool) -> Double { siren ? beats * 0.55 : min(0.14, beats * 0.35) }
+
+    init(segments: [Segment]) {
+        self.segments = segments
+        let last = segments.last
+        beats = last.map { $0.start + $0.beats } ?? 0
+        let pitches = segments.flatMap { [$0.pitch, $0.from] }
+        lo = pitches.min() ?? 0
+        hi = pitches.max() ?? 0
+    }
+
+    /// One pass of a pattern: the prelude (flat on the root), then the notes.
+    /// A rest holds the pitch before it. A siren glides over 55% of each note.
+    init(_ p: Pattern, category: String? = nil) {
+        let siren = category == "siren"
+        var segs: [Segment] = []
+        var t = 0.0
+        var prev: Double?
+        let pre = p.preludeBeats ?? 0
+        if let prelude = p.prelude, prelude != "none", pre > 0 {
+            segs.append(Segment(start: 0, beats: pre, pitch: 0, from: 0, glide: 0, sung: false))
+            prev = 0
+            t = pre
+        }
+        // A rest before the first sung note holds that note.
+        let firstSung = p.notes.lazy.compactMap(\.offset).first.map(Double.init) ?? 0
+        for n in p.notes where n.beats > 0 {
+            let target = n.offset.map(Double.init) ?? prev ?? firstSung
+            let from = prev ?? target
+            let g = from == target ? 0 : Self.glide(beats: n.beats, siren: siren)
+            segs.append(Segment(start: t, beats: n.beats, pitch: target, from: from, glide: g))
+            prev = target
+            t += n.beats
+        }
+        self.init(segments: segs)
+    }
+}
+
+/// One figure of a frieze: a contour, and how far up its root stands.
+nonisolated struct FriezeFigure: Equatable, Sendable {
+    var contour: Contour
+    /// Semitones from the frieze's lowest root up to this figure's root.
+    var lift: Double = 0
+    /// The key's root as a MIDI note, when the figure stands for one key.
+    var root: Int?
+
+    /// The stretches, in beats, where the singer would leave `range`. The
+    /// notes still play; the frieze marks them.
+    func outside(_ range: ClosedRange<Int>) -> [ClosedRange<Double>] {
+        guard let root else { return [] }
+        return contour.segments.compactMap { s in
+            guard s.sung, !range.contains(root + Int(s.pitch.rounded())) else { return nil }
+            return s.start...(s.start + s.beats)
+        }
+    }
+}
+
+/// Where each figure of a frieze stands. Figures share the band's width
+/// evenly, first on the left. One semitone is the same height everywhere,
+/// so a figure's top edge is its notes at their true pitch.
+nonisolated struct FriezeLayout: Sendable {
+    var figures: [FriezeFigure]
+    /// The band's left edge and width.
+    var minX: Double
+    var width: Double
+    /// The ground line every figure stands on.
+    var ground: Double
+    /// The height of one semitone.
+    var unit: Double
+    /// How far above the ground the lowest pitch sits, so no figure is flat.
+    var plinth: Double
+    /// The lowest pitch in the frieze, in semitones above the lowest root.
+    var lo: Double
+
+    init(figures: [FriezeFigure], minX: Double, width: Double, ground: Double, unit: Double, plinth: Double, lo: Double) {
+        self.figures = figures
+        self.minX = minX
+        self.width = width
+        self.ground = ground
+        self.unit = unit
+        self.plinth = plinth
+        self.lo = lo
+    }
+
+    /// Fit the figures in a box: `pad` on every side, `head` more above the
+    /// tallest figure and `foot` more under the ground line.
+    init(figures: [FriezeFigure], size: CGSize, pad: Double, head: Double = 0, foot: Double = 0, plinth: Double) {
+        let lo = figures.map { $0.lift + $0.contour.lo }.min() ?? 0
+        let hi = figures.map { $0.lift + $0.contour.hi }.max() ?? 0
+        let ground = Double(size.height) - pad - foot
+        // A short box gives up the plinth before it gives up the figures.
+        let room = max(0, ground - pad - head)
+        let plinth = min(plinth, room / 3)
+        self.init(figures: figures, minX: pad, width: max(1, Double(size.width) - 2 * pad), ground: ground,
+                  unit: (room - plinth) / max(hi - lo, 1), plinth: plinth, lo: lo)
+    }
+
+    var figureWidth: Double { figures.isEmpty ? 0 : width / Double(figures.count) }
+
+    func x0(_ k: Int) -> Double { minX + Double(k) * figureWidth }
+
+    /// Where a pitch of figure k sits, in semitones above its root.
+    func y(_ k: Int, pitch: Double) -> Double { ground - plinth - (figures[k].lift + pitch - lo) * unit }
+
+    /// The point on figure k's top edge at a beat of its contour.
+    func point(_ k: Int, beat t: Double) -> CGPoint {
+        let c = figures[k].contour
+        return CGPoint(x: x0(k) + (c.beats > 0 ? t / c.beats : 0) * figureWidth, y: y(k, pitch: c.pitch(at: t)))
+    }
+
+    /// Figure k's top edge from beat a to beat b. `samples` is how many
+    /// points a whole figure gets.
+    func line(_ k: Int, from a: Double = 0, to b: Double? = nil, samples: Int = 24) -> [CGPoint] {
+        let c = figures[k].contour
+        let end = b ?? c.beats
+        let n = max(2, Int((Double(samples) * (end - a) / max(c.beats, 0.001)).rounded(.up)))
+        return (0...n).map { point(k, beat: a + (end - a) * Double($0) / Double(n)) }
+    }
+
+    /// Figure k's whole shape: its top edge, closed along the ground.
+    func outline(_ k: Int, samples: Int = 24) -> [CGPoint] {
+        line(k, samples: samples) + [CGPoint(x: x0(k) + figureWidth, y: ground), CGPoint(x: x0(k), y: ground)]
+    }
+}
+
+nonisolated enum Frieze {
+    /// The most figures a thumbnail shows.
+    static let thumbnailFigures = 8
+
+    /// An exercise: one figure per key of its ladder, in the order they are
+    /// sung, each lifted by its distance from the lowest key. With `max`, at
+    /// most that many keys, sampled evenly. Also returns which key each
+    /// figure stands for.
+    static func exercise(_ p: Pattern, category: String?, max: Int? = nil) -> (figures: [FriezeFigure], keyIndices: [Int], keys: [Int]) {
+        guard let keys = try? p.ladder.keys(), !keys.isEmpty else { return ([], [], []) }
+        let contour = Contour(p, category: category)
+        let lo = keys.min()!
+        let idx = sample(keys.count, max: max ?? keys.count)
+        return (idx.map { FriezeFigure(contour: contour, lift: Double(keys[$0] - lo), root: keys[$0]) }, idx, keys)
+    }
+
+    /// A routine: one figure per step, each its exercise's contour, all
+    /// standing on the same ground.
+    static func routine(_ steps: [(pattern: Pattern, category: String?)]) -> [FriezeFigure] {
+        steps.map { FriezeFigure(contour: Contour($0.pattern, category: $0.category)) }
+    }
+
+    /// n indices spread evenly over 0..<count, ends included.
+    static func sample(_ count: Int, max: Int) -> [Int] {
+        guard count > max, max > 1 else { return Array(0..<Swift.min(count, Swift.max(max, 1))) }
+        return (0..<max).map { Int((Double($0) * Double(count - 1) / Double(max - 1)).rounded()) }
+    }
+}

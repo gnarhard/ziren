@@ -293,7 +293,7 @@ struct MiniPlayer: View {
     var body: some View {
         HStack(spacing: 12) {
             if let item = player.current {
-                RidgeThumbnail(exercise: item.exercise, size: CGSize(width: 44, height: 34))
+                FriezeThumbnail(exercise: item.exercise, size: CGSize(width: 44, height: 34))
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(player.current?.exercise.name ?? "Getting ready…")
