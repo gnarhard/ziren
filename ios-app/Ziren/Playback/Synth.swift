@@ -65,6 +65,20 @@ nonisolated enum Synth {
         return out
     }
 
+    /// One held note, for hearing a pitch on its own.
+    static func tone(_ midi: Int, seconds: Double, instrument: String = "piano") -> [Float] {
+        let v = voice(for: instrument)
+        var out = [Float](repeating: 0, count: Int((seconds + max(v.release, 0.08)) * sampleRate))
+        out.withUnsafeMutableBufferPointer { buf in
+            if v.pluck {
+                addPluck(into: buf, at: 0, midi: midi, seconds: seconds, amp: 0.22 * v.gain)
+            } else {
+                addTone(into: buf, at: 0, midi: midi, seconds: seconds, amp: 0.22 * v.gain, voice: v)
+            }
+        }
+        return out
+    }
+
     private static func addTone(into buf: UnsafeMutableBufferPointer<Float>, at start: Int, midi: Int, seconds: Double,
                                 amp: Double, voice v: Voice) {
         let f0 = frequency(midi)

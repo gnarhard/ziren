@@ -8,6 +8,11 @@ nonisolated enum Wire {
     static let categories = ["scale", "arpeggio", "lip_trill", "siren", "sustain", "staccato", "grit", "other"]
     static let kinds = ["quick", "giggable", "full", "custom"]
 
+    /// "lip_trill" reads as "Lip Trill".
+    static func categoryName(_ category: String) -> String {
+        category.replacingOccurrences(of: "_", with: " ").capitalized
+    }
+
     static func formatter() -> ISO8601DateFormatter {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

@@ -12,7 +12,7 @@ struct ExerciseListView: View {
             ForEach(Wire.categories, id: \.self) { cat in
                 let items = store.exercises.filter { $0.category == cat && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
                 if !items.isEmpty {
-                    Section(cat.replacingOccurrences(of: "_", with: " ").capitalized) {
+                    Section(Wire.categoryName(cat)) {
                         ForEach(items) { e in
                             NavigationLink(e.name) { ExerciseEditor(exercise: e) }
                         }
@@ -72,7 +72,7 @@ struct ExerciseEditor: View {
             Section {
                 TextField("Name", text: $exercise.name)
                 Picker("Kind", selection: $exercise.category) {
-                    ForEach(Wire.categories, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ").capitalized).tag($0) }
+                    ForEach(Wire.categories, id: \.self) { Text(Wire.categoryName($0)).tag($0) }
                 }
                 Picker("Sound", selection: $exercise.instrumentID) {
                     ForEach(instruments) { Text($0.name).tag($0.id) }

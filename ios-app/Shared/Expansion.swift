@@ -58,6 +58,13 @@ nonisolated enum Music {
     static func noteName(_ midi: Int) -> String {
         "\(names[((midi % 12) + 12) % 12])\(midi / 12 - 1)"
     }
+
+    /// The nearest note to a frequency, and how far off it is in cents.
+    static func midi(frequency hz: Double) -> (note: Int, cents: Double) {
+        let exact = 69 + 12 * log2(hz / 440)
+        let note = Int(exact.rounded())
+        return (note, (exact - Double(note)) * 100)
+    }
 }
 
 nonisolated extension Ladder {

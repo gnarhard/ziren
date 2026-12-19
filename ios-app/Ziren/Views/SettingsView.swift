@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var nonce = API.makeNonce()
     @State private var signInError: String?
+    @State private var tone = TonePlayer()
     #if DEBUG
     @AppStorage("serverURL") private var serverURL = ""
     #endif
@@ -16,14 +17,21 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    NotePicker(title: "Lowest note", midi: setting(\.vocalLow))
-                    NotePicker(title: "Highest note", midi: setting(\.vocalHigh))
+                    RangeNoteRow(title: "Lowest note", end: .low, midi: setting(\.vocalLow),
+                                 allowed: 28...max(28, min(84, store.settings.vocalHigh - 1)), tone: tone)
+                    RangeNoteRow(title: "Highest note", end: .high, midi: setting(\.vocalHigh),
+                                 allowed: min(84, max(28, store.settings.vocalLow + 1))...84, tone: tone)
                 } header: {
                     Text("Your range")
                 } footer: {
                     Text("Claude keeps every exercise it writes inside this range, and Ziren warns you when one leaves it.")
                 }
                 Section("Spoken cues") {
+                    NavigationLink {
+                        VoicePickerView()
+                    } label: {
+                        LabeledContent("Voice", value: VoicePickerView.currentName(store.settings))
+                    }
                     VStack(alignment: .leading) {
                         Text("Speaking speed")
                         Slider(value: Binding(get: { store.settings.speechRate ?? 0.5 }, set: { v in
@@ -32,8 +40,6 @@ struct SettingsView: View {
                             store.save(s)
                         }), in: 0.3...0.65)
                     }
-                    Text("For a more natural voice, download an Enhanced or Premium voice in iOS Settings → Accessibility → Spoken Content → Voices.")
-                        .font(.caption).foregroundStyle(.secondary)
                 }
                 Section {
                     if api.isSignedIn {
@@ -77,6 +83,7 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+        .onDisappear { tone.stop() }
     }
 
     private func setting(_ path: WritableKeyPath<Settings, Int>) -> Binding<Int> {

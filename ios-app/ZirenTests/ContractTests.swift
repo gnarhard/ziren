@@ -187,3 +187,60 @@ struct ExpansionFixture: Decodable {
         }
     }
 }
+
+@Suite struct PitchTests {
+    private func sine(_ hz: Double, seconds: Double = 0.2, rate: Double = 48_000) -> [Float] {
+        (0..<Int(seconds * rate)).map { Float(0.3 * sin(2 * Double.pi * hz * Double($0) / rate)) }
+    }
+
+    @Test func frequencyToNote() {
+        #expect(Music.midi(frequency: 440).note == 69)
+        #expect(Music.midi(frequency: 261.63).note == 60)
+        let flat = Music.midi(frequency: 440 * pow(2, -0.2 / 12))
+        #expect(flat.note == 69 && abs(flat.cents + 20) < 0.5)
+    }
+
+    @Test func findsSinePitch() throws {
+        for hz in [82.41, 110.0, 220.0, 440.0, 880.0] {
+            let f = try #require(Pitch.detect(sine(hz), sampleRate: 48_000), "\(hz) Hz")
+            #expect(abs(f - hz) / hz < 0.01, "\(hz) Hz read as \(f)")
+        }
+    }
+
+    @Test func findsPianoPitch() throws {
+        for midi in [40, 52, 60, 72, 79] {
+            let s = Array(Synth.tone(midi, seconds: 0.5).prefix(Int(0.3 * Synth.sampleRate)))
+            let f = try #require(Pitch.detect(s, sampleRate: Synth.sampleRate), "midi \(midi)")
+            #expect(Music.midi(frequency: f).note == midi, "midi \(midi) read as \(f) Hz")
+        }
+    }
+
+    @Test func silenceHasNoPitch() {
+        #expect(Pitch.detect([Float](repeating: 0, count: 9_600), sampleRate: 48_000) == nil)
+        #expect(Pitch.detect(sine(220).map { $0 * 0.001 }, sampleRate: 48_000) == nil)
+    }
+
+    @Test func steadyNoteNeedsAgreement() {
+        var tracker = Pitch.Tracker(needed: 3)
+        #expect(tracker.add(45) == nil)
+        #expect(tracker.add(45) == nil)
+        #expect(tracker.add(45) == 45)
+        #expect(tracker.add(46) == nil)
+        #expect(tracker.add(nil) == nil)
+        #expect(tracker.add(46) == nil)
+    }
+}
+
+@Suite struct VoiceTests {
+    @Test func siriComesFirst() {
+        let voices = [
+            VoiceInfo(id: "com.apple.voice.compact.en-US.Samantha", name: "Samantha", language: "en-US", quality: 1),
+            VoiceInfo(id: "com.apple.voice.premium.en-US.Zoe", name: "Zoe", language: "en-US", quality: 3),
+            VoiceInfo(id: "com.apple.ttsbundle.siri_Nicky_en-US_compact", name: "Siri Voice 4", language: "en-US", quality: 2),
+            VoiceInfo(id: "com.apple.voice.premium.fr-FR.Thomas", name: "Thomas", language: "fr-FR", quality: 3),
+        ]
+        #expect(VoiceInfo.best(voices, preferring: "en-US")?.name == "Siri Voice 4")
+        #expect(VoiceInfo.best(voices.filter { !$0.isSiri }, preferring: "en-US")?.name == "Zoe")
+        #expect(VoiceInfo.best(voices.filter { $0.language == "fr-FR" }, preferring: "en-US")?.name == "Thomas")
+    }
+}
