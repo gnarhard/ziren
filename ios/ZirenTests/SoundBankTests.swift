@@ -6,14 +6,19 @@ import Testing
 /// A tiny SoundFont made at test time: one looped 440 Hz sine, played by a
 /// preset at each GM program asked for. Small enough to build in memory, and
 /// enough to prove the sampler path: pitch, timing, loops and fallback.
+///
+/// With `layers` above 1 the instrument has a zone for every key in each of
+/// that many velocity layers, as a big sampled piano does: 3 layers is 384
+/// zones, more than Apple's sampler keeps.
 enum TestSoundFont {
-    static func make(programs: [Int] = [0, 4, 16, 24, 89]) throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("test-\(programs.map(String.init).joined(separator: "-")).sf2")
-        try data(programs: programs).write(to: url)
+    static func make(programs: [Int] = [0, 4, 16, 24, 89], layers: Int = 1) throws -> URL {
+        let name = "test-\(programs.map(String.init).joined(separator: "-"))\(layers > 1 ? "-l\(layers)" : "").sf2"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        try data(programs: programs, layers: layers).write(to: url)
         return url
     }
 
-    static func data(programs: [Int]) -> Data {
+    static func data(programs: [Int], layers: Int = 1) -> Data {
         // 440 Hz at 44 kHz is exactly 100 frames a cycle, so the loop is seamless.
         let rate = 44_000, length = 8_800, loopStart = 4_400
         var smpl = Data()
@@ -38,11 +43,21 @@ enum TestSoundFont {
 
         var inst = Data(), ibag = Data(), igen = Data()
         inst.name("Sine"); inst.le(UInt16(0))
-        inst.name("EOI"); inst.le(UInt16(1))
-        ibag.le(UInt16(0)); ibag.le(UInt16(0))
-        ibag.le(UInt16(2)); ibag.le(UInt16(0))
-        igen.le(UInt16(54)); igen.le(UInt16(1)) // sampleModes: loop
-        igen.le(UInt16(53)); igen.le(UInt16(0)) // sampleID 0, last
+        var zones = 0
+        for key in 0..<(layers > 1 ? 128 : 1) {
+            for layer in 0..<layers {
+                ibag.le(UInt16(igen.count / 4)); ibag.le(UInt16(0))
+                if layers > 1 {
+                    igen.le(UInt16(43)); igen.append(UInt8(key)); igen.append(UInt8(key)) // keyRange, first
+                    igen.le(UInt16(44)); igen.append(UInt8(layer * 128 / layers)); igen.append(UInt8((layer + 1) * 128 / layers - 1)) // velRange
+                }
+                igen.le(UInt16(54)); igen.le(UInt16(1)) // sampleModes: loop
+                igen.le(UInt16(53)); igen.le(UInt16(0)) // sampleID 0, last
+                zones += 1
+            }
+        }
+        inst.name("EOI"); inst.le(UInt16(zones))
+        ibag.le(UInt16(igen.count / 4)); ibag.le(UInt16(0))
         igen.le(UInt32(0))
         let imod = Data(count: 10)
 
@@ -216,6 +231,66 @@ private func maxDiff(_ a: [Float], _ b: [Float]) -> Float {
             let f = try #require(Pitch.detect(s, sampleRate: Synth.sampleRate), "midi \(midi)")
             #expect(Music.midi(frequency: f).note == midi, "midi \(midi) read as \(f) Hz")
         }
+    }
+
+    /// Apple's sampler keeps 256 zones of a preset and plays silence for the
+    /// rest: here, every key from 86 up. The preset is cut into parts, so
+    /// every key sounds.
+    @Test func playsPresetsOverTheSamplerLimit() async throws {
+        let bank = SampleBank(url: try TestSoundFont.make(programs: [0], layers: 3))
+        for midi in [24, 60, 84, 85, 86, 100, 120] {
+            let s = try #require(await bank.tone(midi, seconds: 0.3, preset: SoundBankPreset(bank: 0, preset: 0)))
+            #expect(rms(s.prefix(Int(0.3 * Synth.sampleRate))) > 0.01, "midi \(midi) is silent")
+        }
+    }
+
+    @Test func cutsBigPresetsIntoParts() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("splits-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        // Under the limit: left alone.
+        #expect(SoundFontSplit.plan(for: try TestSoundFont.make(programs: [0]), bank: 0, preset: 0, in: dir) == nil)
+
+        let url = try TestSoundFont.make(programs: [0], layers: 3)
+        let plan = try #require(SoundFontSplit.plan(for: url, bank: 0, preset: 0, in: dir))
+        // Three zones a key: 85 keys fit in a part.
+        #expect(plan.keys == [0...84, 85...127])
+        #expect(SoundFontSplit.plan(for: url, bank: 0, preset: 0, in: dir) == plan, "the copy is made once")
+        // The parts are presets of the copy, and each now fits.
+        #expect(SoundFontSplit.plan(for: plan.url, bank: 0, preset: 0, in: dir) == nil)
+        #expect(SoundFontSplit.plan(for: plan.url, bank: 0, preset: 1, in: dir) == nil)
+        // A preset the bank lacks, and a file that is no bank.
+        #expect(SoundFontSplit.plan(for: url, bank: 0, preset: 5, in: dir) == nil)
+        #expect(SoundFontSplit.plan(for: URL(fileURLWithPath: "/nonexistent.sf2"), bank: 0, preset: 0, in: dir) == nil)
+
+        SoundFontSplit.removeCopies(of: url.deletingPathExtension().lastPathComponent, in: dir)
+        #expect(!FileManager.default.fileExists(atPath: plan.url.path), "copies go with their bank")
+    }
+
+    /// The sampler can drop part of a note the first time it reads it from
+    /// the file. A pass like that must not be the one that is kept.
+    @Test func rerunsUntilTwoPassesAgree() {
+        let clean: [Float] = [0.1, 0.2, 0.3]
+        let dropped: [Float] = [0.1, 0, 0.3]
+        func run(_ passes: [[Float]?], limit: Int = 4) -> (out: [Float]?, runs: Int) {
+            var runs = 0
+            let out = SampleBank.settled(limit: limit) {
+                defer { runs += 1 }
+                return runs < passes.count ? passes[runs] : passes.last ?? nil
+            }
+            return (out, runs)
+        }
+        // Two passes when the first is good.
+        #expect(run([clean, clean]).out == clean)
+        #expect(run([clean, clean]).runs == 2)
+        // A third when the first dropped something.
+        #expect(run([dropped, clean, clean]).out == clean)
+        #expect(run([dropped, clean, clean]).runs == 3)
+        // It gives up at the limit, with the last pass.
+        #expect(run([dropped, clean, dropped, clean, clean]).out == clean)
+        #expect(run([dropped, clean, dropped, clean, clean]).runs == 4)
+        // A pass that fails after one worked leaves the one that worked.
+        #expect(run([clean, nil]).out == clean)
+        #expect(run([nil]).out == nil)
     }
 
     @Test func checksDownloads() throws {

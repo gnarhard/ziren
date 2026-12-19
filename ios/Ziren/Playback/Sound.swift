@@ -139,4 +139,17 @@ nonisolated enum SoundBankFiles {
         let f = file(for: id)
         return FileManager.default.fileExists(atPath: f.path) ? f : nil
     }
+
+    /// Where the cut copies of banks are kept (SoundFontSplit). Caches: a
+    /// copy is made again in a moment when it is gone.
+    static var splits: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("SoundBankSplits", isDirectory: true)
+    }
+
+    /// Deletes a bank's file and the copies cut from it. The copies share the
+    /// bank's samples on disk, so its room isn't free while one is left.
+    static func delete(_ id: String) {
+        try? FileManager.default.removeItem(at: file(for: id))
+        SoundFontSplit.removeCopies(of: id, in: splits)
+    }
 }

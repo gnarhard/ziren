@@ -5,12 +5,22 @@ import AVFoundation
 /// on the phone. Returns nil when the bank or the preset won't load, so the
 /// caller can fall back.
 ///
-/// One engine and one sampler per bank, built on first use. The preset is
-/// reloaded only when it changes. The actor runs one render at a time.
+/// One engine per bank, built on first use. The preset is reloaded only when
+/// it changes. The actor runs one render at a time.
+///
+/// Most presets play through one sampler. One with more zones than Apple's
+/// sampler keeps is cut by key into parts (SoundFontSplit), each in its own
+/// sampler, and a note goes to the part that holds its key.
+///
+/// The sampler reads long samples from the file as it plays them. A render
+/// here runs hundreds of times faster than the clock, and when that part of
+/// the file isn't in memory yet it gets ahead of the reading: a note drops
+/// out for a moment, or one voice of a chord does. Nothing reports it, so
+/// every render is run again until two passes in a row agree (`settled`).
 actor SampleBank {
     let url: URL?
     private var engine: AVAudioEngine?
-    private var sampler: AVAudioUnitSampler?
+    private var parts: [Part] = []
     private var loaded: SoundBankPreset?
     private var broken = false
     /// Per preset: what brings its reference chord to `level`.
@@ -24,8 +34,16 @@ actor SampleBank {
     static let block: AVAudioFrameCount = 512
     /// Sampled releases ring longer than the synth's, so keep a second.
     static let tail = 1.0
+    /// The most times one render is run while its passes still differ.
+    static let passes = 4
 
     init(url: URL?) { self.url = url }
+
+    /// A sampler and the keys it plays.
+    private struct Part {
+        var sampler: AVAudioUnitSampler
+        var keys: ClosedRange<Int>
+    }
 
     private struct MIDI {
         var frame: Int
@@ -59,7 +77,7 @@ actor SampleBank {
     func unload() {
         engine?.stop()
         engine = nil
-        sampler = nil
+        parts = []
         loaded = nil
     }
 
@@ -80,20 +98,43 @@ actor SampleBank {
         return out
     }
 
+    /// Runs `pass` until two runs in a row give the same samples, and returns
+    /// them. A pass that dropped part of a note differs from the next one,
+    /// which finds that part of the file read. After `limit` passes the last
+    /// one stands.
+    nonisolated static func settled(limit: Int = passes, _ pass: () -> [Float]?) -> [Float]? {
+        guard var last = pass() else { return nil }
+        for _ in 1..<max(1, limit) {
+            guard let again = pass() else { return last }
+            if again == last { return again }
+            last = again
+        }
+        return last
+    }
+
     private func raw(_ events: [MIDI], seconds: Double, preset: SoundBankPreset) -> [Float]? {
-        guard let (engine, sampler) = prepare(preset), let send = sampler.auAudioUnit.scheduleMIDIEventBlock,
+        Self.settled { once(events, seconds: seconds, preset: preset) }
+    }
+
+    /// One pass through the samplers.
+    private func once(_ events: [MIDI], seconds: Double, preset: SoundBankPreset) -> [Float]? {
+        guard let engine = prepare(preset),
               let buffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: Self.block)
         else { return nil }
+        let sends = parts.compactMap { $0.sampler.auAudioUnit.scheduleMIDIEventBlock }
+        guard sends.count == parts.count, !sends.isEmpty else { return nil }
         // Ordered by frame; at the same frame a note-off goes first, so a
         // repeated note is let go before it strikes again.
         let events = events.sorted { $0.frame != $1.frame ? $0.frame < $1.frame : ($0.isOff && !$1.isOff) }
 
         // Start clean: nothing held or ringing from the last render.
-        for cc: UInt8 in [123, 120] {
-            var b: [UInt8] = [0xB0, cc, 0]
-            send(AUEventSampleTimeImmediate, 0, 3, &b)
+        for (part, send) in zip(parts, sends) {
+            for cc: UInt8 in [123, 120] {
+                var b: [UInt8] = [0xB0, cc, 0]
+                send(AUEventSampleTimeImmediate, 0, 3, &b)
+            }
+            part.sampler.reset()
         }
-        sampler.reset()
         engine.reset()
 
         let frames = Int((seconds * Synth.sampleRate).rounded(.up))
@@ -105,7 +146,10 @@ actor SampleBank {
             let n = min(Int(Self.block), frames - pos)
             while next < events.count, events[next].frame < pos + n {
                 var b = events[next].bytes
-                send(AUEventSampleTimeImmediate + AUEventSampleTime(max(0, events[next].frame - pos)), 0, b.count, &b)
+                // A note goes to the part that holds its key.
+                let key = Int(b[1])
+                let part = parts.firstIndex { $0.keys.contains(key) } ?? 0
+                sends[part](AUEventSampleTimeImmediate + AUEventSampleTime(max(0, events[next].frame - pos)), 0, b.count, &b)
                 next += 1
             }
             do {
@@ -122,35 +166,52 @@ actor SampleBank {
         return out
     }
 
-    private func prepare(_ preset: SoundBankPreset) -> (AVAudioEngine, AVAudioUnitSampler)? {
+    /// The engine with `preset` loaded into `parts`.
+    private func prepare(_ preset: SoundBankPreset) -> AVAudioEngine? {
         guard let url, !broken else { return nil }
-        if engine == nil {
+        if loaded == preset, let engine { return engine }
+        loaded = nil
+
+        let plan = SoundFontSplit.plan(for: url, bank: preset.bank, preset: preset.preset, in: SoundBankFiles.splits)
+        let keys = plan?.keys ?? [0...127]
+        // A new engine when the number of samplers changes, which also lets
+        // go of the samples the old ones held.
+        if engine == nil || parts.count != keys.count {
+            engine?.stop()
+            engine = nil
+            parts = []
             let e = AVAudioEngine()
-            let s = AVAudioUnitSampler()
+            let samplers = keys.map { _ in AVAudioUnitSampler() }
             do {
                 try e.enableManualRenderingMode(.offline, format: Cues.format, maximumFrameCount: Self.block)
-                e.attach(s)
-                e.connect(s, to: e.mainMixerNode, format: nil)
+                for s in samplers {
+                    e.attach(s)
+                    e.connect(s, to: e.mainMixerNode, format: nil)
+                }
                 try e.start()
             } catch {
                 broken = true
                 return nil
             }
             engine = e
-            sampler = s
+            parts = zip(samplers, keys).map { Part(sampler: $0, keys: $1) }
         }
-        guard let engine, let sampler else { return nil }
-        if loaded != preset {
-            loaded = nil
-            do {
-                let msb: UInt8 = preset.bank == 128 ? 0x78 : 0x79 // kAUSampleBankPercussionMSB, kAUSampleBankMSB
-                let lsb = UInt8(clamping: preset.bank == 128 ? 0 : preset.bank)
-                try sampler.loadSoundBankInstrument(at: url, program: UInt8(clamping: preset.preset), bankMSB: msb, bankLSB: lsb)
-            } catch {
-                return nil
+        do {
+            for (i, range) in keys.enumerated() {
+                parts[i].keys = range
+                if let plan {
+                    // The copy holds the parts as presets 0, 1, 2… of bank 0.
+                    try parts[i].sampler.loadSoundBankInstrument(at: plan.url, program: UInt8(clamping: i), bankMSB: 0x79, bankLSB: 0)
+                } else {
+                    let msb: UInt8 = preset.bank == 128 ? 0x78 : 0x79 // kAUSampleBankPercussionMSB, kAUSampleBankMSB
+                    let lsb = UInt8(clamping: preset.bank == 128 ? 0 : preset.bank)
+                    try parts[i].sampler.loadSoundBankInstrument(at: url, program: UInt8(clamping: preset.preset), bankMSB: msb, bankLSB: lsb)
+                }
             }
-            loaded = preset
+        } catch {
+            return nil
         }
-        return (engine, sampler)
+        loaded = preset
+        return engine
     }
 }

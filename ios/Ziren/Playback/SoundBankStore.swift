@@ -97,7 +97,7 @@ final class SoundBankStore {
         let file = SoundBankFiles.file(for: id)
         Task {
             await BankCache.shared.drop(file)
-            try? FileManager.default.removeItem(at: file)
+            SoundBankFiles.delete(id)
         }
     }
 
@@ -125,7 +125,7 @@ final class SoundBankStore {
         defer { try? FileManager.default.removeItem(at: url) }
         guard (try? check(url, size: b.sizeBytes, sha256: b.sha256)) == true else { return false }
         var dest = SoundBankFiles.file(for: b.id)
-        try? FileManager.default.removeItem(at: dest)
+        SoundBankFiles.delete(b.id)
         guard (try? FileManager.default.moveItem(at: url, to: dest)) != nil else { return false }
         var v = URLResourceValues()
         v.isExcludedFromBackup = true

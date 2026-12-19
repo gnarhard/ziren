@@ -122,7 +122,7 @@ The file has one preset, `0:0`, named "Instrument" (one instrument with 960 samp
 
 The file is 1.27 GB, not the 232 MB the design expected, and FreePats publishes no smaller SF2 of it. `AVAudioUnitSampler` doesn't load every sample. On a Mac it loaded in 0.55 s and rendered a C4 with a peak resident size of 229 MB. In the iOS simulator, rendering a 22-second exercise through it took the test process from about 130 MB to a peak footprint of 249 MB, so about 120 MB for the bank. Measure again on an iPhone. The app keeps at most two banks loaded.
 
-It doesn't load whole: on iOS every key from G#4 (MIDI 68) up plays silent, because the sampler stops reading the file partway (see `salamander_lite`). It stays in the catalog for anyone who wants it, and its description says so.
+Loaded as it is, the preset plays silence from G#4 to E6 (MIDI 68–88): `AVAudioUnitSampler` keeps 256 zones of a preset and this one has 960 (see "The sampler's zone limit" below). The app cuts it into four parts by key, and then all 88 keys play.
 
 ## salamander_lite
 
@@ -142,4 +142,23 @@ It doesn't load whole: on iOS every key from G#4 (MIDI 68) up plays silent, beca
 |---|---|---|
 | 0 | `0:0` | Instrument |
 
-Why it exists: `AVAudioUnitSampler` stops loading the full 1.27 GB bank partway, silently. Its samples are stored low to high, so in the iOS simulator every key from G#4 (MIDI 68) up rendered silent. `--layers 4` keeps, in each of the 30 key ranges, layers 1, 6, 11 and 16 of 16 (velocities 1–26, 27–50, 51–88, 89–127 at middle C), so the app's lead-in notes (velocity 80) and sung notes (96) still use different samples. Checked through `SampleBank` in the iOS 27.3 simulator: all 88 keys, MIDI 21–108, play. Not yet measured on an iPhone.
+Why it exists: the full bank is 1.27 GB, a lot to download and keep for a warm-up. It was first made because the full bank played silence from G#4 up, which was then put down to its size; the cause was the sampler's zone limit (below), and the app now plays both. `--layers 4` keeps, in each of the 30 key ranges, layers 1, 6, 11 and 16 of 16 (velocities 1–26, 27–50, 51–88, 89–127 at middle C), so the app's lead-in notes (velocity 80) and sung notes (96) still use different samples. Its 240 zones are under the limit. Checked through `SampleBank` in the iOS 27.3 simulator: all 88 keys, MIDI 21–108, play. Not yet measured on an iPhone.
+
+## The sampler's zone limit
+
+`AVAudioUnitSampler` keeps at most 256 zones of one preset in a layer (zones that share their settings land in one layer). A preset with more loads without an error. The zones past the limit then play silence, or play the wrong samples and can read outside them and crash. Found on a Mac and in the iOS 27.3 simulator with a made-up bank: 320 one-sample zones in a preset, and zones 256–319 are silent.
+
+It counts every zone of every instrument the preset names, including zones no note can reach because the preset's key or velocity range shuts them out.
+
+| Bank | Preset | Zones | Loaded as it is |
+|---|---|---|---|
+| `salamander_grand` | `0:0` | 960 (left and right, 16 layers, 30 key ranges) | Left channel silent for MIDI 68–88. The app renders in mono from the left, so those keys were silent. |
+| `generaluser_gs` | `0:0` | 1,056, of which 200 can sound | Wrong samples from about MIDI 40 up, several times too loud; the probe crashed inside the sampler at MIDI 65. |
+| `musescore_general` | `0:0` | 612 | Every key plays, and matches the cut version within 0.5 dB at velocities 80, 96 and 100. |
+| `fluidr3_gm` | `0:0` | 360 | The same. |
+
+The other presets the catalog uses are under 256 zones. Many presets it doesn't use are over.
+
+What the app does (`ios/Ziren/Playback/SoundFontSplit.swift`): for a preset over the limit it drops the zones no note can reach and cuts the rest by key into parts of at most 256 zones. The parts are written as presets of a copy of the bank, in Caches. The copy is an APFS clone with only its last list (`pdta`) rewritten, so it shares the samples and costs a few kilobytes. `SampleBank` loads each part into its own sampler and sends each note to the part that holds its key. Copies are deleted with their bank, and made again when missing.
+
+Checked through `SampleBank` in the iOS 27.3 simulator: all 88 keys of all four pianos play. Not yet heard on an iPhone.

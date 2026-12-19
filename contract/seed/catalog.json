@@ -767,7 +767,7 @@
     {
       "id": "salamander_grand",
       "name": "Salamander Grand Piano",
-      "description": "A Yamaha C5 concert grand with all 16 loudness layers. Piano only. Very large: on iPhone, notes from G#4 up may not play. Salamander Lite is the safer choice.",
+      "description": "A Yamaha C5 concert grand with all 16 loudness layers. Piano only. Very large: Salamander Lite is the same piano at a quarter of the size.",
       "license": "CC BY 3.0",
       "attribution": "Salamander Grand Piano by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). SF2 version by the FreePats project.",
       "size_bytes": 1266462334,
@@ -782,7 +782,7 @@
     {
       "id": "salamander_lite",
       "name": "Salamander Lite",
-      "description": "The same Yamaha C5 grand with 4 of its 16 loudness layers, a quarter of the size. Piano only. Every key plays on iPhone.",
+      "description": "The same Yamaha C5 grand with 4 of its 16 loudness layers, a quarter of the size. Piano only.",
       "license": "CC BY 3.0",
       "attribution": "Salamander Grand Piano by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). SF2 version by the FreePats project. Cut to 4 velocity layers for Ziren.",
       "size_bytes": 312849848,
