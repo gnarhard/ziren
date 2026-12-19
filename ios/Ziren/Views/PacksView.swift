@@ -11,14 +11,15 @@ enum PackColors {
 struct PacksView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(API.self) private var api
-    @State private var path: [PacksRoute] = []
+    /// Packs and routines (a routine is pushed by its id), so a NavigationPath:
+    /// a typed path of packs dropped every routine link.
+    @State private var path = NavigationPath()
     @State private var editing: PackDraft?
     @State private var undo: DeletedPack?
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+            List {
                     HStack {
                         VStack(alignment: .leading, spacing: 0) {
                             Text("Packs").font(Theme.title(34)).accessibilityAddTraits(.isHeader)
@@ -31,6 +32,7 @@ struct PacksView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("New pack")
                     }
+                    .clayRow(top: 8, bottom: 7)
                     if store.livePacks.isEmpty {
                         VStack(spacing: 14) {
                             Text("Group your routines into packs, like a show, a tour or a teacher's set. Share a pack and other singers see it in Discover.")
@@ -39,36 +41,35 @@ struct PacksView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .card(radius: 18, padding: 20)
+                        .clayRow(top: 7, bottom: 7)
                     }
-                    VStack(spacing: 10) {
-                        ForEach(store.livePacks) { p in
-                            NavigationLink(value: PacksRoute.pack(p.id)) { PackRow(pack: p, routines: routines(in: p.id), by: by(p)) }
-                                .buttonStyle(.plain)
-                        }
-                        let loose = looseRoutines
-                        if !loose.isEmpty {
-                            NavigationLink(value: PacksRoute.none) { PackRow(pack: nil, routines: loose, by: nil) }
-                                .buttonStyle(.plain)
-                        }
+                    // Buttons, not NavigationLinks: a list puts its own chevron on links.
+                    ForEach(store.livePacks) { p in
+                        Button { path.append(PacksRoute.pack(p.id)) } label: { PackRow(pack: p, routines: routines(in: p.id), by: by(p)) }
+                            .buttonStyle(.plain)
+                            .clayRow(top: 5, bottom: 5)
+                            .deletable { undo = store.deletePack(p) }
                     }
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
+                    let loose = looseRoutines
+                    if !loose.isEmpty {
+                        Button { path.append(PacksRoute.none) } label: { PackRow(pack: nil, routines: loose, by: nil) }
+                            .buttonStyle(.plain)
+                            .clayRow(top: 5, bottom: 5)
+                    }
             }
-            .background(Theme.background)
+            .clayList()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: PacksRoute.self) { route in
                 switch route {
-                case .pack(let id): PackDetail(packID: id, edit: { editing = PackDraft(pack: store.packs[id]) })
-                case .none: PackDetail(packID: nil, edit: {})
+                case .pack(let id): PackDetail(packID: id, edit: { editing = PackDraft(pack: store.packs[id]) }, open: { path.append($0) })
+                case .none: PackDetail(packID: nil, edit: {}, open: { path.append($0) })
                 }
             }
             .navigationDestination(for: String.self) { id in RoutineView(routineID: id) }
         }
         .sheet(item: $editing) { d in
             PackSheet(draft: d) { deleted in
-                path.removeAll()
+                path = NavigationPath()
                 undo = deleted
             }
             .noTabBarMargin()
@@ -158,12 +159,14 @@ struct PackDetail: View {
     @Environment(\.dismiss) private var dismiss
     var packID: String?
     var edit: () -> Void
+    /// Opens a routine by its id.
+    var open: (String) -> Void
+    @State private var deleting: Routine?
 
     var body: some View {
         let pack = packID.flatMap { store.packs[$0] }
         let mine = pack.map { SyncService.shared.owns($0) } ?? true
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+        List {
                 HStack(spacing: 14) {
                     Image(systemName: pack == nil ? "tray" : "folder.fill")
                         .font(.system(size: 26))
@@ -173,35 +176,44 @@ struct PackDetail: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(pack?.name ?? "No pack").font(Theme.title(32)).lineLimit(2)
                         if let pack {
-                            Text(mine ? "by you" : "by \(pack.ownerName ?? "another singer")")
+                            Text(([mine ? "by you" : "by \(pack.ownerName ?? "another singer")"]
+                                  + (pack.shared ? ["shared", Pack.priceLabel(pack.priceCents)] : [])).joined(separator: " · "))
                                 .font(Theme.body(13, relativeTo: .footnote)).foregroundStyle(Theme.groundSecondary)
                         }
                         Text(PackRow.meta(routines, store: store)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary)
+                        if let pack {
+                            // A pack changes when any of its routines does.
+                            UpdatedLine(date: ([pack.updatedAt] + routines.map(\.updatedAt)).max() ?? pack.updatedAt)
+                        }
                     }
                 }
-                Eyebrow(text: "Routines")
-                VStack(spacing: 8) {
-                    ForEach(routines) { r in
-                        RoutineRow(routine: r, showPack: false).routineTile()
-                    }
-                    if routines.isEmpty {
-                        Text("No routines yet.").font(Theme.body(14)).foregroundStyle(Theme.groundSecondary)
-                            .frame(maxWidth: .infinity, minHeight: 64)
+                .clayRow(top: 16, bottom: 9)
+                Eyebrow(text: "Routines").clayRow(top: 9, bottom: 9)
+                ForEach(routines) { r in
+                    RoutineRow(routine: r, showPack: false).routineTile()
+                        .clayRow()
+                        .deletable(enabled: mine) { deleting = r }
+                }
+                if routines.isEmpty {
+                    Text("No routines yet.").font(Theme.body(14)).foregroundStyle(Theme.groundSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .clayRow()
+                }
+                Group {
+                    if mine {
+                        Button { addRoutine() } label: {
+                            Label("New routine", systemImage: "plus").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(DashedButtonStyle())
+                    } else if let pack {
+                        Text("Saved from Discover. Only \(pack.ownerName ?? "its owner") can change it; their updates reach you when you sync.")
+                            .font(Theme.body(13)).foregroundStyle(Theme.groundSecondary)
                     }
                 }
-                if mine {
-                    Button { addRoutine() } label: {
-                        Label("New routine", systemImage: "plus").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(DashedButtonStyle())
-                } else if let pack {
-                    Text("Saved from Discover. Only \(pack.ownerName ?? "its owner") can change it; their updates reach you when you sync.")
-                        .font(Theme.body(13)).foregroundStyle(Theme.groundSecondary)
-                }
-            }
-            .padding(16)
+                .clayRow(top: 14, bottom: 16)
         }
-        .background(Theme.background)
+        .clayList()
+        .confirmDeleting(routine: $deleting, store: store)
         .navigationBarTitleDisplayMode(.inline)
         .figureBackButton()
         .toolbar {
@@ -223,6 +235,7 @@ struct PackDetail: View {
         let r = Routine(name: "New warm-up", packID: packID, sort: store.routines.count)
         store.save(r)
         SyncService.shared.soon()
+        open(r.id)
     }
 }
 
@@ -239,6 +252,8 @@ struct PackSheet: View {
     var deleted: (DeletedPack) -> Void
     @State private var name = ""
     @State private var color = PackColors.swatches[0].hex
+    @State private var shared = false
+    @State private var price: Int?
     @State private var confirming = false
 
     var body: some View {
@@ -286,6 +301,7 @@ struct PackSheet: View {
                             }
                         }
                     }
+                    sharing
                     if draft.pack != nil {
                         Button("Delete pack", role: .destructive) { confirming = true }
                             .buttonStyle(DestructiveButtonStyle())
@@ -298,8 +314,8 @@ struct PackSheet: View {
             .navigationTitle(draft.pack == nil ? "New pack" : "Edit pack")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                FigureToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.buttonStyle(NavChipStyle()) }
-                FigureToolbarItem(placement: .confirmationAction) {
+                FigureToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() }.buttonStyle(NavChipStyle()) }
+                FigureToolbarItem(placement: .topBarTrailing) {
                     Button(draft.pack == nil ? "Create" : "Save") { save() }.disabled(trimmed.isEmpty).buttonStyle(NavChipStyle(prominent: true))
                 }
             }
@@ -312,7 +328,55 @@ struct PackSheet: View {
         .onAppear {
             name = draft.pack?.name ?? ""
             color = draft.pack?.color ?? PackColors.swatches[store.livePacks.count % PackColors.swatches.count].hex
+            shared = draft.pack?.shared ?? false
+            price = draft.pack?.priceCents
         }
+    }
+
+    private var sharing: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Eyebrow(text: "Sharing")
+            VStack(alignment: .leading, spacing: 0) {
+                Toggle(isOn: $shared.animation()) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Share in Discover").font(Theme.body(16, .semibold)).foregroundStyle(Theme.text)
+                        Text("Other singers can find it and save it to their library.")
+                            .font(Theme.body(13)).foregroundStyle(Theme.secondary)
+                    }
+                }
+                .tint(Theme.gold)
+                .padding(.vertical, 14)
+                if shared {
+                    Rectangle().fill(Theme.divider).frame(height: 1)
+                    HStack {
+                        Text("Price").font(Theme.body(16, .semibold)).foregroundStyle(Theme.text)
+                        Spacer()
+                        FigureMenu(selection: $price, options: priceOptions) {
+                            HStack(spacing: 6) {
+                                Text(Pack.priceLabel(price)).font(Theme.mono(15)).foregroundStyle(Theme.lightGold)
+                                Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
+                            }
+                            .frame(minHeight: 44)
+                        }
+                        .accessibilityLabel("Price, \(Pack.priceLabel(price))")
+                    }
+                    .padding(.vertical, 6)
+                }
+            }
+            .padding(.horizontal, 16)
+            .figure(radius: 14, incised: false)
+            if shared {
+                Label("Payments aren't live yet. The price shows on your pack, but nobody is charged.", systemImage: "info.circle")
+                    .font(Theme.body(13)).foregroundStyle(Theme.groundSecondary)
+            }
+        }
+    }
+
+    /// Price tiers, plus the pack's own price if it isn't one of them.
+    private var priceOptions: [(Int?, String)] {
+        var tiers: [Int?] = [nil, 99, 199, 299, 499, 699, 999, 1499, 1999]
+        if let p = draft.pack?.priceCents, !tiers.contains(p) { tiers.append(p); tiers.sort { ($0 ?? 0) < ($1 ?? 0) } }
+        return tiers.map { ($0, Pack.priceLabel($0)) }
     }
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -329,23 +393,17 @@ struct PackSheet: View {
         var p = draft.pack ?? Pack(name: trimmed, color: color, sort: store.livePacks.count)
         p.name = trimmed
         p.color = color
+        p.shared = shared
+        // A pack that isn't shared keeps no price.
+        p.priceCents = shared ? price.map { min(max($0, 0), Pack.maxPriceCents) } : nil
         store.save(p)
         SyncService.shared.soon()
         dismiss()
     }
 
     private func delete() {
-        guard var p = draft.pack else { return }
-        let moved = inPack.map(\.id)
-        for var r in inPack {
-            r.packID = nil
-            store.save(r)
-        }
-        let before = p
-        p.deletedAt = Wire.now()
-        store.save(p)
-        SyncService.shared.soon()
-        deleted(DeletedPack(pack: before, routineIDs: moved))
+        guard let p = draft.pack else { return }
+        deleted(store.deletePack(p))
         dismiss()
     }
 }
@@ -402,5 +460,13 @@ struct DestructiveButtonStyle: ButtonStyle {
             .background(Theme.coralBackground.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.coralBorder))
             .contentShape(RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+extension Pack {
+    /// "Free" or "$2.99".
+    static func priceLabel(_ cents: Int?) -> String {
+        guard let cents, cents > 0 else { return "Free" }
+        return (Decimal(cents) / 100).formatted(.currency(code: "USD"))
     }
 }

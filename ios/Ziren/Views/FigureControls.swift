@@ -80,12 +80,41 @@ struct NavChipStyle: ButtonStyle {
         configuration.label
             .font(Theme.body(15, .heavy))
             .foregroundStyle(prominent ? Theme.ink : Theme.lightGold)
+            // A sheet's leading bar slot squeezes its item to a circle otherwise.
+            .fixedSize()
             .padding(.horizontal, 16)
             .frame(minHeight: 40)
             .background(prominent ? Theme.gold : Theme.control, in: Capsule())
             .overlay(Capsule().strokeBorder(prominent ? Theme.ink : Theme.controlBorder, lineWidth: 1.5))
             .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.75 : 1)
             .contentShape(Capsule())
+    }
+}
+
+/// A small secondary action on a figure: icon and words in a clay-edged capsule.
+struct PillButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(PillLabelStyle())
+            .font(Theme.body(14, .semibold, relativeTo: .subheadline))
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 40)
+            .background(Theme.well, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.controlBorder, lineWidth: 1))
+            .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.75 : 1)
+            .contentShape(Capsule())
+    }
+}
+
+private struct PillLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 7) {
+            configuration.icon.font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.lightGold)
+            configuration.title
+        }
     }
 }
 
@@ -100,18 +129,6 @@ struct FigureToolbarItem<Content: View>: ToolbarContent {
         } else {
             ToolbarItem(placement: placement, content: content)
         }
-    }
-}
-
-/// Edit and Done for a list, in the bar.
-struct FigureEditButton: View {
-    @Environment(\.editMode) private var editMode
-    var body: some View {
-        let editing = editMode?.wrappedValue.isEditing == true
-        Button(editing ? "Done" : "Edit") {
-            withAnimation { editMode?.wrappedValue = editing ? .inactive : .active }
-        }
-        .buttonStyle(NavChipStyle(prominent: editing))
     }
 }
 

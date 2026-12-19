@@ -7,6 +7,7 @@ struct RoutinesView: View {
     @Environment(SyncService.self) private var sync
     @State private var filter: PackFilter = .all
     @State private var path: [String] = []
+    @State private var deleting: Routine?
 
     enum PackFilter: Hashable {
         case all, none, pack(String)
@@ -14,28 +15,25 @@ struct RoutinesView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    header
-                    if let hero = store.defaultRoutine { HeroCard(routine: hero) }
-                    filters
-                    LazyVStack(spacing: 8) {
-                        ForEach(shown) { r in
-                            RoutineRow(routine: r).routineTile()
-                        }
-                        if shown.isEmpty {
-                            Text("No routines here yet.")
-                                .font(Theme.body(14))
-                                .foregroundStyle(Theme.groundSecondary)
-                                .frame(maxWidth: .infinity, minHeight: 80)
-                        }
-                    }
+            List {
+                header.clayRow(top: 8, bottom: 7)
+                if let hero = store.defaultRoutine { HeroCard(routine: hero).clayRow(top: 7, bottom: 7) }
+                filters.clayRow(top: 7, bottom: 7, horizontal: 0)
+                ForEach(shown) { r in
+                    RoutineRow(routine: r).routineTile()
+                        .clayRow()
+                        .deletable { deleting = r }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
+                if shown.isEmpty {
+                    Text("No routines here yet.")
+                        .font(Theme.body(14))
+                        .foregroundStyle(Theme.groundSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 80)
+                        .clayRow()
+                }
             }
-            .background(Theme.background)
+            .clayList()
+            .confirmDeleting(routine: $deleting, store: store)
             .refreshable { await sync.sync() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { id in RoutineView(routineID: id) }
@@ -70,7 +68,6 @@ struct RoutinesView: View {
             }
             .padding(.horizontal, 16)
         }
-        .padding(.horizontal, -16)
         .accessibilityLabel("Filter by pack")
     }
 
@@ -164,7 +161,6 @@ struct RoutineRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            NavigationLink(value: routine.id) {
                 HStack(spacing: 12) {
                     RidgeThumbnail(routine: routine, store: store)
                     VStack(alignment: .leading, spacing: 1) {
@@ -198,8 +194,7 @@ struct RoutineRow: View {
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+                .hiddenLink(routine.id)
             Button {
                 Task { try? await player.start(routine) }
             } label: {

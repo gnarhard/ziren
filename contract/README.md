@@ -29,7 +29,7 @@ Both test suites read these files directly: `web/` from `../contract`, `ios/` as
 
 | Record | Holds | Notes |
 | --- | --- | --- |
-| `pack` | name, color, sort, owner_id, owner_name | Groups routines (e.g. "Adelitas Way tour", "Solo") |
+| `pack` | name, color, sort, owner_id, owner_name, shared, price_cents | Groups routines (e.g. "Adelitas Way tour", "Solo") |
 | `routine` | pack_id, name, description, kind, target_minutes, widget_pinned, origin, **steps[]** | Steps are embedded and ordered; a routine is one sync unit |
 | `exercise` | name, category, tags, instrument_id, origin, **pattern**, **cue** | Pattern and cue are embedded; an exercise is one sync unit |
 | `settings` | vocal_low, vocal_high, voice_id, speech_rate | One per singer, `id` is always `00000000-0000-0000-0000-000000000000` |
@@ -37,6 +37,8 @@ Both test suites read these files directly: `web/` from `../contract`, `ios/` as
 Deviation from the original spec, on purpose: Pattern, Cue and RoutineStep are not separate records. Each only ever belongs to one parent, and embedding them means an edit is one write and last-write-wins never splits a routine from its steps.
 
 A pack's `owner_id` and `owner_name` are set by the server on every pull: the singer's own user ID and the display name from `PATCH /api/v1/me` (null until they set one). The server ignores them on push. For now every pack belongs to the singer who holds it.
+
+A pack's `shared` (default false) says its owner offers it in Discover, and `price_cents` (0 to 9999, US cents; null or absent means free) is what they ask for it. The price is a placeholder: nothing is charged, and Discover doesn't list packs yet. Both are the owner's to set and sync like any other field.
 
 A routine's `description` is one or two plain sentences, at most 280 characters, or null when empty.
 

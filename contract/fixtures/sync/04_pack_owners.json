@@ -1,5 +1,5 @@
 {
-  "description": "A pack comes back from pull stamped with its owner: the singer who holds it, with the display name they set (null until they set one). Owner fields the app pushes are ignored. A routine keeps its description; one over 280 characters is refused.",
+  "description": "A pack comes back from pull stamped with its owner: the singer who holds it, with the display name they set (null until they set one). Owner fields the app pushes are ignored; whether the pack is shared and its placeholder price are kept. A routine keeps its description; one over 280 characters is refused.",
   "steps": [
     {
       "push": {
@@ -12,7 +12,9 @@
             "color": "#E8C36A",
             "sort": 0,
             "owner_id": "99999999-9999-4999-8999-999999999999",
-            "owner_name": "Someone else"
+            "owner_name": "Someone else",
+            "shared": true,
+            "price_cents": 299
           }
         ],
         "routines": [
@@ -67,6 +69,8 @@
         ],
         "owner": "self",
         "owner_name": null,
+        "shared": [true],
+        "prices": [299],
         "routines": [
           "88888888-8888-4888-8888-888888888888"
         ],

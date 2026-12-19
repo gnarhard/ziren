@@ -7,14 +7,14 @@ struct ExerciseListView: View {
     @Environment(Player.self) private var player
     @State private var filter: String?
     @State private var path = NavigationPath()
+    @State private var deleting: Exercise?
 
     var body: some View {
         NavigationStack(path: $path) { list }
     }
 
     private var list: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+        List {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Exercises").font(Theme.title(34)).accessibilityAddTraits(.isHeader)
@@ -28,6 +28,7 @@ struct ExerciseListView: View {
                     .accessibilityLabel("New exercise")
                 }
                 .frame(minHeight: 56)
+                .clayRow(top: 8, bottom: 0)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         chip(nil, "All", store.exercises.count)
@@ -39,22 +40,18 @@ struct ExerciseListView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 6)
                 }
-                .padding(.horizontal, -16)
-                LazyVStack(spacing: 8) {
-                    ForEach(shown) { e in
-                        ExerciseRow(exercise: e)
-                            .padding(.leading, 10)
-                            .padding(.trailing, 12)
-                            .figure(radius: 14, incised: false)
-                    }
+                .clayRow(top: 0, bottom: 6, horizontal: 0)
+                ForEach(shown) { e in
+                    ExerciseRow(exercise: e)
+                        .padding(.leading, 10)
+                        .padding(.trailing, 12)
+                        .figure(radius: 14, incised: false)
+                        .clayRow()
+                        .deletable { deleting = e }
                 }
-                .padding(.top, 6)
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
         }
-        .background(Theme.background)
+        .clayList()
+        .confirmDeleting(exercise: $deleting, store: store)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: Exercise.self) { e in ExerciseEditor(exercise: e) }
         .navigationDestination(for: NewExerciseRoute.self) { _ in
@@ -200,8 +197,7 @@ struct ExerciseRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Play \(exercise.name)")
-            NavigationLink(value: exercise) {
-                HStack(spacing: 8) {
+            HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(exercise.name).font(Theme.body(16, .bold, relativeTo: .headline)).lineLimit(1)
                         Text(ExerciseRow.meta(exercise)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary).lineLimit(1)
@@ -211,8 +207,7 @@ struct ExerciseRow: View {
                 }
                 .frame(minHeight: 76)
                 .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+                .hiddenLink(exercise)
         }
     }
 
@@ -249,6 +244,9 @@ struct ExerciseEditor: View {
                         .accessibilityLabel("Name")
                     Text("\(Wire.categoryName(exercise.category)) · \(instrumentName) · \(keys.count) keys")
                         .font(Theme.mono(13, relativeTo: .footnote)).foregroundStyle(Theme.groundSecondary)
+                    if let saved = store.exercisesByID[exercise.id] {
+                        UpdatedLine(date: saved.updatedAt)
+                    }
                 }
                 if let problem = exercise.pattern.rangeProblem(low: store.settings.vocalLow, high: store.settings.vocalHigh) {
                     Label(problem, systemImage: "exclamationmark.triangle.fill")
@@ -281,14 +279,9 @@ struct ExerciseEditor: View {
             }
             .noTabBarMargin()
         }
-        .confirmationDialog(deleteMessage, isPresented: $confirmDelete, titleVisibility: .visible) {
+        .confirmationDialog(store.deleteExerciseMessage(exercise), isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
-                store.delete(exercise: exercise.id)
-                for var r in store.routines(using: exercise.id) {
-                    r.steps.removeAll { $0.exerciseID == exercise.id }
-                    store.save(r)
-                }
-                SyncService.shared.soon()
+                store.deleteExercise(exercise.id)
                 dismiss()
             }
         }
@@ -420,10 +413,6 @@ struct ExerciseEditor: View {
         }
     }
 
-    private var deleteMessage: String {
-        let users = store.routines(using: exercise.id).map(\.name)
-        return users.isEmpty ? "Delete \(exercise.name)?" : "Delete \(exercise.name)? It will also come out of \(users.joined(separator: ", "))."
-    }
 
     private func finishRecording() {
         if let (sha, ms) = recorder.stop() {

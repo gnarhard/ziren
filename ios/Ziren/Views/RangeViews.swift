@@ -14,43 +14,55 @@ struct RangeNoteRow: View {
     @State private var finding = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(title)
-                Spacer()
-                Button { set(midi - 1) } label: { Image(systemName: "minus").frame(width: 20, height: 20) }
-                    .disabled(midi <= allowed.lowerBound)
-                    .accessibilityLabel("Down a semitone")
-                FigureMenu(selection: Binding(get: { midi }, set: set),
-                           options: allowed.reversed().map { ($0, Music.noteName($0)) }) {
-                    Text(Music.noteName(midi))
-                        .font(.title3.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(Theme.text)
-                        .frame(minWidth: 52)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Eyebrow(text: title, onFigure: true)
+                    FigureMenu(selection: Binding(get: { midi }, set: set),
+                               options: allowed.reversed().map { ($0, Music.noteName($0)) }) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(Music.noteName(midi))
+                                .font(Theme.body(34, .heavy, relativeTo: .largeTitle).monospacedDigit())
+                                .foregroundStyle(Theme.lightGold)
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(Theme.secondary)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("\(title), \(Music.noteName(midi))")
+                    .accessibilityHint("Pick from a list")
                 }
-                .accessibilityLabel("\(title), \(Music.noteName(midi))")
-                Button { set(midi + 1) } label: { Image(systemName: "plus").frame(width: 20, height: 20) }
-                    .disabled(midi >= allowed.upperBound)
-                    .accessibilityLabel("Up a semitone")
+                Spacer(minLength: 0)
+                stepper("minus", "Down a semitone", enabled: midi > allowed.lowerBound) { set(midi - 1) }
+                stepper("plus", "Up a semitone", enabled: midi < allowed.upperBound) { set(midi + 1) }
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .tint(Theme.secondary)
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Button { tone.play(midi) } label: { Label("Hear it", systemImage: "speaker.wave.2.fill") }
                 Button { finding = true } label: { Label("Sing to find it", systemImage: "mic.fill") }
             }
-            .font(.subheadline)
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .tint(Theme.secondary)
-            .foregroundStyle(Theme.text)
+            .buttonStyle(PillButtonStyle())
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 14)
         .sheet(isPresented: $finding) {
             PitchFinderSheet(title: title, end: end, allowed: allowed, tone: tone) { set($0) }
                 .noTabBarMargin()
         }
+    }
+
+    private func stepper(_ icon: String, _ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(Theme.text)
+                .frame(width: 44, height: 44)
+                .background(Theme.well, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.controlBorder, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
+        .accessibilityLabel(label)
     }
 
     private func set(_ n: Int) {
@@ -129,7 +141,7 @@ struct PitchFinderSheet: View {
             .frame(maxHeight: .infinity, alignment: .top)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { FigureToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.buttonStyle(NavChipStyle()) } }
+            .toolbar { FigureToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() }.buttonStyle(NavChipStyle()) } }
         }
         .presentationDetents([.medium])
         .task { await listener.start() }

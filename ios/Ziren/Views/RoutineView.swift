@@ -41,13 +41,9 @@ struct RoutineView: View {
             }
             Section {
                 ForEach(Array(routine.steps.enumerated()), id: \.offset) { i, step in
-                    StepRow(step: step, number: i + 1) { remove(at: i) }
-                        // Deleting is the row's own button in edit mode, so the list
-                        // adds no delete column and nothing slides sideways.
-                        .deleteDisabled(true)
-                        .swipeActions(edge: .trailing) {
-                            Button("Remove", systemImage: "trash", role: .destructive) { remove(at: i) }
-                        }
+                    // Long press drags to reorder (onMove below); swipe removes.
+                    StepRow(step: step, number: i + 1)
+                        .deletable("Remove", menu: false) { remove(at: i) }
                         .listRowBackground(Theme.surface)
                         .listRowSeparatorTint(Theme.divider)
                 }
@@ -63,16 +59,16 @@ struct RoutineView: View {
                 }
             } header: {
                 Eyebrow(text: "Exercises")
-            }
-            Section {
-                Button { adding = true } label: { Label("Add exercise", systemImage: "plus") }
-                    .buttonStyle(DashedButtonStyle())
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                Button("Delete warm-up", role: .destructive) { confirmDelete = true }
-                    .buttonStyle(DestructiveButtonStyle())
-                    .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 0, trailing: 0))
-                    .listRowBackground(Color.clear)
+            } footer: {
+                // In the footer, not in rows: a list clips its rows to the
+                // section's rounded corners, which cut off the dashed border.
+                VStack(spacing: 12) {
+                    Button { adding = true } label: { Label("Add exercise", systemImage: "plus") }
+                        .buttonStyle(DashedButtonStyle())
+                    Button("Delete warm-up", role: .destructive) { confirmDelete = true }
+                        .buttonStyle(DestructiveButtonStyle())
+                }
+                .padding(.top, 14)
             }
             .listRowSeparator(.hidden)
         }
@@ -84,7 +80,6 @@ struct RoutineView: View {
         .toolbar {
             // The name is edited in the header, so the bar stays empty.
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
-            FigureToolbarItem(placement: .topBarTrailing) { FigureEditButton() }
         }
         .sheet(isPresented: $adding) {
             ExercisePicker { e in
@@ -141,6 +136,7 @@ struct RoutineView: View {
                 .accessibilityLabel("Description")
                 .padding(.bottom, 4)
                 .overlay(alignment: .bottom) { DashedLine() }
+            UpdatedLine(date: routine.updatedAt)
             WrapLayout(spacing: 8) {
                     FigureMenu(selection: binding(routine, \.kind),
                                options: Wire.kinds.map { ($0, Self.kindNames[$0] ?? $0) }) {
@@ -287,25 +283,15 @@ struct DashedLine: View {
     }
 }
 
-/// One exercise in a warm-up. The same layout in and out of edit mode: in
-/// edit mode the number turns into a remove button in the same spot.
+/// One exercise in a warm-up.
 struct StepRow: View {
     @Environment(LibraryStore.self) private var store
-    @Environment(\.editMode) private var editMode
     var step: Step
     var number: Int
-    var onRemove: () -> Void
-
-    private var editing: Bool { editMode?.wrappedValue.isEditing == true }
 
     var body: some View {
         if let e = store.exercise(step.exerciseID) {
-            // A link greys out and keeps its chevron in edit mode, so the row drops it while editing.
-            if editing {
-                row(e)
-            } else {
-                NavigationLink { ExerciseEditor(exercise: e) } label: { row(e) }
-            }
+            NavigationLink { ExerciseEditor(exercise: e) } label: { row(e) }
         } else {
             Label("Missing exercise", systemImage: "questionmark.circle").foregroundStyle(.secondary)
         }
@@ -313,19 +299,8 @@ struct StepRow: View {
 
     private func row(_ e: Exercise) -> some View {
         HStack(spacing: 10) {
-            ZStack {
-                Text("\(number)").font(Theme.mono(14)).foregroundStyle(Theme.secondary)
-                    .opacity(editing ? 0 : 1)
-                Button(action: onRemove) {
-                    Image(systemName: "minus.circle.fill").font(.title3).foregroundStyle(Theme.text, Theme.coral)
-                }
-                .buttonStyle(.borderless)
-                .opacity(editing ? 1 : 0)
-                .disabled(!editing)
-                .accessibilityHidden(!editing)
-                .accessibilityLabel("Remove \(e.name)")
-            }
-            .frame(width: 30)
+            Text("\(number)").font(Theme.mono(14)).foregroundStyle(Theme.secondary)
+                .frame(width: 30)
             RidgeThumbnail(exercise: e, size: CGSize(width: 56, height: 42))
             VStack(alignment: .leading, spacing: 2) {
                 Text(e.name).font(Theme.body(15, .bold)).lineLimit(1)
@@ -351,37 +326,82 @@ struct ExercisePicker: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
+    @State private var path = NavigationPath()
     var pick: (Exercise) -> Void
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
+                if search.isEmpty {
+                    Button { path.append(NewExerciseRoute()) } label: { Label("New exercise", systemImage: "plus") }
+                        .buttonStyle(DashedButtonStyle())
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
                 ForEach(Wire.categories, id: \.self) { cat in
                     let items = store.exercises.filter { $0.category == cat && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
                     if !items.isEmpty {
-                        Section(Wire.categoryName(cat)) {
+                        Section {
                             ForEach(items) { e in
                                 Button {
                                     pick(e)
                                     dismiss()
                                 } label: {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(e.name).foregroundStyle(Color.primary)
-                                        Text(detail(e)).font(.caption).foregroundStyle(Color.secondary)
+                                    HStack(spacing: 12) {
+                                        RidgeThumbnail(exercise: e)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(e.name).font(Theme.body(16, .bold, relativeTo: .headline)).foregroundStyle(Theme.text)
+                                            Text(detail(e)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                                        }
+                                        Spacer(minLength: 0)
+                                        Image(systemName: "plus.circle").font(.system(size: 20)).foregroundStyle(Theme.lightGold)
                                     }
+                                    .padding(.vertical, 4)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .contentShape(Rectangle())
                                 }
+                                .buttonStyle(.plain)
+                                .listRowBackground(Theme.surface)
+                                .listRowSeparatorTint(Theme.divider)
                             }
+                        } header: {
+                            Eyebrow(text: Wire.categoryName(cat))
                         }
                     }
                 }
             }
-            .searchable(text: $search)
-            .navigationTitle("Add exercise")
+            .figureList()
+            .searchable(text: $search, prompt: "Search exercises")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { FigureToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.buttonStyle(NavChipStyle()) } }
+            .toolbar {
+                FigureToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() }.buttonStyle(NavChipStyle()) }
+                ToolbarItem(placement: .principal) {
+                    Text("Add exercise").font(Theme.body(16, .heavy)).foregroundStyle(Theme.onGround)
+                }
+            }
+            .navigationDestination(for: NewExerciseRoute.self) { _ in
+                // A new exercise joins the routine at once; the editor then opens
+                // in place of the picker so the singer can shape it.
+                NewExerciseView { e in
+                    store.save(e)
+                    SyncService.shared.soon()
+                    pick(e)
+                    var p = NavigationPath()
+                    p.append(e)
+                    path = p
+                }
+            }
+            .navigationDestination(for: Exercise.self) { e in
+                ExerciseEditor(exercise: e)
+                    .toolbar {
+                        FigureToolbarItem(placement: .topBarTrailing) {
+                            Button("Done") { dismiss() }.buttonStyle(NavChipStyle(prominent: true))
+                        }
+                    }
+            }
         }
+        .presentationBackground(Theme.background)
     }
 
     private func detail(_ e: Exercise) -> String {

@@ -67,10 +67,33 @@ nonisolated struct Pack: Record, Hashable {
     /// here and not yet synced, which is the singer's own.
     var ownerID: String?
     var ownerName: String?
+    /// The owner offers it in Discover.
+    var shared = false
+    /// What the owner asks for it, in US cents; nil is free. A placeholder:
+    /// nothing is charged yet.
+    var priceCents: Int?
+
+    static let maxPriceCents = 9999
 
     enum CodingKeys: String, CodingKey {
-        case id, name, color, sort
+        case id, name, color, sort, shared
         case updatedAt = "updated_at", deletedAt = "deleted_at", ownerID = "owner_id", ownerName = "owner_name"
+        case priceCents = "price_cents"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+        deletedAt = try c.decodeIfPresent(Date.self, forKey: .deletedAt)
+        name = try c.decode(String.self, forKey: .name)
+        color = try c.decodeIfPresent(String.self, forKey: .color)
+        sort = try c.decodeIfPresent(Int.self, forKey: .sort) ?? 0
+        ownerID = try c.decodeIfPresent(String.self, forKey: .ownerID)
+        ownerName = try c.decodeIfPresent(String.self, forKey: .ownerName)
+        // Packs saved before sharing existed have neither field.
+        shared = try c.decodeIfPresent(Bool.self, forKey: .shared) ?? false
+        priceCents = try c.decodeIfPresent(Int.self, forKey: .priceCents)
     }
 
     init(id: String = UUID().uuidString.lowercased(), name: String, color: String? = nil, sort: Int = 0) {

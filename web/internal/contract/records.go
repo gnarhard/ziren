@@ -54,6 +54,10 @@ type Pack struct {
 	// push.
 	OwnerID   *string `json:"owner_id,omitempty"`
 	OwnerName *string `json:"owner_name,omitempty"`
+	// Shared says the owner offers the pack in Discover. PriceCents is what
+	// they ask for it, nil for free; a placeholder, since nothing is charged.
+	Shared     bool `json:"shared"`
+	PriceCents *int `json:"price_cents,omitempty"`
 }
 
 type Step struct {

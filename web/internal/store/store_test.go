@@ -51,6 +51,8 @@ type syncFixture struct {
 			Owner        string          `json:"owner"`
 			OwnerName    json.RawMessage `json:"owner_name"`
 			Descriptions []string        `json:"descriptions"`
+			Shared       []bool          `json:"shared"`
+			Prices       []*int          `json:"prices"`
 		} `json:"expect"`
 	} `json:"steps"`
 }
@@ -155,6 +157,26 @@ func TestSyncFixtures(t *testing.T) {
 							json.Unmarshal(want.OwnerName, &name)
 							if (name == nil) != (p.OwnerName == nil) || name != nil && *name != *p.OwnerName {
 								t.Errorf("step %d: pack %s owner_name %v, want %s", i+1, p.ID, p.OwnerName, want.OwnerName)
+							}
+						}
+					}
+					if want.Shared != nil {
+						shared := []bool{}
+						for _, p := range got.Packs {
+							shared = append(shared, p.Shared)
+						}
+						if !slices.Equal(shared, want.Shared) {
+							t.Errorf("step %d: shared %v, want %v", i+1, shared, want.Shared)
+						}
+					}
+					if want.Prices != nil {
+						if len(got.Packs) != len(want.Prices) {
+							t.Fatalf("step %d: %d packs, want %d prices", i+1, len(got.Packs), len(want.Prices))
+						}
+						for j, p := range got.Packs {
+							w := want.Prices[j]
+							if (w == nil) != (p.PriceCents == nil) || w != nil && *w != *p.PriceCents {
+								t.Errorf("step %d: pack %s price_cents %v, want %v", i+1, p.ID, p.PriceCents, w)
 							}
 						}
 					}

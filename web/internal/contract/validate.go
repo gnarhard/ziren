@@ -55,12 +55,18 @@ func (p *problems) midi(field string, n int) {
 	}
 }
 
+// MaxPriceCents is the highest price a pack may ask: $99.99.
+const MaxPriceCents = 9999
+
 func (pr Pack) Validate() error {
 	var p problems
 	p.base(pr.Base)
 	p.text("name", pr.Name, 80)
 	if pr.Color != "" && !colorShape.MatchString(pr.Color) {
 		p.add("color must look like #E0457B")
+	}
+	if pr.PriceCents != nil && (*pr.PriceCents < 0 || *pr.PriceCents > MaxPriceCents) {
+		p.add("price_cents must be from 0 to %d", MaxPriceCents)
 	}
 	return p.err()
 }

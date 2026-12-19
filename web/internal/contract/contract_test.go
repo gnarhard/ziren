@@ -237,3 +237,18 @@ func TestCatalogSoundBanks(t *testing.T) {
 		t.Errorf("fixture does not match the catalog: %+v", fx)
 	}
 }
+
+func TestPackPrice(t *testing.T) {
+	base := Base{ID: "77777777-7777-4777-8777-777777777777", UpdatedAt: Now()}
+	for _, c := range []struct {
+		cents *int
+		ok    bool
+	}{{nil, true}, {ptr(0), true}, {ptr(299), true}, {ptr(MaxPriceCents), true}, {ptr(-1), false}, {ptr(MaxPriceCents + 1), false}} {
+		err := Pack{Base: base, Name: "Tour", Shared: true, PriceCents: c.cents}.Validate()
+		if (err == nil) != c.ok {
+			t.Errorf("price %v: err %v, want ok %v", c.cents, err, c.ok)
+		}
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
