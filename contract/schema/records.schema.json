@@ -105,17 +105,46 @@
         "steps": { "type": "array", "maxItems": 60, "items": { "$ref": "#/$defs/step" } }
       }
     },
+    "media": {
+      "type": "object",
+      "description": "One audio or video file, synced through /api/v1/blobs. Audio is AAC in .m4a, video is H.264 in .mp4.",
+      "required": ["sha256", "kind", "content_type", "size_bytes", "duration_ms"],
+      "properties": {
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "kind": { "enum": ["audio", "video"] },
+        "content_type": { "enum": ["audio/mp4", "video/mp4"] },
+        "size_bytes": { "type": "integer", "minimum": 1, "maximum": 209715200 },
+        "duration_ms": { "type": "integer", "minimum": 1, "maximum": 1800000 },
+        "name": { "oneOf": [{ "type": "string", "maxLength": 120 }, { "type": "null" }] }
+      }
+    },
+    "instructions": {
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "read_aloud": { "type": "boolean", "default": false }
+      }
+    },
     "exercise": {
       "allOf": [{ "$ref": "#/$defs/base" }],
       "type": "object",
-      "required": ["name", "category", "instrument_id", "pattern", "cue"],
+      "description": "Needs at least one of pattern, media and instructions.",
+      "required": ["name", "category", "instrument_id", "cue"],
+      "anyOf": [
+        { "required": ["pattern"], "properties": { "pattern": { "type": "object" } } },
+        { "required": ["media"], "properties": { "media": { "type": "object" } } },
+        { "required": ["instructions"], "properties": { "instructions": { "type": "object" } } }
+      ],
       "properties": {
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
         "category": { "enum": ["scale", "arpeggio", "lip_trill", "siren", "sustain", "staccato", "grit", "other"] },
         "tags": { "type": "array", "maxItems": 12, "items": { "type": "string", "maxLength": 30 } },
         "instrument_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
         "origin": { "$ref": "#/$defs/origin" },
-        "pattern": { "$ref": "#/$defs/pattern" },
+        "pattern": { "oneOf": [{ "$ref": "#/$defs/pattern" }, { "type": "null" }], "description": "The piano ladder; null when the exercise has none." },
+        "media": { "oneOf": [{ "$ref": "#/$defs/media" }, { "type": "null" }] },
+        "instructions": { "oneOf": [{ "$ref": "#/$defs/instructions" }, { "type": "null" }] },
         "cue": { "$ref": "#/$defs/cue" }
       }
     },

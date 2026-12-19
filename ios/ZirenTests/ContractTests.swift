@@ -71,7 +71,8 @@ struct ExpansionFixture: Decodable {
         #expect(lib.exercises.count == 14)
         let byID = Dictionary(uniqueKeysWithValues: lib.exercises.map { ($0.id, $0) })
         for e in lib.exercises {
-            #expect(throws: Never.self) { try e.pattern.expand() }
+            let p = try #require(e.pattern, "\(e.name) has no pattern")
+            #expect(throws: Never.self) { try p.expand() }
         }
         for r in lib.routines {
             for s in r.steps { #expect(byID[s.exerciseID] != nil, "\(r.name) points at a missing exercise") }

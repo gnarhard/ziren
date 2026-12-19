@@ -356,9 +356,9 @@ final class Player {
     nonisolated static func render(_ item: Item, settings: Settings) async -> Rendered {
         let silent = item.exercise.cue.text.trimmingCharacters(in: .whitespaces).isEmpty && item.exercise.cue.audioSHA256 == nil
         let cue = silent ? [] : await Cues.samples(for: item.exercise.cue, settings: settings)
-        let pattern = item.exercise.pattern.withOverrides(item.step)
+        let pattern = item.exercise.pattern?.withOverrides(item.step)
         let instrument = item.exercise.instrumentID
-        let x = try? pattern.expand()
+        let x = try? pattern?.expand()
         let pass: [Float] = if let x { await Sound.render(x, instrument: instrument) } else { [] }
         return layout(cue: cue, pass: pass, step: item.step, expansion: x)
     }

@@ -168,8 +168,35 @@ func (e Exercise) Validate() error {
 	if len(e.Tags) > 12 {
 		p.add("at most 12 tags")
 	}
-	if err := e.Pattern.Validate(); err != nil {
-		p.add("pattern: %s", err)
+	if e.Pattern == nil && e.Media == nil && e.Instructions == nil {
+		p.add("an exercise needs a pattern, media or instructions")
+	}
+	if e.Pattern != nil {
+		if err := e.Pattern.Validate(); err != nil {
+			p.add("pattern: %s", err)
+		}
+	}
+	if m := e.Media; m != nil {
+		if !ValidSHA256(m.SHA256) {
+			p.add("media.sha256 must be a lowercase hex SHA-256")
+		}
+		switch {
+		case m.Kind == "audio" && m.ContentType == "audio/mp4", m.Kind == "video" && m.ContentType == "video/mp4":
+		default:
+			p.add("media must be kind audio with content_type audio/mp4, or kind video with video/mp4")
+		}
+		if limit, ok := MediaLimit(m.ContentType); ok && (m.SizeBytes < 1 || m.SizeBytes > limit) {
+			p.add("media.size_bytes must be from 1 to %d", limit)
+		}
+		if m.DurationMS < 1 || m.DurationMS > 1_800_000 {
+			p.add("media.duration_ms must be from 1 to 1800000")
+		}
+		if m.Name != nil && utf8.RuneCountInString(*m.Name) > 120 {
+			p.add("media.name is longer than 120 characters")
+		}
+	}
+	if in := e.Instructions; in != nil {
+		p.text("instructions.text", in.Text, 1000)
 	}
 	p.text("cue.text", e.Cue.Text, 200)
 	if e.Cue.AudioSHA256 != nil && !ValidSHA256(*e.Cue.AudioSHA256) {

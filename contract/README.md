@@ -31,7 +31,7 @@ Both test suites read these files directly: `web/` from `../contract`, `ios/` as
 | --- | --- | --- |
 | `pack` | name, color, sort, owner_id, owner_name, shared | Groups routines (e.g. "Adelitas Way tour", "Solo") |
 | `routine` | pack_id, name, description, kind, target_minutes, widget_pinned, origin, **steps[]** | Steps are embedded and ordered; a routine is one sync unit |
-| `exercise` | name, category, tags, instrument_id, origin, **pattern**, **cue** | Pattern and cue are embedded; an exercise is one sync unit |
+| `exercise` | name, category, tags, instrument_id, origin, **pattern**, **media**, **instructions**, **cue** | All embedded; an exercise is one sync unit. It needs at least one of pattern, media and instructions |
 | `settings` | vocal_low, vocal_high, voice_id, speech_rate | One per singer, `id` is always `00000000-0000-0000-0000-000000000000` |
 
 Deviation from the original spec, on purpose: Pattern, Cue and RoutineStep are not separate records. Each only ever belongs to one parent, and embedding them means an edit is one write and last-write-wins never splits a routine from its steps.
@@ -47,6 +47,36 @@ A routine's `description` is one or two plain sentences, at most 280 characters,
 `category` is one of `scale`, `arpeggio`, `lip_trill`, `siren`, `sustain`, `staccato`, `grit`, `other`.
 
 `kind` (routine) is one of `quick`, `giggable`, `full`, `custom`.
+
+## Exercise parts
+
+An exercise is any mix of three parts, and needs at least one. A part that is absent or `null` is not there.
+
+- `pattern`: the piano ladder below.
+- `media`: one audio or video file the singer picked on the phone.
+
+  ```json
+  {"sha256": "…", "kind": "video", "content_type": "video/mp4", "size_bytes": 1048576, "duration_ms": 42000, "name": "Jaw release.mov"}
+  ```
+
+  - `kind` is `audio` (content type `audio/mp4`, AAC in `.m4a`) or `video` (`video/mp4`, H.264 in `.mp4`, at most 960×540). The phone converts every import to these before upload.
+  - `size_bytes` is at most 25 MB for audio and 200 MB for video. `duration_ms` is from 1 to 1 800 000.
+  - `name` is the file's original name, at most 120 characters, for display.
+  - The file syncs through `/api/v1/blobs` like a recorded cue. Claude can't set or change `media`.
+- `instructions`: `{"text": "…", "read_aloud": false}`. `text` is 1 to 1000 characters and shows in the player. With `read_aloud` true the phone speaks it after the cue.
+
+`instrument_id` is required even when there is no pattern, so a pattern switched back on has a sound.
+
+### How a step plays
+
+1. The cue, then 0.4 s.
+2. The instructions read aloud, if `read_aloud` is true, then 0.4 s.
+3. The body, `repeat_count` times with 0.6 s between passes. The body is the media's sound, then the pattern; when there are both, 0.6 s between them. A video's picture plays muted, in step with its sound.
+4. The step's `rest_seconds`, then 0.6 s.
+
+A step whose exercise has instructions and no pattern or media is **text-only**: after its cue and read-aloud it waits until the singer taps Next. It never moves on by itself. Steps with instructions and a pattern or media show the text and carry on.
+
+Media that isn't on the phone yet is left out of the step; nothing is fetched at play time.
 
 ## Patterns
 
@@ -83,13 +113,15 @@ A pattern is a short melody that repeats once per key on a ladder of keys.
 
 Events are ordered by `start`, then by `midi` ascending. Times are rounded to 6 decimal places before comparing in tests.
 
-A routine step can override `tempo_bpm`, `ladder.start` and `ladder.end`; overrides apply before expansion.
+A routine step can override `tempo_bpm`, `ladder.start` and `ladder.end`; overrides apply before expansion, and are ignored when the exercise has no pattern.
 
 ### Duration estimate
 
-- Exercise: `total_beats × 60 / tempo_bpm` seconds.
+- Exercise pattern: `total_beats × 60 / tempo_bpm` seconds, or 0 with no pattern.
+- Media: `duration_ms / 1000`, or 0 with no media.
 - Cue: `0.6 + 0.35 × words` seconds, where words are whitespace-separated in the cue text. A recorded cue uses its real length when known.
-- Step: `cue + exercise × repeat_count + rest_seconds`.
+- Read-aloud: the same word formula on the instructions text when `read_aloud` is true, else 0.
+- Step: `cue + read_aloud + (media + pattern) × repeat_count + rest_seconds`. A text-only step is `cue + read_aloud + rest_seconds`: the time the singer spends on it isn't known.
 - Routine: the sum of its steps.
 
 ## Sync
@@ -103,7 +135,7 @@ A routine step can override `tempo_bpm`, `ladder.start` and `ladder.end`; overri
 
 ## Audio
 
-Cue recordings are AAC in `.m4a`, addressed by lowercase hex SHA-256. `POST /api/v1/blobs` returns a presigned PUT URL for Cloudflare R2 (or `exists: true` if the server already has it); `GET /api/v1/blobs/{sha256}` returns a presigned GET URL. A cue points at its audio with `audio_sha256`. Generated speech never leaves the phone.
+Cue recordings and exercise audio are AAC in `.m4a`; exercise video is H.264 in `.mp4`. All are addressed by lowercase hex SHA-256. Audio uploads are at most 25 MB, video at most 200 MB. `POST /api/v1/blobs` returns a presigned PUT URL for Cloudflare R2 (or `exists: true` if the server already has it); `GET /api/v1/blobs/{sha256}` returns a presigned GET URL. A cue points at its audio with `audio_sha256`. Generated speech never leaves the phone.
 
 ## Sound banks
 

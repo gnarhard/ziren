@@ -115,7 +115,7 @@ struct RoutineView: View {
 
     /// One figure per step, and the big Play.
     private func overview(_ routine: Routine) -> some View {
-        let steps = routine.steps.compactMap { s in store.exercise(s.exerciseID).map { (pattern: $0.pattern.withOverrides(s), category: Optional($0.category)) } }
+        let steps = routine.steps.compactMap { s in store.exercise(s.exerciseID).flatMap { e in e.pattern.map { (pattern: $0.withOverrides(s), category: Optional(e.category)) } } }
         return VStack(spacing: 12) {
             FriezeCanvas(figures: Frieze.routine(steps), style: .routine, current: nil)
                 .frame(height: 120)
@@ -343,8 +343,7 @@ struct StepRow: View {
     }
 
     private func detail(_ e: Exercise) -> String {
-        let p = e.pattern.withOverrides(step)
-        let range = p.sungRange().map { "\(Music.noteName($0.lowerBound))–\(Music.noteName($0.upperBound))" } ?? ""
+        let range = e.pattern?.withOverrides(step).sungRange().map { "\(Music.noteName($0.lowerBound))–\(Music.noteName($0.upperBound))" } ?? ""
         return "\(range) · \(Estimate.label(Estimate.stepSeconds(step, e) ?? 0))"
     }
 }
@@ -437,8 +436,8 @@ struct ExercisePicker: View {
     }
 
     private func detail(_ e: Exercise) -> String {
-        let range = e.pattern.sungRange().map { "\(Music.noteName($0.lowerBound))–\(Music.noteName($0.upperBound))" }
-        let time = Estimate.label((try? e.pattern.expand().seconds) ?? 0)
+        let range = e.pattern?.sungRange().map { "\(Music.noteName($0.lowerBound))–\(Music.noteName($0.upperBound))" }
+        let time = Estimate.label(Estimate.stepSeconds(Step(exerciseID: e.id), e) ?? 0)
         return [range, time].compactMap { $0 }.joined(separator: " · ")
     }
 }

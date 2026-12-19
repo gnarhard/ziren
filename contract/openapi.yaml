@@ -171,7 +171,7 @@ paths:
 
   /api/v1/blobs:
     post:
-      summary: Ask to upload a recorded cue. Returns a presigned R2 PUT URL, or exists true.
+      summary: Ask to upload a recorded cue or an exercise's audio or video. Audio up to 25 MB, video up to 200 MB. Returns a presigned R2 PUT URL, or exists true.
       requestBody:
         required: true
         content:
@@ -181,8 +181,8 @@ paths:
               required: [sha256, size, content_type]
               properties:
                 sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
-                size: { type: integer, minimum: 1, maximum: 5242880 }
-                content_type: { type: string, enum: [audio/mp4, audio/x-m4a, audio/m4a, audio/aac] }
+                size: { type: integer, minimum: 1, maximum: 209715200 }
+                content_type: { type: string, enum: [audio/mp4, audio/x-m4a, audio/m4a, audio/aac, video/mp4] }
       responses:
         "200":
           description: Where to upload, or that the server has it already.

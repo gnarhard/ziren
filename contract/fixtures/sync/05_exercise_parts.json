@@ -1,0 +1,117 @@
+{
+  "description": "An exercise is any mix of pattern, media and instructions, and needs at least one. Media has its own limits.",
+  "steps": [
+    {
+      "push": {
+        "exercises": [
+          {
+            "id": "a1111111-1111-4111-8111-111111111111",
+            "updated_at": "2026-12-19T10:00:00.000Z",
+            "deleted_at": null,
+            "name": "Jaw release",
+            "category": "other",
+            "tags": [],
+            "instrument_id": "piano",
+            "origin": "user",
+            "pattern": null,
+            "media": { "sha256": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "kind": "video", "content_type": "video/mp4", "size_bytes": 1048576, "duration_ms": 42000, "name": "Jaw release.mov" },
+            "instructions": null,
+            "cue": { "text": "Watch.", "audio_sha256": null, "audio_ms": null }
+          },
+          {
+            "id": "a2222222-2222-4222-8222-222222222222",
+            "updated_at": "2026-12-19T10:00:00.000Z",
+            "deleted_at": null,
+            "name": "Jaw massage",
+            "category": "other",
+            "tags": [],
+            "instrument_id": "piano",
+            "origin": "user",
+            "instructions": { "text": "Massage your jaw in small circles.", "read_aloud": true },
+            "cue": { "text": "Jaw.", "audio_sha256": null, "audio_ms": null }
+          },
+          {
+            "id": "a3333333-3333-4333-8333-333333333333",
+            "updated_at": "2026-12-19T10:00:00.000Z",
+            "deleted_at": null,
+            "name": "Sing along",
+            "category": "scale",
+            "tags": [],
+            "instrument_id": "piano",
+            "origin": "user",
+            "pattern": {
+              "notes": [{ "offset": 0, "beats": 1 }, { "offset": 2, "beats": 1 }, { "offset": 4, "beats": 2 }],
+              "tempo_bpm": 100,
+              "ladder": { "start": 48, "end": 50, "step": 1, "direction": "up" }
+            },
+            "media": { "sha256": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "kind": "audio", "content_type": "audio/mp4", "size_bytes": 20000, "duration_ms": 5000, "name": null },
+            "cue": { "text": "Sing along.", "audio_sha256": null, "audio_ms": null }
+          }
+        ]
+      },
+      "expect": { "accepted": 3, "rejected": [] }
+    },
+    {
+      "push": {
+        "exercises": [
+          {
+            "id": "a4444444-4444-4444-8444-444444444444",
+            "updated_at": "2026-12-19T10:00:00.000Z",
+            "deleted_at": null,
+            "name": "Nothing",
+            "category": "other",
+            "tags": [],
+            "instrument_id": "piano",
+            "origin": "user",
+            "pattern": null,
+            "media": null,
+            "instructions": null,
+            "cue": { "text": "Nothing.", "audio_sha256": null, "audio_ms": null }
+          },
+          {
+            "id": "a5555555-5555-4555-8555-555555555555",
+            "updated_at": "2026-12-19T10:00:00.000Z",
+            "deleted_at": null,
+            "name": "Too much to read",
+            "category": "other",
+            "tags": [],
+            "instrument_id": "piano",
+            "origin": "user",
+            "instructions": { "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "read_aloud": false },
+            "cue": { "text": "Read.", "audio_sha256": null, "audio_ms": null }
+          },
+          {
+            "id": "a6666666-6666-4666-8666-666666666666",
+            "updated_at": "2026-12-19T10:00:00.000Z",
+            "deleted_at": null,
+            "name": "Wrong type",
+            "category": "other",
+            "tags": [],
+            "instrument_id": "piano",
+            "origin": "user",
+            "media": { "sha256": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "kind": "audio", "content_type": "video/mp4", "size_bytes": 20000, "duration_ms": 5000 },
+            "cue": { "text": "Listen.", "audio_sha256": null, "audio_ms": null }
+          }
+        ]
+      },
+      "expect": {
+        "accepted": 0,
+        "rejected": [
+          { "type": "exercise", "id": "a4444444-4444-4444-8444-444444444444", "reason": "invalid" },
+          { "type": "exercise", "id": "a5555555-5555-4555-8555-555555555555", "reason": "invalid" },
+          { "type": "exercise", "id": "a6666666-6666-4666-8666-666666666666", "reason": "invalid" }
+        ]
+      }
+    },
+    {
+      "pull": {},
+      "expect": {
+        "exercises": [
+          "a1111111-1111-4111-8111-111111111111",
+          "a2222222-2222-4222-8222-222222222222",
+          "a3333333-3333-4333-8333-333333333333"
+        ]
+      }
+    }
+  ]
+}

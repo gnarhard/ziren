@@ -35,7 +35,7 @@ struct PlayerView: View {
     }
 
     private func content(_ item: Player.Item, _ routine: Routine) -> some View {
-        let pattern = item.exercise.pattern.withOverrides(item.step)
+        let pattern = item.exercise.pattern?.withOverrides(item.step)
         return VStack(alignment: .leading, spacing: 12) {
                 header(routine).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 progress
@@ -60,7 +60,7 @@ struct PlayerView: View {
                     Text(item.exercise.cue.text).font(Theme.body(14)).foregroundStyle(Theme.groundSecondary).lineLimit(2)
                     WaveBand().padding(.top, 8)
                 }
-                TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : 1.0 / 30, paused: !player.isPlaying)) { _ in
+                if let pattern { TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : 1.0 / 30, paused: !player.isPlaying)) { _ in
                     let pos = player.position(at: player.playhead())
                     VStack(spacing: 12) {
                         NowCard(position: pos, keys: (try? pattern.ladder.keys()) ?? [], pattern: pattern)
@@ -81,7 +81,7 @@ struct PlayerView: View {
                         .figure(radius: 16)
                         PianoStrip(pattern: pattern, position: pos)
                     }
-                }
+                } }
                 if player.isPreparing {
                     HStack(spacing: 8) {
                         ProgressView().tint(Theme.onGround)

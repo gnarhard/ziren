@@ -447,6 +447,10 @@ func (a *API) exerciseMIDI(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	if e.Pattern == nil {
+		Error(w, http.StatusNotFound, "no_pattern", "This exercise has no pattern to export.")
+		return
+	}
 	x, err := e.Pattern.Expand()
 	if err != nil {
 		Error(w, http.StatusUnprocessableEntity, "bad_pattern", err.Error())

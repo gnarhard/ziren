@@ -249,13 +249,13 @@ struct FriezeThumbnail: View {
 extension FriezeThumbnail {
     /// An exercise: up to eight of its keys.
     init(exercise e: Exercise, size: CGSize = CGSize(width: 64, height: 48), style: FriezeStyle = .thumbnail) {
-        let figures = Frieze.exercise(e.pattern, category: e.category, max: Frieze.thumbnailFigures).figures
+        let figures = e.pattern.map { Frieze.exercise($0, category: e.category, max: Frieze.thumbnailFigures).figures } ?? []
         self.init(figures: figures, key: "e:\(e.category):\(e.pattern.hashValue)", size: size, style: style)
     }
 
     /// A routine: one figure per step.
     init(routine r: Routine, store: LibraryStore, size: CGSize = CGSize(width: 64, height: 48), style: FriezeStyle = .thumbnail) {
-        let steps = r.steps.compactMap { s in store.exercise(s.exerciseID).map { (pattern: $0.pattern.withOverrides(s), category: Optional($0.category)) } }
+        let steps = r.steps.compactMap { s in store.exercise(s.exerciseID).flatMap { e in e.pattern.map { (pattern: $0.withOverrides(s), category: Optional(e.category)) } } }
         let figures = Frieze.sampleRoutine(steps)
         var h = Hasher()
         for s in steps { h.combine(s.pattern); h.combine(s.category) }

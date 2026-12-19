@@ -163,10 +163,7 @@ struct NewExerciseView: View {
 
     /// One held note on one key, a third above the singer's low note.
     private func blank() -> Exercise {
-        let key = store.settings.vocalLow + 3
-        let p = Pattern(notes: [Note(offset: 0, beats: 2)], tempoBPM: 90,
-                        ladder: Ladder(start: key, end: key, step: 1, direction: "up"),
-                        countIn: nil, prelude: nil, preludeBeats: nil, restBeats: nil, gate: nil)
+        let p = Pattern.blank(low: store.settings.vocalLow)
         return Exercise(id: UUID().uuidString.lowercased(), updatedAt: Wire.now(), name: "New exercise", category: "other", tags: [],
                         instrumentID: "piano", origin: "user", pattern: p, cue: Cue(text: ""))
     }
@@ -216,8 +213,8 @@ struct ExerciseRow: View {
     private var previewing: Bool { player.routine?.id == "preview" && player.current?.exercise.id == exercise.id }
 
     static func meta(_ e: Exercise) -> String {
-        let range = e.pattern.sungRange().map { "\(Music.noteName($0.lowerBound))–\(Music.noteName($0.upperBound))" }
-        let time = Estimate.label((try? e.pattern.expand().seconds) ?? 0)
+        let range = e.pattern?.sungRange().map { "\(Music.noteName($0.lowerBound))–\(Music.noteName($0.upperBound))" }
+        let time = Estimate.label((try? e.pattern?.expand().seconds) ?? 0)
         return [Wire.categoryName(e.category), range, time].compactMap { $0 }.joined(separator: " · ")
     }
 }
@@ -234,7 +231,7 @@ struct ExerciseEditor: View {
     private static let friezeHeight: CGFloat = 260
 
     private var instruments: [Instrument] { LibraryStore.bundledCatalog()?.instruments ?? [] }
-    private var keys: [Int] { (try? exercise.pattern.ladder.keys()) ?? [] }
+    private var keys: [Int] { (try? exercise.pattern?.ladder.keys()) ?? [] }
     private var previewing: Bool { player.routine?.id == "preview" && player.current?.exercise.id == exercise.id }
 
     /// The settings below the run, one group at a time so the run stays in
@@ -251,16 +248,16 @@ struct ExerciseEditor: View {
             header
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    if let problem = exercise.pattern.rangeProblem(low: store.settings.vocalLow, high: store.settings.vocalHigh) {
+                    if let problem = exercise.pattern?.rangeProblem(low: store.settings.vocalLow, high: store.settings.vocalHigh) {
                         Label(problem, systemImage: "exclamationmark.triangle.fill")
                             .font(Theme.body(13, .semibold)).foregroundStyle(Theme.coralOnGround).lineLimit(2)
                     }
-                    wholeRun
+                    if let pattern = exercise.pattern { wholeRun(pattern) }
                     PartPicker(selection: $part)
                     Group {
                         switch part {
                         case .sound: soundSection
-                        case .keys: keysSection
+                        case .keys: if let p = Binding($exercise.pattern) { keysSection(p) }
                         case .cue: cueSection
                         }
                     }
@@ -344,16 +341,16 @@ struct ExerciseEditor: View {
 
     /// The run's frieze at its full height, then Play once and Edit
     /// pattern side by side.
-    private var wholeRun: some View {
+    private func wholeRun(_ pattern: Pattern) -> some View {
         VStack(spacing: 10) {
             HStack {
-                Text(PatternEditor.summary(exercise.pattern)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                Text(PatternEditor.summary(pattern)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 8)
-                Text(Estimate.label((try? exercise.pattern.expand().seconds) ?? 0))
+                Text(Estimate.label((try? pattern.expand().seconds) ?? 0))
                     .font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
             }
-            ExerciseFrieze(pattern: exercise.pattern, category: exercise.category, style: .overview, live: previewing)
+            ExerciseFrieze(pattern: pattern, category: exercise.category, style: .overview, live: previewing)
                 .frame(height: Self.friezeHeight)
                 .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -370,7 +367,7 @@ struct ExerciseEditor: View {
                     Label("Edit pattern", systemImage: "slider.horizontal.3").frame(minHeight: 48)
                 }
                 .buttonStyle(QuietButtonStyle(radius: 14))
-                .accessibilityLabel("Edit pattern, \(PatternEditor.summary(exercise.pattern))")
+                .accessibilityLabel("Edit pattern, \(PatternEditor.summary(pattern))")
             }
         }
         .card(radius: 18, padding: 14)
@@ -393,31 +390,31 @@ struct ExerciseEditor: View {
     }
 
     /// Start, End, Step and Tempo two to a row, then the two choices.
-    private var keysSection: some View {
+    private func keysSection(_ p: Binding<Pattern>) -> some View {
         VStack(spacing: 0) {
             Grid(horizontalSpacing: 0, verticalSpacing: 0) {
                 GridRow {
-                    CompactStepper(label: "Start", value: Music.noteName(exercise.pattern.ladder.start),
-                                   down: { exercise.pattern.ladder.start = max(28, exercise.pattern.ladder.start - 1) },
-                                   up: { exercise.pattern.ladder.start = min(84, exercise.pattern.ladder.start + 1) })
-                    CompactStepper(label: "End", value: Music.noteName(exercise.pattern.ladder.end),
-                                   down: { exercise.pattern.ladder.end = max(28, exercise.pattern.ladder.end - 1) },
-                                   up: { exercise.pattern.ladder.end = min(84, exercise.pattern.ladder.end + 1) })
+                    CompactStepper(label: "Start", value: Music.noteName(p.wrappedValue.ladder.start),
+                                   down: { p.wrappedValue.ladder.start = max(28, p.wrappedValue.ladder.start - 1) },
+                                   up: { p.wrappedValue.ladder.start = min(84, p.wrappedValue.ladder.start + 1) })
+                    CompactStepper(label: "End", value: Music.noteName(p.wrappedValue.ladder.end),
+                                   down: { p.wrappedValue.ladder.end = max(28, p.wrappedValue.ladder.end - 1) },
+                                   up: { p.wrappedValue.ladder.end = min(84, p.wrappedValue.ladder.end + 1) })
                 }
                 GridRow {
-                    CompactStepper(label: "Step", value: "\(exercise.pattern.ladder.step) st",
-                                   down: { exercise.pattern.ladder.step = max(1, exercise.pattern.ladder.step - 1) },
-                                   up: { exercise.pattern.ladder.step = min(12, exercise.pattern.ladder.step + 1) })
-                    CompactStepper(label: "Tempo", value: "\(Int(exercise.pattern.tempoBPM)) bpm",
-                                   down: { exercise.pattern.tempoBPM = max(40, exercise.pattern.tempoBPM - 5) },
-                                   up: { exercise.pattern.tempoBPM = min(200, exercise.pattern.tempoBPM + 5) })
+                    CompactStepper(label: "Step", value: "\(p.wrappedValue.ladder.step) st",
+                                   down: { p.wrappedValue.ladder.step = max(1, p.wrappedValue.ladder.step - 1) },
+                                   up: { p.wrappedValue.ladder.step = min(12, p.wrappedValue.ladder.step + 1) })
+                    CompactStepper(label: "Tempo", value: "\(Int(p.wrappedValue.tempoBPM)) bpm",
+                                   down: { p.wrappedValue.tempoBPM = max(40, p.wrappedValue.tempoBPM - 5) },
+                                   up: { p.wrappedValue.tempoBPM = min(200, p.wrappedValue.tempoBPM + 5) })
                 }
             }
             Divider().overlay(Theme.tabBorder)
             Segmented(label: "Direction", options: [("up", "Up"), ("down", "Down"), ("up_down", "Up & back")],
-                      selection: $exercise.pattern.ladder.direction)
+                      selection: p.ladder.direction)
             Segmented(label: "Before each key", options: [("none", "None"), ("root", "Root"), ("fifth", "Fifth"), ("triad", "Chord")],
-                      selection: Binding(get: { exercise.pattern.prelude ?? "none" }, set: { exercise.pattern.prelude = $0 }), last: true)
+                      selection: Binding(get: { p.wrappedValue.prelude ?? "none" }, set: { p.wrappedValue.prelude = $0 }), last: true)
         }
         .figure(radius: 18, incised: false)
     }

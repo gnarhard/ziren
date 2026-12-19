@@ -167,6 +167,16 @@ nonisolated extension Pattern {
     }
 }
 
+extension Pattern {
+    /// One held note on one key, a third above the singer's low note.
+    static func blank(low: Int) -> Pattern {
+        let key = low + 3
+        return Pattern(notes: [Note(offset: 0, beats: 2)], tempoBPM: 90,
+                       ladder: Ladder(start: key, end: key, step: 1, direction: "up"),
+                       countIn: nil, prelude: nil, preludeBeats: nil, restBeats: nil, gate: nil)
+    }
+}
+
 nonisolated enum Estimate {
     static func cueSeconds(_ c: Cue) -> Double {
         if c.audioSHA256 != nil, let ms = c.audioMS { return Double(ms) / 1000 }
@@ -174,9 +184,21 @@ nonisolated enum Estimate {
         return 0.6 + 0.35 * Double(words)
     }
 
+    /// The instructions read aloud: 0 unless read_aloud is on.
+    static func readAloudSeconds(_ i: Instructions?) -> Double {
+        guard let i, i.readAloud else { return 0 }
+        return 0.6 + 0.35 * Double(i.text.split(whereSeparator: \.isWhitespace).count)
+    }
+
+    /// Cue, read-aloud, media and pattern times repeats, then rest. Nil only
+    /// when the pattern can't expand.
     static func stepSeconds(_ s: Step, _ e: Exercise) -> Double? {
-        guard let x = try? e.pattern.withOverrides(s).expand() else { return nil }
-        return cueSeconds(e.cue) + x.seconds * Double(s.repeats) + (s.restSeconds ?? 0)
+        var body = e.media?.seconds ?? 0
+        if let p = e.pattern {
+            guard let x = try? p.withOverrides(s).expand() else { return nil }
+            body += x.seconds
+        }
+        return Music.round6(cueSeconds(e.cue) + readAloudSeconds(e.instructions) + body * Double(s.repeats) + (s.restSeconds ?? 0))
     }
 
     static func routineSeconds(_ r: Routine, exercises: [String: Exercise]) -> Double {

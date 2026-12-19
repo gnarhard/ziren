@@ -140,13 +140,30 @@ func CueSeconds(c Cue) float64 {
 	return 0.6 + 0.35*float64(len(strings.Fields(c.Text)))
 }
 
-// StepSeconds estimates one routine step: cue, exercise times repeats, rest.
-func StepSeconds(s Step, e Exercise) (float64, error) {
-	x, err := e.Pattern.WithOverrides(s).Expand()
-	if err != nil {
-		return 0, err
+// ReadAloudSeconds estimates how long the instructions take to read aloud: 0
+// unless read_aloud is on.
+func ReadAloudSeconds(in *Instructions) float64 {
+	if in == nil || !in.ReadAloud {
+		return 0
 	}
-	return CueSeconds(e.Cue) + x.Seconds*float64(s.Repeats()) + s.RestSeconds, nil
+	return 0.6 + 0.35*float64(len(strings.Fields(in.Text)))
+}
+
+// StepSeconds estimates one routine step: cue, read-aloud, media and pattern
+// times repeats, then rest. Overrides are ignored when there is no pattern.
+func StepSeconds(s Step, e Exercise) (float64, error) {
+	body := 0.0
+	if e.Pattern != nil {
+		x, err := e.Pattern.WithOverrides(s).Expand()
+		if err != nil {
+			return 0, err
+		}
+		body += x.Seconds
+	}
+	if e.Media != nil {
+		body += float64(e.Media.DurationMS) / 1000
+	}
+	return round6(CueSeconds(e.Cue) + ReadAloudSeconds(e.Instructions) + body*float64(s.Repeats()) + s.RestSeconds), nil
 }
 
 // RoutineSeconds estimates a whole routine. Steps whose exercise is missing or

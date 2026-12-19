@@ -243,18 +243,20 @@ func sungRange(p contract.Pattern) (lo, hi int, ok bool) {
 }
 
 func view(e contract.Exercise, full bool) exerciseView {
-	p := e.Pattern
 	v := exerciseView{ID: e.ID, Name: e.Name, Category: e.Category, Tags: e.Tags, Instrument: e.InstrumentID, Origin: e.Origin,
-		Cue: e.Cue.Text, Notes: formatNotes(p.Notes), TempoBPM: p.TempoBPM, Prelude: p.Prelude, Deleted: e.DeletedAt != nil,
-		Ladder: fmt.Sprintf("%s to %s, %s, step %d", contract.NoteName(p.Ladder.Start), contract.NoteName(p.Ladder.End), p.Ladder.Direction, p.Ladder.Step)}
-	if lo, hi, ok := sungRange(p); ok {
-		v.SungRange = contract.NoteName(lo) + " to " + contract.NoteName(hi)
-	}
-	if x, err := p.Expand(); err == nil {
-		v.Seconds = x.Seconds
-	}
-	if full {
-		v.PatternJSON = p
+		Cue: e.Cue.Text, Deleted: e.DeletedAt != nil}
+	if p := e.Pattern; p != nil {
+		v.Notes, v.TempoBPM, v.Prelude = formatNotes(p.Notes), p.TempoBPM, p.Prelude
+		v.Ladder = fmt.Sprintf("%s to %s, %s, step %d", contract.NoteName(p.Ladder.Start), contract.NoteName(p.Ladder.End), p.Ladder.Direction, p.Ladder.Step)
+		if lo, hi, ok := sungRange(*p); ok {
+			v.SungRange = contract.NoteName(lo) + " to " + contract.NoteName(hi)
+		}
+		if x, err := p.Expand(); err == nil {
+			v.Seconds = x.Seconds
+		}
+		if full {
+			v.PatternJSON = p
+		}
 	}
 	return v
 }
@@ -557,6 +559,12 @@ type exerciseIn struct {
 	CueText      string   `json:"cue_text,omitempty" jsonschema:"what the phone says before the exercise"`
 }
 
+// setsPattern reports whether the call gives any pattern field.
+func (in exerciseIn) setsPattern() bool {
+	return in.Notes != nil || in.TempoBPM != 0 || in.LadderStart != "" || in.LadderEnd != "" || in.LadderStep != 0 ||
+		in.Direction != "" || in.Prelude != "" || in.PreludeBeats != nil || in.RestBeats != nil || in.CountIn != nil
+}
+
 type updateExerciseIn struct {
 	ID string `json:"id" jsonschema:"the exercise to change"`
 	exerciseIn
@@ -569,7 +577,8 @@ func (s *Server) apply(e *contract.Exercise, in exerciseIn) error {
 		if !ok {
 			return fmt.Errorf("there is no template %q; see list_templates", in.TemplateID)
 		}
-		e.Pattern = t.Pattern
+		tp := t.Pattern
+		e.Pattern = &tp
 		if e.Category == "" {
 			e.Category = t.Category
 		}
@@ -580,7 +589,13 @@ func (s *Server) apply(e *contract.Exercise, in exerciseIn) error {
 			e.Name = t.Name
 		}
 	}
-	p := &e.Pattern
+	if e.Pattern == nil && in.setsPattern() {
+		e.Pattern = &contract.Pattern{}
+	}
+	p := e.Pattern
+	if p == nil {
+		p = &contract.Pattern{} // nothing below touches the exercise then
+	}
 	if in.Name != "" {
 		e.Name = strings.TrimSpace(in.Name)
 	}
@@ -641,17 +656,19 @@ func (s *Server) apply(e *contract.Exercise, in exerciseIn) error {
 	if in.CountIn != nil {
 		p.CountIn = *in.CountIn
 	}
-	if p.Ladder.Step == 0 {
-		p.Ladder.Step = 1
-	}
-	if p.Ladder.Direction == "" {
-		p.Ladder.Direction = "up_down"
-	}
-	if p.Gate == 0 {
-		p.Gate = 0.95
-	}
-	if p.TempoBPM > MaxTempo {
-		return fmt.Errorf("tempo %.0f is above the %d bpm limit", p.TempoBPM, MaxTempo)
+	if e.Pattern != nil {
+		if p.Ladder.Step == 0 {
+			p.Ladder.Step = 1
+		}
+		if p.Ladder.Direction == "" {
+			p.Ladder.Direction = "up_down"
+		}
+		if p.Gate == 0 {
+			p.Gate = 0.95
+		}
+		if p.TempoBPM > MaxTempo {
+			return fmt.Errorf("tempo %.0f is above the %d bpm limit", p.TempoBPM, MaxTempo)
+		}
 	}
 	if e.InstrumentID == "" {
 		e.InstrumentID = "piano"
@@ -669,6 +686,9 @@ func (s *Server) checkExercise(ctx context.Context, u string, e contract.Exercis
 	st, err := s.Store.Settings(ctx, u)
 	if err != nil {
 		return err
+	}
+	if e.Pattern == nil {
+		return nil
 	}
 	if p := e.Pattern.RangeProblem(st.VocalLow, st.VocalHigh); p != "" {
 		return fmt.Errorf("%s. Move the ladder or the notes so every sung note stays from %s to %s", p, contract.NoteName(st.VocalLow), contract.NoteName(st.VocalHigh))
@@ -787,7 +807,7 @@ func (s *Server) applyRoutine(ctx context.Context, u string, r *contract.Routine
 				return fmt.Errorf("a grit exercise (%s) can't come first: put it after a full warm-up", e.Name)
 			}
 			// A step that moves the ladder must keep the singer in range too.
-			if st.LadderStart == nil && st.LadderEnd == nil {
+			if e.Pattern == nil || (st.LadderStart == nil && st.LadderEnd == nil) {
 				continue
 			}
 			if p := e.Pattern.WithOverrides(st).RangeProblem(settings.VocalLow, settings.VocalHigh); p != "" {

@@ -237,6 +237,48 @@ nonisolated struct Cue: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+/// One audio or video file an exercise plays (contract/README.md "Exercise parts").
+nonisolated struct Media: Codable, Equatable, Hashable, Sendable {
+    var sha256: String
+    /// "audio" or "video".
+    var kind: String
+    /// "audio/mp4" or "video/mp4".
+    var contentType: String
+    var sizeBytes: Int64
+    var durationMS: Int
+    /// The file's original name, for display.
+    var name: String?
+
+    var isVideo: Bool { kind == "video" }
+    var seconds: Double { Double(durationMS) / 1000 }
+
+    enum CodingKeys: String, CodingKey {
+        case sha256, kind, name
+        case contentType = "content_type", sizeBytes = "size_bytes", durationMS = "duration_ms"
+    }
+}
+
+/// Text the player shows, and reads aloud when asked.
+nonisolated struct Instructions: Codable, Equatable, Hashable, Sendable {
+    static let maxText = 1000
+    var text: String
+    var readAloud: Bool
+
+    init(text: String, readAloud: Bool = false) {
+        self.text = text
+        self.readAloud = readAloud
+    }
+
+    enum CodingKeys: String, CodingKey { case text, readAloud = "read_aloud" }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        text = try c.decode(String.self, forKey: .text)
+        readAloud = try c.decodeIfPresent(Bool.self, forKey: .readAloud) ?? false
+    }
+}
+
+/// Any mix of a pattern, media and instructions, with at least one.
 nonisolated struct Exercise: Record, Hashable {
     var id: String
     var updatedAt: Date
@@ -246,11 +288,33 @@ nonisolated struct Exercise: Record, Hashable {
     var tags: [String]?
     var instrumentID: String
     var origin: String?
-    var pattern: Pattern
+    /// The piano ladder; nil when the exercise has none.
+    var pattern: Pattern?
+    var media: Media?
+    var instructions: Instructions?
     var cue: Cue
 
+    init(id: String, updatedAt: Date, deletedAt: Date? = nil, name: String, category: String, tags: [String]?,
+         instrumentID: String, origin: String?, pattern: Pattern?, media: Media? = nil, instructions: Instructions? = nil, cue: Cue) {
+        self.id = id
+        self.updatedAt = updatedAt
+        self.deletedAt = deletedAt
+        self.name = name
+        self.category = category
+        self.tags = tags
+        self.instrumentID = instrumentID
+        self.origin = origin
+        self.pattern = pattern
+        self.media = media
+        self.instructions = instructions
+        self.cue = cue
+    }
+
+    /// Only instructions: the player waits on it until the singer moves on.
+    var isTextOnly: Bool { instructions != nil && pattern == nil && media == nil }
+
     enum CodingKeys: String, CodingKey {
-        case id, name, category, tags, origin, pattern, cue
+        case id, name, category, tags, origin, pattern, media, instructions, cue
         case updatedAt = "updated_at", deletedAt = "deleted_at", instrumentID = "instrument_id"
     }
 }

@@ -117,15 +117,56 @@ type Cue struct {
 	AudioMS     *int    `json:"audio_ms,omitempty"`
 }
 
+// Media is one audio or video file an exercise plays, synced as a blob.
+type Media struct {
+	SHA256      string  `json:"sha256"`
+	Kind        string  `json:"kind"`
+	ContentType string  `json:"content_type"`
+	SizeBytes   int64   `json:"size_bytes"`
+	DurationMS  int     `json:"duration_ms"`
+	Name        *string `json:"name,omitempty"`
+}
+
+// Instructions are text the player shows, and reads aloud when asked.
+type Instructions struct {
+	Text      string `json:"text"`
+	ReadAloud bool   `json:"read_aloud"`
+}
+
+// An Exercise is any mix of a pattern, media and instructions, with at least one.
 type Exercise struct {
 	Base
-	Name         string   `json:"name"`
-	Category     string   `json:"category"`
-	Tags         []string `json:"tags,omitempty"`
-	InstrumentID string   `json:"instrument_id"`
-	Origin       string   `json:"origin,omitempty"`
-	Pattern      Pattern  `json:"pattern"`
-	Cue          Cue      `json:"cue"`
+	Name         string        `json:"name"`
+	Category     string        `json:"category"`
+	Tags         []string      `json:"tags,omitempty"`
+	InstrumentID string        `json:"instrument_id"`
+	Origin       string        `json:"origin,omitempty"`
+	Pattern      *Pattern      `json:"pattern,omitempty"`
+	Media        *Media        `json:"media,omitempty"`
+	Instructions *Instructions `json:"instructions,omitempty"`
+	Cue          Cue           `json:"cue"`
+}
+
+// TextOnly reports whether the exercise is only instructions. The player
+// waits on such a step until the singer moves on.
+func (e Exercise) TextOnly() bool { return e.Instructions != nil && e.Pattern == nil && e.Media == nil }
+
+// Size limits for media blobs.
+const (
+	MaxAudioBytes = 25 << 20
+	MaxVideoBytes = 200 << 20
+)
+
+// MediaLimit is the largest blob allowed for a content type, and whether the
+// type is allowed at all.
+func MediaLimit(contentType string) (int64, bool) {
+	switch contentType {
+	case "audio/mp4", "audio/x-m4a", "audio/m4a", "audio/aac":
+		return MaxAudioBytes, true
+	case "video/mp4":
+		return MaxVideoBytes, true
+	}
+	return 0, false
 }
 
 type Settings struct {

@@ -21,8 +21,9 @@ struct PatternEditor: View {
     init(exercise: Exercise, onSave: @escaping (Pattern) -> Void) {
         self.exercise = exercise
         self.onSave = onSave
-        _pattern = State(initialValue: exercise.pattern)
-        _octave = State(initialValue: Self.octave(of: exercise.pattern.ladder.start))
+        let p = exercise.pattern ?? Pattern.blank(low: LibraryStore.shared.settings.vocalLow)
+        _pattern = State(initialValue: p)
+        _octave = State(initialValue: Self.octave(of: p.ladder.start))
     }
 
     static func octave(of midi: Int) -> Int { Int((Double(midi) / 12).rounded(.down)) - 1 }
