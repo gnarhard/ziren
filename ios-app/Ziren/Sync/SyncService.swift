@@ -23,6 +23,12 @@ final class SyncService {
     private static let nameKey = "displayName"
     private static let namePendingKey = "displayNamePending"
 
+    /// The singer whose library this is: the one signed in, else the last one synced.
+    var userID: String? { api.tokens?.userID ?? UserDefaults.standard.string(forKey: Self.userKey) }
+
+    /// Whether a pack is the singer's own.
+    func owns(_ p: Pack) -> Bool { p.isOwned(by: userID) }
+
     /// Save the singer's name here now, and on the server at the next sync.
     func setDisplayName(_ name: String) {
         let t = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))

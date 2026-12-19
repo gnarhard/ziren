@@ -23,28 +23,23 @@ struct RoutineView: View {
         List {
             Section {
                 header(routine)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 12, trailing: 4))
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
                     .listRowBackground(Color.clear)
-                Button {
-                    Task { try? await player.start(routine) }
-                } label: {
-                    Label("Play · \(Estimate.label(store.seconds(routine)))", systemImage: "play.fill")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.borderedProminent)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .disabled(routine.steps.isEmpty)
+                overview(routine)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+                    .listRowBackground(Color.clear)
             }
+            .listRowSeparator(.hidden)
             if let first = routine.steps.first.flatMap({ store.exercise($0.exerciseID) }), first.category == "grit" {
                 Section {
                     Label("This starts with grit. Warm up gently first: grit is easier on your voice after hums, trills and slides.",
                           systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .font(Theme.body(14))
+                        .foregroundStyle(Theme.coral)
+                        .listRowBackground(Theme.surface)
                 }
             }
-            Section("Exercises") {
+            Section {
                 ForEach(Array(routine.steps.enumerated()), id: \.offset) { i, step in
                     StepRow(step: step, number: i + 1) { remove(at: i) }
                         // Deleting is the row's own button in edit mode, so the list
@@ -53,24 +48,42 @@ struct RoutineView: View {
                         .swipeActions(edge: .trailing) {
                             Button("Remove", systemImage: "trash", role: .destructive) { remove(at: i) }
                         }
+                        .listRowBackground(Theme.surface)
+                        .listRowSeparatorTint(Theme.divider)
                 }
                 .onMove { from, to in
                     guard var r = store.routine(routineID) else { return }
                     r.steps.move(fromOffsets: from, toOffset: to)
                     save(r)
                 }
-                Button { adding = true } label: { Label("Add exercise", systemImage: "plus") }
+                if routine.steps.isEmpty {
+                    Text("No exercises yet").font(Theme.body(14)).foregroundStyle(Theme.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .listRowBackground(Theme.surface)
+                }
+            } header: {
+                Eyebrow(text: "Exercises")
             }
             Section {
+                Button { adding = true } label: { Label("Add exercise", systemImage: "plus") }
+                    .buttonStyle(DashedButtonStyle())
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                 Button("Delete warm-up", role: .destructive) { confirmDelete = true }
+                    .buttonStyle(DestructiveButtonStyle())
+                    .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 0, trailing: 0))
+                    .listRowBackground(Color.clear)
             }
+            .listRowSeparator(.hidden)
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
         .navigationTitle(routine.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // The name is edited in the header, so the bar stays empty.
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
-            ToolbarItem(placement: .topBarTrailing) { EditButton() }
+            ToolbarItem(placement: .topBarTrailing) { EditButton().font(Theme.body(14, .heavy)) }
         }
         .sheet(isPresented: $adding) {
             ExercisePicker { e in
@@ -88,13 +101,43 @@ struct RoutineView: View {
         }
     }
 
+    /// One ridge per step, and the big Play.
+    private func overview(_ routine: Routine) -> some View {
+        let steps = routine.steps.compactMap { s in store.exercise(s.exerciseID).map { (pattern: $0.pattern.withOverrides(s), category: Optional($0.category)) } }
+        return VStack(spacing: 12) {
+            RidgeCanvas(rows: Ridges.routine(steps), style: .overview, current: nil)
+                .frame(height: 120)
+                .background(Theme.ridge, in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityElement()
+                .accessibilityLabel("\(routine.steps.count) exercises, one ridge each")
+            Button {
+                Task { try? await player.start(routine) }
+            } label: {
+                Label("Play · \(Estimate.label(store.seconds(routine)))", systemImage: "play.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(GoldButtonStyle(radius: 14, height: 52))
+            .disabled(routine.steps.isEmpty)
+        }
+        .card(radius: 18)
+    }
+
     /// The name, editable in place, and one line of tappable details under it.
     private func header(_ routine: Routine) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             TextField("Warm-up name", text: binding(routine, \.name))
-                .font(.largeTitle.bold())
+                .font(Theme.title(38))
                 .submitLabel(.done)
                 .accessibilityLabel("Name")
+                .padding(.bottom, 2)
+                .overlay(alignment: .bottom) { DashedLine() }
+            TextField("Add a description", text: descriptionBinding(routine), axis: .vertical)
+                .font(Theme.body(15))
+                .foregroundStyle(Theme.tertiary)
+                .lineLimit(2...4)
+                .accessibilityLabel("Description")
+                .padding(.bottom, 4)
+                .overlay(alignment: .bottom) { DashedLine() }
             WrapLayout(spacing: 8) {
                     Menu {
                         Picker("Kind", selection: binding(routine, \.kind)) {
@@ -106,11 +149,11 @@ struct RoutineView: View {
                     .accessibilityLabel("Kind, \(Self.kindNames[routine.kind] ?? routine.kind)")
                     Menu {
                         Picker("Pack", selection: binding(routine, \.packID)) {
-                            Text("None").tag(String?.none)
+                            Text("No pack").tag(String?.none)
                             ForEach(store.livePacks) { p in Text(p.name).tag(Optional(p.id)) }
                         }
                     } label: {
-                        Chip(icon: "folder", text: packName(routine) ?? "No pack", menu: true)
+                        Chip(icon: nil, dot: packColor(routine), text: packName(routine) ?? "No pack", menu: true)
                     }
                     .accessibilityLabel("Pack, \(packName(routine) ?? "none")")
                     Button {
@@ -128,6 +171,21 @@ struct RoutineView: View {
             }
             .buttonStyle(.borderless)
         }
+    }
+
+    private func packColor(_ r: Routine) -> Color {
+        Color(hexString: r.packID.flatMap { store.packs[$0] }?.color) ?? Theme.restingRidge
+    }
+
+    /// Edits keep what was typed; what's saved is trimmed and cut to 280.
+    private func descriptionBinding(_ r: Routine) -> Binding<String> {
+        Binding(get: { store.routine(r.id)?.description ?? "" },
+                set: { v in
+                    guard var cur = store.routine(r.id) else { return }
+                    let cut = String(v.prefix(Routine.maxDescription))
+                    cur.description = cut.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : cut
+                    save(cur)
+                })
     }
 
     private func packName(_ r: Routine) -> String? {
@@ -198,22 +256,38 @@ struct WrapLayout: Layout {
 
 /// A small capsule for one detail of a warm-up.
 struct Chip: View {
-    var icon: String
+    var icon: String?
+    var dot: Color?
     var text: String
     var menu = false
     var on = false
 
     var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon).imageScale(.small)
+        HStack(spacing: 6) {
+            if let dot { Circle().fill(dot).frame(width: 8, height: 8) }
+            if let icon { Image(systemName: icon).imageScale(.small) }
             Text(text).lineLimit(1)
-            if menu { Image(systemName: "chevron.down").imageScale(.small).font(.caption2.weight(.semibold)) }
+            if menu { Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)) }
         }
-        .font(.footnote)
-        .foregroundStyle(on ? Theme.gold : Color.secondary)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(Capsule().fill(on ? Theme.gold.opacity(0.15) : Color(.tertiarySystemFill)))
+        .font(Theme.body(13, .bold, relativeTo: .footnote))
+        .foregroundStyle(on ? Theme.lightGold : Theme.text)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 36)
+        .background(on ? Theme.gold.opacity(0.12) : Theme.control, in: Capsule())
+        .overlay(Capsule().strokeBorder(on ? Theme.goldBorder : Theme.border))
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+}
+
+/// The dashed underline of a field you can type in.
+struct DashedLine: View {
+    var body: some View {
+        Line().stroke(Theme.controlBorder, style: StrokeStyle(lineWidth: 1, dash: [4, 3])).frame(height: 1)
+    }
+
+    private nonisolated struct Line: Shape {
+        func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.minX, y: r.midY)); $0.addLine(to: CGPoint(x: r.maxX, y: r.midY)) } }
     }
 }
 
@@ -244,7 +318,7 @@ struct StepRow: View {
     private func row(_ e: Exercise) -> some View {
         HStack(spacing: 10) {
             ZStack {
-                Text("\(number)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                Text("\(number)").font(Theme.mono(14)).foregroundStyle(Theme.secondary)
                     .opacity(editing ? 0 : 1)
                 Button(action: onRemove) {
                     Image(systemName: "minus.circle.fill").font(.title3).foregroundStyle(.white, .red)
@@ -255,15 +329,16 @@ struct StepRow: View {
                 .accessibilityHidden(!editing)
                 .accessibilityLabel("Remove \(e.name)")
             }
-            .frame(width: 26)
+            .frame(width: 30)
+            RidgeThumbnail(exercise: e, size: CGSize(width: 56, height: 42))
             VStack(alignment: .leading, spacing: 2) {
-                Text(e.name)
-                Text(detail(e)).font(.caption).foregroundStyle(.secondary)
+                Text(e.name).font(Theme.body(15, .bold)).lineLimit(1)
+                Text(detail(e)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
             }
             Spacer(minLength: 0)
             // Set by Claude or an older version; the app no longer changes it.
             if step.repeats > 1 {
-                Text("×\(step.repeats)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text("×\(step.repeats)").font(Theme.mono(12)).foregroundStyle(Theme.secondary)
             }
         }
     }

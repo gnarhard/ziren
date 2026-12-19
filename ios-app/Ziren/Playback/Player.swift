@@ -92,6 +92,25 @@ final class Player {
         try jump(to: 0)
     }
 
+    /// Plays a short phrase in a sound, from the sound pickers.
+    func previewSound(_ instrumentID: String) async throws {
+        try activateSession()
+        let e = Exercise(id: "sound-preview", updatedAt: .distantPast, name: "Sound preview", category: "other", tags: [],
+                         instrumentID: instrumentID, origin: "user", pattern: Self.previewPhrase(), cue: Cue(text: ""))
+        let step = Step(exerciseID: e.id)
+        routine = Routine(id: "preview", name: e.name, steps: [step])
+        items = [Item(step: step, exercise: e)]
+        errorMessage = nil
+        try jump(to: 0)
+    }
+
+    /// Root, third, fifth, octave: enough to hear what a sound is like.
+    nonisolated static func previewPhrase() -> Pattern {
+        Pattern(notes: [Note(offset: 0, beats: 0.5), Note(offset: 4, beats: 0.5), Note(offset: 7, beats: 0.5), Note(offset: 12, beats: 1.5)],
+                tempoBPM: 120, ladder: Ladder(start: 60, end: 60, step: 1, direction: "up"),
+                countIn: nil, prelude: nil, preludeBeats: nil, restBeats: nil, gate: nil)
+    }
+
     func togglePlayPause() { isPlaying ? pause() : resume() }
 
     func pause() {
@@ -214,7 +233,8 @@ final class Player {
 
     /// One step: cue, a breath, the exercise repeat_count times, then the rest.
     nonisolated static func render(_ item: Item, settings: Settings) async -> Rendered {
-        let cue = await Cues.samples(for: item.exercise.cue, settings: settings)
+        let silent = item.exercise.cue.text.trimmingCharacters(in: .whitespaces).isEmpty && item.exercise.cue.audioSHA256 == nil
+        let cue = silent ? [] : await Cues.samples(for: item.exercise.cue, settings: settings)
         let pattern = item.exercise.pattern.withOverrides(item.step)
         let instrument = item.exercise.instrumentID
         let pass: [Float] = await Task.detached(priority: .userInitiated) {

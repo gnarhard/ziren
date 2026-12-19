@@ -5,8 +5,9 @@ struct SettingsView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(API.self) private var api
     @Environment(SyncService.self) private var sync
-    @Environment(\.dismiss) private var dismiss
     @State private var nonce = API.makeNonce()
+    @State private var name = ""
+    @FocusState private var nameFocused: Bool
     @State private var signInError: String?
     @State private var tone = TonePlayer()
     #if DEBUG
@@ -22,11 +23,12 @@ struct SettingsView: View {
                     RangeNoteRow(title: "Highest note", end: .high, midi: setting(\.vocalHigh),
                                  allowed: min(84, max(28, store.settings.vocalLow + 1))...84, tone: tone)
                 } header: {
-                    Text("Your range")
+                    Eyebrow(text: "Your range")
                 } footer: {
                     Text("Claude keeps every exercise it writes inside this range, and Ziren warns you when one leaves it.")
                 }
-                Section("Spoken cues") {
+                .listRowBackground(Theme.surface)
+                Section {
                     NavigationLink {
                         VoicePickerView()
                     } label: {
@@ -40,9 +42,26 @@ struct SettingsView: View {
                             store.save(s)
                         }), in: 0.3...0.65)
                     }
+                } header: {
+                    Eyebrow(text: "Spoken cues")
                 }
+                .listRowBackground(Theme.surface)
                 Section {
                     if api.isSignedIn {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Your name").font(Theme.body(13, .bold, relativeTo: .footnote)).foregroundStyle(Theme.tertiary)
+                            TextField("How other singers see you", text: $name)
+                                .font(Theme.body(17))
+                                .textContentType(.name)
+                                .submitLabel(.done)
+                                .focused($nameFocused)
+                                .onChange(of: name) { _, v in if v.count > 40 { name = String(v.prefix(40)) } }
+                                .onSubmit { sync.setDisplayName(name) }
+                            Text("Shown on packs you share, as “by \(nameShown)”.")
+                                .font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                        }
+                        .padding(.vertical, 4)
+                        .onChange(of: nameFocused) { _, f in if !f { sync.setDisplayName(name) } }
                         NavigationLink("Connect Claude") { ConnectClaudeView() }
                         LabeledContent("Synced", value: sync.lastSynced?.formatted(.relative(presentation: .named)) ?? "Not yet")
                         if let e = sync.lastError { Text(e).font(.caption).foregroundStyle(.red) }
@@ -67,23 +86,39 @@ struct SettingsView: View {
                         if let signInError { Text(signInError).font(.caption).foregroundStyle(.red) }
                     }
                 } header: {
-                    Text("Account")
+                    Eyebrow(text: "Account")
                 } footer: {
                     Text("Signing in backs up your warm-ups, keeps your devices in step, and lets Claude build routines for you. Ziren works fully without it.")
                 }
+                .listRowBackground(Theme.surface)
                 #if DEBUG
                 Section("Developer") {
                     TextField("Server URL (blank for default)", text: $serverURL)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                     LabeledContent("Using", value: api.baseURL.absoluteString)
                 }
+                .listRowBackground(Theme.surface)
                 #endif
             }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .scrollContentBackground(.hidden)
+            .background(Theme.background)
+            .font(Theme.body(16))
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Text("Settings").font(Theme.title(34)).accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 4)
+                    .background(Theme.background)
+            }
+            .toolbar(.hidden, for: .navigationBar)
         }
+        .onAppear { name = sync.displayName ?? "" }
+        .onChange(of: sync.displayName) { _, n in if !nameFocused { name = n ?? "" } }
         .onDisappear { tone.stop() }
+    }
+
+    private var nameShown: String {
+        let t = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? "you" : t
     }
 
     private func setting(_ path: WritableKeyPath<Settings, Int>) -> Binding<Int> {

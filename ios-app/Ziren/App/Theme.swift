@@ -133,14 +133,21 @@ extension View {
 
 /// Gold capsule: the main action on a screen.
 struct GoldButtonStyle: ButtonStyle {
+    /// Nil is a capsule.
+    var radius: CGFloat?
+    var height: CGFloat = 48
+    @Environment(\.isEnabled) private var enabled
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Theme.body(15, .heavy, relativeTo: .headline))
+        let shape = RoundedRectangle(cornerRadius: radius ?? height / 2)
+        return configuration.label
+            .font(Theme.body(16, .heavy, relativeTo: .headline))
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 20)
-            .frame(minHeight: 48)
-            .background(Theme.gold.opacity(configuration.isPressed ? 0.8 : 1), in: Capsule())
-            .contentShape(Capsule())
+            .frame(minHeight: height)
+            .background(Theme.gold.opacity(configuration.isPressed ? 0.8 : 1), in: shape)
+            .opacity(enabled ? 1 : 0.45)
+            .contentShape(shape)
     }
 }
 

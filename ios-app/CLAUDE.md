@@ -33,5 +33,5 @@ Read the root `CLAUDE.md` first. These rules add to it.
 ## Running it
 
 - `make ios-test` runs the tests on the simulator (`IOS_SIM="iPhone 18 Pro"` by default). Signing is off for simulator builds.
-- Against a local server: `make web-run`, then launch the Debug app with `-ZirenDevSync YES` to sign in as the test singer and sync. Add `-ZirenAutoplay <routine id>` to start a routine. Both flags exist only in Debug builds.
+- Against a local server: `make web-run`, then launch the Debug app with `-ZirenDevSync YES` to sign in as the test singer and sync. Add `-ZirenAutoplay <routine id>` to start a routine. For screenshots: `-ZirenTab packs|routines|discover|exercises|settings`, `-ZirenOpenRoutine <id>`, `-ZirenOpenExercise <id>` (with `-ZirenTab exercises`) and `-ZirenPatternEditor YES`. These flags exist only in Debug builds.
 - Don't pass `-allowProvisioningUpdates` or register IDs in the developer account without the owner asking.

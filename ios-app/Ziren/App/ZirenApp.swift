@@ -16,7 +16,7 @@ struct ZirenApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            RootView()
                 .environment(store)
                 .environment(player)
                 .environment(sync)
