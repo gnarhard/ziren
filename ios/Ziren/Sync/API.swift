@@ -123,16 +123,17 @@ final class API {
         enum CodingKeys: String, CodingKey { case exists, uploadURL = "upload_url", headers }
     }
 
-    func uploadBlob(_ file: URL, sha: String) async throws {
-        let data = try Data(contentsOf: file)
-        let u: Upload = try await send("POST", "/api/v1/blobs", body: ["sha256": sha, "size": data.count, "content_type": "audio/mp4"])
+    /// Uploads a cue recording or an exercise's audio or video, unless the server has it.
+    func uploadBlob(_ file: URL, sha: String, contentType: String) async throws {
+        let data = try Data(contentsOf: file, options: .mappedIfSafe)
+        let u: Upload = try await send("POST", "/api/v1/blobs", body: ["sha256": sha, "size": data.count, "content_type": contentType])
         guard !u.exists, let url = u.uploadURL else { return }
         var req = URLRequest(url: url)
         req.httpMethod = "PUT"
         for (k, v) in u.headers ?? [:] { req.setValue(v, forHTTPHeaderField: k) }
         let (_, resp) = try await URLSession.shared.upload(for: req, from: data)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else {
-            throw Failure(status: (resp as? HTTPURLResponse)?.statusCode ?? 0, code: "upload_failed", message: "The recording didn't upload.")
+            throw Failure(status: (resp as? HTTPURLResponse)?.statusCode ?? 0, code: "upload_failed", message: "The file didn't upload.")
         }
     }
 

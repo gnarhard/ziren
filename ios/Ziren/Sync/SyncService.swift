@@ -83,7 +83,7 @@ final class SyncService {
 
             try await syncName()
             try await pullAll()
-            await uploadCues()
+            await uploadBlobs()
             let changes = store.dirtyChanges()
             if !changes.isEmpty {
                 let resp = try await api.push(changes)
@@ -95,7 +95,7 @@ final class SyncService {
                     try await pullAll()
                 }
             }
-            await downloadCues()
+            await downloadBlobs()
             lastSynced = Date()
             lastError = nil
         } catch {
@@ -114,30 +114,38 @@ final class SyncService {
         }
     }
 
-    /// Recorded cues go up before the exercises that point at them.
-    private func uploadCues() async {
+    /// Recorded cues and exercise media go up before the exercises that point
+    /// at them. Every exercise is checked, not just changed ones, so a file
+    /// whose upload failed is tried again on the next sync.
+    private func uploadBlobs() async {
         var uploaded = Set(UserDefaults.standard.stringArray(forKey: Self.uploadedKey) ?? [])
-        for e in store.dirtyChanges().exercises {
-            guard let sha = e.cue.audioSHA256, !uploaded.contains(sha) else { continue }
-            let file = Cues.file(for: sha)
-            guard FileManager.default.fileExists(atPath: file.path) else { continue }
+        var files: [(sha: String, file: URL, type: String)] = []
+        for e in store.exercises {
+            if let sha = e.cue.audioSHA256 { files.append((sha, Cues.file(for: sha), "audio/mp4")) }
+            if let m = e.media { files.append((m.sha256, MediaStore.file(for: m), m.contentType)) }
+        }
+        for f in files where !uploaded.contains(f.sha) && FileManager.default.fileExists(atPath: f.file.path) {
             do {
-                try await api.uploadBlob(file, sha: sha)
-                uploaded.insert(sha)
+                try await api.uploadBlob(f.file, sha: f.sha, contentType: f.type)
+                uploaded.insert(f.sha)
             } catch {
-                print("sync: cue upload failed: \(error)")
+                print("sync: upload failed: \(error)")
             }
         }
         UserDefaults.standard.set(Array(uploaded), forKey: Self.uploadedKey)
     }
 
-    /// Fetch recordings made on another device.
-    private func downloadCues() async {
+    /// Fetch recordings and exercise media added on another device, so they
+    /// are on the phone before a routine plays.
+    private func downloadBlobs() async {
         for e in store.exercises {
-            guard let sha = e.cue.audioSHA256 else { continue }
-            let file = Cues.file(for: sha)
-            if FileManager.default.fileExists(atPath: file.path) { continue }
-            try? await api.downloadBlob(sha: sha, to: file)
+            if let sha = e.cue.audioSHA256 {
+                let file = Cues.file(for: sha)
+                if !FileManager.default.fileExists(atPath: file.path) { try? await api.downloadBlob(sha: sha, to: file) }
+            }
+            if let m = e.media, !MediaStore.has(m) {
+                try? await api.downloadBlob(sha: m.sha256, to: MediaStore.file(for: m))
+            }
         }
     }
 }
