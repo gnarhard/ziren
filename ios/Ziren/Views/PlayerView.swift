@@ -57,38 +57,72 @@ struct PlayerView: View {
                             .accessibilityLabel("Edit \(item.exercise.name)")
                         }
                     }
-                    Text(item.exercise.cue.text).font(Theme.body(14)).foregroundStyle(Theme.groundSecondary).lineLimit(2)
+                    if let text = item.exercise.instructions?.text, !item.exercise.isTextOnly {
+                        Text(text).font(Theme.body(14)).foregroundStyle(Theme.groundSecondary).lineLimit(3)
+                    } else {
+                        Text(item.exercise.cue.text).font(Theme.body(14)).foregroundStyle(Theme.groundSecondary).lineLimit(2)
+                    }
+                    if player.mediaMissing, let m = item.exercise.media {
+                        Label(m.isVideo ? "This video isn't on this phone yet." : "This recording isn't on this phone yet.",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .font(Theme.body(13, .semibold)).foregroundStyle(Theme.coralOnGround).lineLimit(2)
+                    }
                     WaveBand().padding(.top, 8)
                 }
-                if let pattern { TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : 1.0 / 30, paused: !player.isPlaying)) { _ in
-                    let pos = player.position(at: player.playhead())
+                TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : 1.0 / 30, paused: !player.isPlaying)) { _ in
+                    let pos = pattern == nil ? nil : player.position(at: player.playhead())
+                    let video = item.exercise.media.flatMap { $0.isVideo && MediaStore.has($0) ? MediaStore.file(for: $0) : nil }
                     VStack(spacing: 12) {
-                        NowCard(position: pos, keys: (try? pattern.ladder.keys()) ?? [], pattern: pattern)
-                        VStack(alignment: .trailing, spacing: 4) {
-                            ExerciseFrieze(pattern: pattern, category: item.exercise.category, style: .player, live: true)
-                                .frame(minHeight: 140, maxHeight: .infinity)
-                                .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
+                        if let video {
+                            StepVideo(url: video, time: player.mediaTime(), playing: player.isPlaying)
+                                .aspectRatio(16 / 9, contentMode: .fit)
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                            // Under the frieze, so it never covers a figure. The line
-                            // keeps its height while a step is still being made.
-                            Text(pos.map { "key \($0.keyIndex + 1) of \($0.keyCount)" } ?? " ")
-                                .font(Theme.mono(12, relativeTo: .caption))
-                                .foregroundStyle(Theme.secondary)
-                                .padding(.horizontal, 6)
-                                .accessibilityHidden(true)
+                                .padding(10)
+                                .figure(radius: 16)
+                                .accessibilityLabel("Video for \(item.exercise.name)")
                         }
-                        .padding(10)
-                        .figure(radius: 16)
-                        PianoStrip(pattern: pattern, position: pos)
+                        if let pattern {
+                            NowCard(position: pos, keys: (try? pattern.ladder.keys()) ?? [], pattern: pattern)
+                            VStack(alignment: .trailing, spacing: 4) {
+                                ExerciseFrieze(pattern: pattern, category: item.exercise.category, style: .player, live: true)
+                                    .frame(minHeight: video == nil ? 140 : 90, maxHeight: .infinity)
+                                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                // Under the frieze, so it never covers a figure. The line
+                                // keeps its height while a step is still being made.
+                                Text(pos.map { "key \($0.keyIndex + 1) of \($0.keyCount)" } ?? " ")
+                                    .font(Theme.mono(12, relativeTo: .caption))
+                                    .foregroundStyle(Theme.secondary)
+                                    .padding(.horizontal, 6)
+                                    .accessibilityHidden(true)
+                            }
+                            .padding(10)
+                            .figure(radius: 16)
+                            PianoStrip(pattern: pattern, position: pos)
+                        } else if video == nil, let text = item.exercise.instructions?.text {
+                            ScrollView {
+                                Text(text).font(Theme.body(20)).foregroundStyle(Theme.text)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .scrollIndicators(.hidden)
+                            .frame(maxHeight: .infinity)
+                            .card(radius: 16, padding: 16)
+                        } else if video == nil, let m = item.exercise.media {
+                            Label(m.name ?? "Recording", systemImage: "waveform")
+                                .font(Theme.body(17, .semibold)).foregroundStyle(Theme.text)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .card(radius: 16, padding: 16)
+                        }
                     }
-                } }
+                    .frame(maxHeight: .infinity, alignment: .top)
+                }
                 if player.isPreparing {
                     HStack(spacing: 8) {
                         ProgressView().tint(Theme.onGround)
                         Text("Getting the next exercise ready…").font(Theme.body(13)).foregroundStyle(Theme.groundSecondary)
                     }
                 }
-                transport
+                if player.isHolding { holdBar } else { transport }
                 Button("Stop warm-up", role: .destructive) {
                     player.stop()
                     dismiss()
@@ -147,6 +181,18 @@ struct PlayerView: View {
         if i < player.index { return 1 }
         if i > player.index { return 0 }
         return player.stepSeconds > 0 ? min(1, player.elapsed / player.stepSeconds) : 0
+    }
+
+    /// A text-only step waits here until the singer is done.
+    private var holdBar: some View {
+        VStack(spacing: 8) {
+            Text("Tap next when you're done.").font(Theme.body(14)).foregroundStyle(Theme.groundSecondary)
+            Button { player.next() } label: {
+                Label("Next", systemImage: "forward.end.fill").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(GoldButtonStyle(radius: 14, height: 56))
+        }
+        .padding(.top, 4)
     }
 
     /// Exercise back, key back, play, key on, exercise on.
