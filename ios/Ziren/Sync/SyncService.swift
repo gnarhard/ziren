@@ -83,7 +83,8 @@ final class SyncService {
 
             try await syncName()
             try await pullAll()
-            await uploadBlobs()
+            // Cue recordings are small and go first; exercise media moves after.
+            await uploadBlobs(media: false)
             let changes = store.dirtyChanges()
             if !changes.isEmpty {
                 let resp = try await api.push(changes)
@@ -95,11 +96,27 @@ final class SyncService {
                     try await pullAll()
                 }
             }
-            await downloadBlobs()
             lastSynced = Date()
             lastError = nil
         } catch {
             lastError = error.localizedDescription
+        }
+        moveFiles()
+    }
+
+    @ObservationIgnored private var movingFiles = false
+
+    /// Uploads and downloads of audio and video, up to 200 MB each, run on
+    /// their own after the records sync, so edits never wait behind them.
+    /// A file that fails is tried again on the next sync; a phone without a
+    /// file plays the exercise without it.
+    private func moveFiles() {
+        guard api.isSignedIn, !movingFiles else { return }
+        movingFiles = true
+        Task {
+            await uploadBlobs(media: true)
+            await downloadBlobs()
+            movingFiles = false
         }
     }
 
@@ -117,12 +134,12 @@ final class SyncService {
     /// Recorded cues and exercise media go up before the exercises that point
     /// at them. Every exercise is checked, not just changed ones, so a file
     /// whose upload failed is tried again on the next sync.
-    private func uploadBlobs() async {
+    private func uploadBlobs(media: Bool) async {
         var uploaded = Set(UserDefaults.standard.stringArray(forKey: Self.uploadedKey) ?? [])
         var files: [(sha: String, file: URL, type: String)] = []
         for e in store.exercises {
-            if let sha = e.cue.audioSHA256 { files.append((sha, Cues.file(for: sha), "audio/mp4")) }
-            if let m = e.media { files.append((m.sha256, MediaStore.file(for: m), m.contentType)) }
+            if !media, let sha = e.cue.audioSHA256 { files.append((sha, Cues.file(for: sha), "audio/mp4")) }
+            if media, let m = e.media { files.append((m.sha256, MediaStore.file(for: m), m.contentType)) }
         }
         for f in files where !uploaded.contains(f.sha) && FileManager.default.fileExists(atPath: f.file.path) {
             do {

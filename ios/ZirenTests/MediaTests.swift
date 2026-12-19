@@ -52,4 +52,20 @@ import Testing
         let s = try #require(MediaStore.samples(m))
         #expect(abs(Double(s.count) - Synth.sampleRate) < Synth.sampleRate * 0.1)
     }
+
+    @Test func tooLongIsRefused() async throws {
+        let rate = 44_100.0
+        let src = FileManager.default.temporaryDirectory.appendingPathComponent("long-\(UUID().uuidString).caf")
+        let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1)!
+        do {
+            let out = try AVAudioFile(forWriting: src, settings: format.settings)
+            let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(rate))!
+            buf.frameLength = AVAudioFrameCount(rate)
+            try out.write(from: buf)
+        }
+        await #expect(throws: MediaStore.ImportError.tooLong(video: false)) {
+            try await MediaStore.importFile(src, kind: "audio", maxSeconds: 0.5)
+        }
+        #expect(MediaStore.ImportError.tooLong(video: true).errorDescription == "That video is too long. Pick one under 5 minutes.")
+    }
 }

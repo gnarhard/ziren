@@ -82,7 +82,9 @@ final class Player {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if type == .began { self.pause() }
-                if type == .ended, options.contains(.shouldResume) { self.resume() }
+                // Not on a held step: there resume means Next, and a call
+                // ending mustn't move the singer on.
+                if type == .ended, options.contains(.shouldResume), !self.isHolding { self.resume() }
             }
         }
         center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in

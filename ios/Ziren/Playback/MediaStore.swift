@@ -8,6 +8,8 @@ import Foundation
 nonisolated enum MediaStore {
     static let maxAudioBytes: Int64 = 25 << 20
     static let maxVideoBytes: Int64 = 200 << 20
+    /// The player holds a step's sound in memory, so files stay short.
+    static let maxSeconds: Double = 5 * 60
 
     static var directory: URL {
         var dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("media")
@@ -26,13 +28,15 @@ nonisolated enum MediaStore {
 
     static func has(_ m: Media) -> Bool { FileManager.default.fileExists(atPath: file(for: m).path) }
 
-    enum ImportError: LocalizedError {
+    enum ImportError: LocalizedError, Equatable {
         case tooBig(video: Bool)
+        case tooLong(video: Bool)
         case unreadable
 
         var errorDescription: String? {
             switch self {
             case .tooBig(let video): video ? "That file is too big. Pick one under 200 MB." : "That file is too big. Pick one under 25 MB."
+            case .tooLong(let video): video ? "That video is too long. Pick one under 5 minutes." : "That recording is too long. Pick one under 5 minutes."
             case .unreadable: "That file can't be played. Pick another."
             }
         }
@@ -40,9 +44,12 @@ nonisolated enum MediaStore {
 
     /// Converts a picked file to the wire's format (AAC .m4a for audio,
     /// H.264 .mp4 at most 960×540 for video), checks its size, and stores it.
-    static func importFile(_ url: URL, kind: String) async throws -> Media {
+    /// Runs off the main actor: converting and hashing a video takes seconds.
+    @concurrent static func importFile(_ url: URL, kind: String, maxSeconds: Double = maxSeconds) async throws -> Media {
         let video = kind == "video"
         let asset = AVURLAsset(url: url)
+        // Refuse a long file before spending time converting it.
+        if let d = try? await asset.load(.duration).seconds, d.isFinite, d > maxSeconds { throw ImportError.tooLong(video: video) }
         let preset = video ? AVAssetExportPreset960x540 : AVAssetExportPresetAppleM4A
         guard let session = AVAssetExportSession(asset: asset, presetName: preset) else { throw ImportError.unreadable }
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + (video ? ".mp4" : ".m4a"))
