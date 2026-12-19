@@ -1,0 +1,178 @@
+import SwiftUI
+
+/// Settings → Sounds: download banks, and pick which bank plays each sound.
+struct SoundsView: View {
+    @State private var banks = SoundBankStore.shared
+    /// Bumped when a choice changes, since the choices live in UserDefaults.
+    @State private var choices = 0
+    @State private var removing: SoundBank?
+
+    private var instruments: [Instrument] { Sound.catalog?.instruments ?? [] }
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(instruments) { inst in
+                    HStack(spacing: 8) {
+                        Picker(inst.name, selection: choice(inst.id)) {
+                            Text(Sound.builtinURL == nil ? "Built-in" : "Built-in bank").tag(Sound.builtinID)
+                            ForEach(banks.banks.filter { banks.state($0.id) == .ready && $0.preset(for: inst.gmProgram) != nil }) {
+                                Text($0.name).tag($0.id)
+                            }
+                        }
+                        SoundPreviewButton(instrumentID: inst.id)
+                    }
+                }
+            } header: {
+                Eyebrow(text: "Each sound plays from")
+            } footer: {
+                Text("Download a bank below to pick it here. A sound plays from the built-in voice whenever its bank isn't on this phone.")
+            }
+            .listRowBackground(Theme.surface)
+
+            Section {
+                ForEach(banks.banks) { b in BankRow(bank: b, state: banks.state(b.id), remove: { removing = b }) }
+            } header: {
+                Eyebrow(text: "Sound banks")
+            } footer: {
+                Text("Banks are big. Download them on Wi-Fi. Once one is on your phone, it plays with no signal.")
+            }
+            .listRowBackground(Theme.surface)
+
+            Section {
+                NavigationLink("Credits and licenses") { CreditsView() }
+            }
+            .listRowBackground(Theme.surface)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
+        .font(Theme.body(16))
+        .navigationTitle("Sounds")
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Remove \(removing?.name ?? "this bank")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible) {
+            Button("Remove", role: .destructive) {
+                if let b = removing { banks.remove(b); choices += 1 }
+                removing = nil
+            }
+        } message: {
+            Text("Sounds that play from it go back to the built-in voice. You can download it again later.")
+        }
+    }
+
+    private func choice(_ instrument: String) -> Binding<String> {
+        Binding(get: {
+            _ = choices
+            let c = SoundChoices.bank(for: instrument)
+            return c == Sound.builtinID || banks.state(c) == .ready ? c : Sound.builtinID
+        }, set: { v in
+            SoundChoices.set(v, for: instrument)
+            choices += 1
+        })
+    }
+}
+
+private struct BankRow: View {
+    var bank: SoundBank
+    var state: SoundBankStore.State
+    var remove: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(bank.name).font(Theme.body(16, .bold))
+                    Text("\(SoundBankStore.megabytes(bank.sizeBytes)) · \(bank.license)")
+                        .font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                }
+                Spacer()
+                action
+            }
+            switch state {
+            case let .downloading(p):
+                ProgressView(value: p).tint(Theme.gold)
+                    .accessibilityLabel("Downloading \(bank.name)")
+                    .accessibilityValue("\(Int(p * 100)) percent")
+            case .checking:
+                Text("Checking the download…").font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+            case let .failed(message):
+                Text(message).font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.coral)
+            default:
+                EmptyView()
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder private var action: some View {
+        switch state {
+        case .absent:
+            Button("Download") { SoundBankStore.shared.download(bank) }.buttonStyle(QuietButtonStyle())
+                .accessibilityLabel("Download \(bank.name), \(SoundBankStore.megabytes(bank.sizeBytes))")
+        case .failed:
+            Button("Retry") { SoundBankStore.shared.download(bank) }.buttonStyle(QuietButtonStyle())
+                .accessibilityLabel("Retry downloading \(bank.name)")
+        case .starting, .downloading, .checking:
+            Button("Cancel", role: .cancel) { remove() }.buttonStyle(QuietButtonStyle())
+                .accessibilityLabel("Cancel downloading \(bank.name)")
+        case .ready:
+            Button("Remove", role: .destructive) { remove() }.buttonStyle(QuietButtonStyle())
+                .accessibilityLabel("Remove \(bank.name)")
+        }
+    }
+}
+
+/// Every bank's and font's attribution and license, in full.
+struct CreditsView: View {
+    private struct Credit: Identifiable {
+        var id: String
+        var name: String
+        var attribution: String
+        var license: String?
+    }
+
+    private var credits: [Credit] {
+        var out: [Credit] = []
+        if Sound.builtinURL != nil {
+            out.append(Credit(id: "builtin", name: "Built-in sounds", attribution: "Cut down from MuseScore General.",
+                              license: Self.text("musescore_general")))
+        }
+        for b in Sound.catalog?.soundBanks ?? [] {
+            out.append(Credit(id: b.id, name: b.name, attribution: b.attribution, license: Self.text(b.id)))
+        }
+        for (file, name) in [("OFL-CormorantGaramond", "Cormorant Garamond"), ("OFL-Manrope", "Manrope"), ("OFL-IBMPlexMono", "IBM Plex Mono")] {
+            out.append(Credit(id: file, name: name, attribution: "Font by its authors, under the SIL Open Font License 1.1.",
+                              license: Self.text(file)))
+        }
+        return out
+    }
+
+    private static func text(_ name: String) -> String? {
+        Bundle.main.url(forResource: name, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+    }
+
+    var body: some View {
+        List(credits) { c in
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(c.attribution).font(Theme.body(15))
+                    if let l = c.license {
+                        DisclosureGroup("License") {
+                            Text(l).font(Theme.mono(11, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                                .textSelection(.enabled)
+                        }
+                        .font(Theme.body(14, .bold))
+                    }
+                }
+                .padding(.vertical, 4)
+            } header: {
+                Eyebrow(text: c.name)
+            }
+            .listRowBackground(Theme.surface)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
+        .navigationTitle("Credits")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}

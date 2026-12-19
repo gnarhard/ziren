@@ -59,3 +59,10 @@ The gnarhard server mounts Ziren when `ZIREN_URL` is set (see "Ziren" in that re
 To ship a Ziren server change: push it to `main` here, then in the gnarhard repo run `go get github.com/gnarhard/ziren@main && go mod tidy`, and merge that the usual way (merging to `main` there deploys).
 
 R2: the bucket `ziren-audio` (Gnarhard account, no public access). Its API token "ziren-audio read-write (ziren server)" can read and write objects in that bucket only. The access key ID is the token's ID; the secret is the SHA-256 of the token's value.
+
+What's in the bucket:
+
+| Prefix | Holds | Written by |
+| --- | --- | --- |
+| `users/<user id>/blobs/<sha256>.m4a` | Each singer's recorded cues | The app, through presigned PUTs from `POST /api/v1/blobs` |
+| `sound-banks/<sha256>.sf2` | The downloadable SoundFont banks in `contract/seed/catalog.json` `sound_banks`, byte for byte as `contract/seed/SOUND_BANKS.md` describes them | The owner, by hand: `rclone copyto <file> gnarhard:ziren-audio/sound-banks/<sha256>.sf2`, then `rclone hashsum sha256` to check. The server only signs GETs for them (`GET /api/v1/sound-banks/{id}`) |

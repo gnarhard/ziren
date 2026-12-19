@@ -27,11 +27,12 @@ Read the root `CLAUDE.md` first. These rules add to it.
 
 ## Sound
 
-- Nothing at play time comes from the network. `Player` renders each step to a buffer before it plays (instrument voices from `Synth`, spoken cues from `Cues`) and keeps one step queued ahead.
+- Nothing at play time comes from the network. `Player` renders each step to a buffer before it plays (instrument voices from `Sound`, spoken cues from `Cues`) and keeps one step queued ahead.
+- `Sound` plays each sound from the bank the singer picked (`SoundChoices`, downloaded by `SoundBankStore`), then the built-in `Ziren.sf2` if the build has one, then `Synth`. `SampleBank` renders offline through `AVAudioUnitSampler`; it returns nil rather than failing, so playback never breaks because of a bank.
 - Cues are the singer's recording if there is one (`cues/<sha256>.m4a` in Application Support), otherwise text to speech written to a buffer with `AVSpeechSynthesizer.write`.
 
 ## Running it
 
 - `make ios-test` runs the tests on the simulator (`IOS_SIM="iPhone 18 Pro"` by default). Signing is off for simulator builds.
-- Against a local server: `make web-run`, then launch the Debug app with `-ZirenDevSync YES` to sign in as the test singer and sync. Add `-ZirenAutoplay <routine id>` to start a routine. For screenshots: `-ZirenTab packs|routines|discover|exercises|settings`, `-ZirenOpenRoutine <id>`, `-ZirenOpenExercise <id>` (with `-ZirenTab exercises`) and `-ZirenPatternEditor YES`. These flags exist only in Debug builds.
+- Against a local server: `make web-run`, then launch the Debug app with `-ZirenDevSync YES` to sign in as the test singer and sync. Add `-ZirenAutoplay <routine id>` to start a routine. For screenshots: `-ZirenTab packs|routines|discover|exercises|settings`, `-ZirenOpenRoutine <id>`, `-ZirenOpenExercise <id>` (with `-ZirenTab exercises`), `-ZirenPatternEditor YES` and `-ZirenOpenSounds YES` (with `-ZirenTab settings`). These flags exist only in Debug builds.
 - Don't pass `-allowProvisioningUpdates` or register IDs in the developer account without the owner asking.

@@ -5,7 +5,7 @@ import Testing
 private final class Marker {}
 
 /// contract/, bundled into the test target by folder reference (see pack.yml).
-private func contractURL(_ path: String) throws -> URL {
+func contractURL(_ path: String) throws -> URL {
     let root = try #require(Bundle(for: Marker.self).url(forResource: "contract", withExtension: nil), "contract/ is not in the test bundle")
     return root.appending(path: path)
 }

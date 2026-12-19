@@ -81,7 +81,7 @@ paths:
 
   /api/v1/catalog:
     get:
-      summary: Instruments and pattern templates, the same file as seed/catalog.json.
+      summary: Instruments, pattern templates and sound banks, the same file as seed/catalog.json.
       security: []
       responses:
         "200":
@@ -89,6 +89,31 @@ paths:
           content:
             application/json:
               schema: { type: object }
+
+  /api/v1/sound-banks/{id}:
+    get:
+      summary: A presigned R2 GET URL for a catalog sound bank. Good for one hour. No sign-in.
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Where to download it, and what to check it against.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expires_at, sha256, size_bytes]
+                properties:
+                  url: { type: string, format: uri }
+                  expires_at: { $ref: "schema/records.schema.json#/$defs/timestamp" }
+                  sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+                  size_bytes: { type: integer, minimum: 1 }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
 
   /api/v1/me:
     get:

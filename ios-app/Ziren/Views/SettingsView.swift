@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var tone = TonePlayer()
     #if DEBUG
     @AppStorage("serverURL") private var serverURL = ""
+    @State private var openSounds = UserDefaults.standard.bool(forKey: "ZirenOpenSounds")
     #endif
 
     var body: some View {
@@ -44,6 +45,16 @@ struct SettingsView: View {
                     }
                 } header: {
                     Eyebrow(text: "Spoken cues")
+                }
+                .listRowBackground(Theme.surface)
+                Section {
+                    NavigationLink {
+                        SoundsView()
+                    } label: {
+                        LabeledContent("Sounds", value: "Banks and credits")
+                    }
+                } header: {
+                    Eyebrow(text: "Sounds")
                 }
                 .listRowBackground(Theme.surface)
                 Section {
@@ -110,6 +121,9 @@ struct SettingsView: View {
                     .background(Theme.background)
             }
             .toolbar(.hidden, for: .navigationBar)
+            #if DEBUG
+            .navigationDestination(isPresented: $openSounds) { SoundsView() }
+            #endif
         }
         .onAppear { name = sync.displayName ?? "" }
         .onChange(of: sync.displayName) { _, n in if !nameFocused { name = n ?? "" } }

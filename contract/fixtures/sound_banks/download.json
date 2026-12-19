@@ -1,0 +1,10 @@
+{
+  "description": "GET /api/v1/sound-banks/generaluser_gs answers with where to download the bank and what to check it against. sha256 and size_bytes are the catalog's.",
+  "bank_id": "generaluser_gs",
+  "response": {
+    "url": "https://acct.r2.cloudflarestorage.com/ziren-audio/sound-banks/9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe.sf2?X-Amz-Expires=3600",
+    "expires_at": "2026-12-19T13:00:00.000Z",
+    "sha256": "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe",
+    "size_bytes": 32319396
+  }
+}

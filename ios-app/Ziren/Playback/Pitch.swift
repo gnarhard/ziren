@@ -187,10 +187,13 @@ final class TonePlayer {
                 wired = true
             }
             if !engine.isRunning { try engine.start() }
-            guard let buf = Player.buffer(Synth.tone(midi, seconds: 1.2)) else { return }
-            node.stop()
-            node.scheduleBuffer(buf)
-            node.play()
+            Task { @MainActor in
+                let samples = await Sound.tone(midi, seconds: 1.2)
+                guard let buf = Player.buffer(samples) else { return }
+                node.stop()
+                node.scheduleBuffer(buf, completionHandler: nil)
+                node.play()
+            }
         } catch {
             // A tone that won't play isn't worth an alert; the note name is still on screen.
         }

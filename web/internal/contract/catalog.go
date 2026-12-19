@@ -21,12 +21,36 @@ type Template struct {
 	Pattern  Pattern `json:"pattern"`
 }
 
+// SoundBankPreset is where a GM program lives in a SoundFont bank.
+type SoundBankPreset struct {
+	Bank   int `json:"bank"`
+	Preset int `json:"preset"`
+}
+
+// SoundBank is a SoundFont the app can download and play sounds from. The
+// file is in R2 at sound-banks/<sha256>.sf2. The bank built into the app is
+// not listed.
+type SoundBank struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	License     string `json:"license"`
+	Attribution string `json:"attribution"`
+	SizeBytes   int64  `json:"size_bytes"`
+	SHA256      string `json:"sha256"`
+	// Presets maps a GM program number, as a string, to its preset.
+	Presets map[string]SoundBankPreset `json:"presets"`
+}
+
+// Key is where the bank is stored in R2.
+func (b SoundBank) Key() string { return "sound-banks/" + b.SHA256 + ".sf2" }
+
 // Catalog is contract/seed/catalog.json: shared, read-only, the same for
 // every singer.
 type Catalog struct {
 	Version     int          `json:"version"`
 	Instruments []Instrument `json:"instruments"`
 	Templates   []Template   `json:"templates"`
+	SoundBanks  []SoundBank  `json:"sound_banks"`
 	raw         []byte
 }
 
@@ -80,6 +104,15 @@ func (c Catalog) Instrument(id string) (Instrument, bool) {
 		}
 	}
 	return Instrument{}, false
+}
+
+func (c Catalog) SoundBank(id string) (SoundBank, bool) {
+	for _, b := range c.SoundBanks {
+		if b.ID == id {
+			return b, true
+		}
+	}
+	return SoundBank{}, false
 }
 
 func (c Catalog) Template(id string) (Template, bool) {

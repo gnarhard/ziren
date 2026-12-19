@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct ZirenApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var phase
     @State private var store = LibraryStore.shared
     @State private var player = Player.shared
@@ -12,6 +13,8 @@ struct ZirenApp: App {
     init() {
         ZirenShortcuts.updateAppShortcutParameters()
         Theme.applyAppearance()
+        // Reconnects to sound bank downloads that ran while the app was closed.
+        _ = SoundBankStore.shared
     }
 
     var body: some Scene {

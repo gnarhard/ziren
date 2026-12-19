@@ -1,10 +1,11 @@
 import Foundation
 
-/// Renders an expanded pattern to mono samples. The voices are synthesized,
-/// so the app needs no sample library and works with no signal. Each
+/// Renders an expanded pattern to mono samples with synthesized voices. Sound
+/// plays from a SoundFont bank when it can; this is the fallback, and the
+/// source of the count-in clicks. Each
 /// catalog instrument gets its own timbre; anything unknown sounds like piano.
 nonisolated enum Synth {
-    static let sampleRate = 24_000.0
+    static let sampleRate = 44_100.0
 
     struct Voice {
         /// Amplitude of each harmonic, fundamental first.
@@ -60,9 +61,24 @@ nonisolated enum Synth {
                 }
             }
         }
-        // Soft clip, so stacked chords never crackle.
-        for i in out.indices { out[i] = Float(tanh(Double(out[i]) * 1.2) / 1.2) }
+        softClip(&out)
         return out
+    }
+
+    /// Soft clip, so stacked chords never crackle.
+    static func softClip(_ out: inout [Float]) {
+        for i in out.indices { out[i] = Float(tanh(Double(out[i]) * 1.2) / 1.2) }
+    }
+
+    /// Adds the count-in clicks of an expansion to samples rendered elsewhere.
+    static func addClicks(_ x: Expansion, into out: inout [Float]) {
+        out.withUnsafeMutableBufferPointer { buf in
+            for e in x.events where e.kind == .click {
+                let start = Int((x.seconds(beats: e.start) * sampleRate).rounded())
+                guard start < buf.count else { continue }
+                addClick(into: buf, at: start, amp: pow(Double(e.velocity) / 127, 1.5) * 0.22)
+            }
+        }
     }
 
     /// One held note, for hearing a pitch on its own.

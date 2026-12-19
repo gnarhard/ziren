@@ -145,6 +145,22 @@ final class API {
         try FileManager.default.moveItem(at: tmp, to: file)
     }
 
+    /// Where to download a catalog sound bank. Needs no sign-in.
+    nonisolated struct SoundBankLink: Decodable, Sendable {
+        var url: URL
+        var expiresAt: Date
+        var sha256: String
+        var sizeBytes: Int64
+
+        enum CodingKeys: String, CodingKey {
+            case url, sha256, expiresAt = "expires_at", sizeBytes = "size_bytes"
+        }
+    }
+
+    func soundBankLink(_ id: String) async throws -> SoundBankLink {
+        try await send("GET", "/api/v1/sound-banks/\(id)", auth: false)
+    }
+
     // MARK: Plumbing
 
     private struct Empty: Decodable {}

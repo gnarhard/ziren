@@ -68,7 +68,7 @@ final class LibraryStore {
         return try? Wire.decoder().decode(Library.self, from: data)
     }
 
-    static func bundledCatalog(in bundle: Bundle = .main) -> Catalog? {
+    nonisolated static func bundledCatalog(in bundle: Bundle = .main) -> Catalog? {
         guard let url = bundle.url(forResource: "catalog", withExtension: "json", subdirectory: "seed")
             ?? bundle.url(forResource: "catalog", withExtension: "json"),
             let data = try? Data(contentsOf: url) else { return nil }

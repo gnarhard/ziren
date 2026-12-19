@@ -326,8 +326,44 @@ nonisolated struct Template: Decodable, Sendable, Identifiable {
     var pattern: Pattern
 }
 
+/// Where a GM program lives in a SoundFont bank.
+nonisolated struct SoundBankPreset: Codable, Sendable, Hashable {
+    var bank: Int
+    var preset: Int
+}
+
+/// A SoundFont the singer can download (contract/README.md "Sound banks").
+/// The bank built into the app is not one of these.
+nonisolated struct SoundBank: Decodable, Sendable, Hashable, Identifiable {
+    var id: String
+    var name: String
+    var license: String
+    var attribution: String
+    var sizeBytes: Int64
+    var sha256: String
+    /// GM program number, as a string, to its preset.
+    var presets: [String: SoundBankPreset]
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, license, attribution, sha256, presets, sizeBytes = "size_bytes"
+    }
+
+    func preset(for program: Int) -> SoundBankPreset? { presets[String(program)] }
+}
+
 nonisolated struct Catalog: Decodable, Sendable {
     var version: Int
     var instruments: [Instrument]
     var templates: [Template]
+    var soundBanks: [SoundBank]
+
+    enum CodingKeys: String, CodingKey { case version, instruments, templates, soundBanks = "sound_banks" }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decode(Int.self, forKey: .version)
+        instruments = try c.decode([Instrument].self, forKey: .instruments)
+        templates = try c.decode([Template].self, forKey: .templates)
+        soundBanks = try c.decodeIfPresent([SoundBank].self, forKey: .soundBanks) ?? []
+    }
 }

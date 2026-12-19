@@ -6,10 +6,12 @@ Everything the Go server (`web/`) and the iOS app (`ios-app/`) must agree on liv
 | --- | --- |
 | `openapi.yaml` | Every HTTP endpoint the app calls, with request and response bodies |
 | `schema/records.schema.json` | The records that sync (JSON Schema 2020-12); `openapi.yaml` points at them |
-| `seed/catalog.json` | Shared, read-only catalog: instruments and pattern templates |
+| `seed/catalog.json` | Shared, read-only catalog: instruments, pattern templates and downloadable sound banks |
+| `seed/SOUND_BANKS.md` | Where each sound bank comes from: source, version, sha256, size, licence and presets |
 | `seed/library.json` | The starting routines and exercises, transcribed from "vocal warmups v12" |
 | `fixtures/expansion/*.json` | Golden cases for pattern expansion: a pattern in, exact note events out |
 | `fixtures/sync/*.json` | Golden sync scenarios: pushes and pulls in order, with what each must return |
+| `fixtures/sound_banks/*.json` | A sound bank download answer, as the app reads it |
 
 Both test suites read these files directly: `web/` from `../contract`, `ios-app/` as bundled test resources. If a fixture changes, both suites must still pass.
 
@@ -100,6 +102,16 @@ A routine step can override `tempo_bpm`, `ladder.start` and `ladder.end`; overri
 ## Audio
 
 Cue recordings are AAC in `.m4a`, addressed by lowercase hex SHA-256. `POST /api/v1/blobs` returns a presigned PUT URL for Cloudflare R2 (or `exists: true` if the server already has it); `GET /api/v1/blobs/{sha256}` returns a presigned GET URL. A cue points at its audio with `audio_sha256`. Generated speech never leaves the phone.
+
+## Sound banks
+
+The app plays each sound (`instruments` in the catalog) from a SoundFont bank. One small bank is built into the app; it is not in the catalog. The singer can download others: `sound_banks` in `seed/catalog.json` lists them, and `seed/SOUND_BANKS.md` records where each comes from.
+
+Each entry has `id`, `name`, `license`, `attribution`, `size_bytes`, `sha256` (of the `.sf2` file) and `presets`, which maps a GM program number, written as a string, to the `{bank, preset}` that plays it. A bank only plays the sounds it has a preset for (Salamander Grand Piano has only the piano), and every program it maps must be one a catalog sound plays.
+
+The file is in R2 at `sound-banks/<sha256>.sf2`. `GET /api/v1/sound-banks/{id}` needs no sign-in and returns `{url, expires_at, sha256, size_bytes}`: a presigned GET URL good for one hour. It answers 404 for an id not in the catalog and 503 when the server has no storage. The app checks the size and sha256 of what it downloads and throws the file away if either is wrong.
+
+When a sound can't play from the chosen bank (not downloaded, no preset for the program, or it fails to load), the app plays it from the built-in bank, and failing that from its own synth.
 
 ## Connecting Claude
 

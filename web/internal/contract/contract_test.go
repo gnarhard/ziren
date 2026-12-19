@@ -6,6 +6,8 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -172,4 +174,66 @@ func equalInts(a, b []int) bool {
 		}
 	}
 	return true
+}
+
+func TestCatalogSoundBanks(t *testing.T) {
+	seed, err := LoadSeed("../../../contract")
+	if err != nil {
+		t.Fatal(err)
+	}
+	programs := map[string]bool{}
+	for _, in := range seed.Catalog.Instruments {
+		programs[strconv.Itoa(in.GMProgram)] = true
+	}
+	doc, err := os.ReadFile("../../../contract/seed/SOUND_BANKS.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, b := range seed.Catalog.SoundBanks {
+		if seen[b.ID] || b.ID == "" || b.ID == "builtin" {
+			t.Errorf("bank id %q is empty, reserved or repeated", b.ID)
+		}
+		seen[b.ID] = true
+		if !ValidSHA256(b.SHA256) || b.SizeBytes <= 0 || b.Name == "" || b.License == "" || b.Attribution == "" {
+			t.Errorf("bank %q is missing a field: %+v", b.ID, b)
+		}
+		if b.Key() != "sound-banks/"+b.SHA256+".sf2" {
+			t.Errorf("bank %q key %q", b.ID, b.Key())
+		}
+		// A bank plays only the sounds it has a preset for, but it must have one.
+		if len(b.Presets) == 0 {
+			t.Errorf("bank %q has no presets", b.ID)
+		}
+		for gm := range b.Presets {
+			if !programs[gm] {
+				t.Errorf("bank %q maps GM program %s, which no catalog sound plays", b.ID, gm)
+			}
+		}
+		// SOUND_BANKS.md records the same file.
+		if !strings.Contains(string(doc), "## "+b.ID+"\n") || !strings.Contains(string(doc), b.SHA256) {
+			t.Errorf("bank %q or its sha256 is not in SOUND_BANKS.md", b.ID)
+		}
+	}
+
+	var fx struct {
+		BankID   string `json:"bank_id"`
+		Response struct {
+			URL       string `json:"url"`
+			ExpiresAt Time   `json:"expires_at"`
+			SHA256    string `json:"sha256"`
+			SizeBytes int64  `json:"size_bytes"`
+		} `json:"response"`
+	}
+	raw, err := os.ReadFile("../../../contract/fixtures/sound_banks/download.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &fx); err != nil {
+		t.Fatal(err)
+	}
+	b, ok := seed.Catalog.SoundBank(fx.BankID)
+	if !ok || b.SHA256 != fx.Response.SHA256 || b.SizeBytes != fx.Response.SizeBytes || fx.Response.URL == "" {
+		t.Errorf("fixture does not match the catalog: %+v", fx)
+	}
 }

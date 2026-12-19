@@ -237,11 +237,9 @@ final class Player {
         let cue = silent ? [] : await Cues.samples(for: item.exercise.cue, settings: settings)
         let pattern = item.exercise.pattern.withOverrides(item.step)
         let instrument = item.exercise.instrumentID
-        let pass: [Float] = await Task.detached(priority: .userInitiated) {
-            guard let x = try? pattern.expand() else { return [] }
-            return Synth.render(x, instrument: instrument)
-        }.value
-        return layout(cue: cue, pass: pass, step: item.step, expansion: try? pattern.expand())
+        let x = try? pattern.expand()
+        let pass: [Float] = if let x { await Sound.render(x, instrument: instrument) } else { [] }
+        return layout(cue: cue, pass: pass, step: item.step, expansion: x)
     }
 
     /// Lays a step out: cue, 0.4 s of silence, then each pass with 0.6 s

@@ -55,6 +55,7 @@ func (a *API) Routes(mux *http.ServeMux) {
 		mux.HandleFunc("POST /api/v1/auth/dev", a.signInDev)
 	}
 	mux.HandleFunc("GET /api/v1/catalog", a.catalog)
+	mux.HandleFunc("GET /api/v1/sound-banks/{id}", a.soundBank)
 	mux.Handle("POST /api/v1/connect-codes", a.signedIn(a.connectCode))
 	mux.Handle("DELETE /api/v1/connections", a.signedIn(a.disconnect))
 	mux.Handle("GET /api/v1/me", a.signedIn(a.me))
@@ -402,6 +403,31 @@ func (a *API) getBlob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"url": u, "expires_at": contract.Time{Time: time.Now().Add(downloadLife).UTC()}})
+}
+
+// soundBank gives a presigned URL for a catalog sound bank. No sign-in:
+// the banks are the same for everyone and the app downloads them signed out.
+func (a *API) soundBank(w http.ResponseWriter, r *http.Request) {
+	b, ok := a.Seed.Catalog.SoundBank(r.PathValue("id"))
+	if !ok {
+		Error(w, http.StatusNotFound, "not_found", "There is no sound bank with that ID.")
+		return
+	}
+	if !a.Bucket.Configured() {
+		Error(w, http.StatusServiceUnavailable, "storage_off", "Sound banks can't be downloaded from this server right now.")
+		return
+	}
+	u, err := a.Bucket.Presign(http.MethodGet, b.Key(), downloadLife, "", 0)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"url":        u,
+		"expires_at": contract.Time{Time: time.Now().Add(downloadLife).UTC()},
+		"sha256":     b.SHA256,
+		"size_bytes": b.SizeBytes,
+	})
 }
 
 var midFile = regexp.MustCompile(`^([0-9a-f-]{36})\.mid$`)

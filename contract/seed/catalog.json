@@ -669,5 +669,111 @@
         "gate": 0.95
       }
     }
+  ],
+  "sound_banks": [
+    {
+      "id": "musescore_general",
+      "name": "MuseScore General",
+      "license": "MIT",
+      "attribution": "MuseScore General by S. Christian Collins, based on FluidR3Mono by Michael Cowgill and FluidR3 by Frank Wen. Temple Blocks by Ethan Winer; Drumline Cymbals by Michael Schorsch. MIT license.",
+      "size_bytes": 215614036,
+      "sha256": "ee51d2c4b1525e70f19a45909c4fd7a2e26d91d115fa89dbf5a6bc413d8b9bf3",
+      "presets": {
+        "0": {
+          "bank": 0,
+          "preset": 0
+        },
+        "4": {
+          "bank": 0,
+          "preset": 4
+        },
+        "16": {
+          "bank": 0,
+          "preset": 16
+        },
+        "24": {
+          "bank": 0,
+          "preset": 24
+        },
+        "89": {
+          "bank": 0,
+          "preset": 89
+        }
+      }
+    },
+    {
+      "id": "fluidr3_gm",
+      "name": "FluidR3 GM",
+      "license": "MIT",
+      "attribution": "Fluid (R3) SoundFont, copyright (c) 2000-2002, 2008 Frank Wen. MIT license.",
+      "size_bytes": 148398306,
+      "sha256": "74594e8f4250680adf590507a306655a299935343583256f3b722c48a1bc1cb0",
+      "presets": {
+        "0": {
+          "bank": 0,
+          "preset": 0
+        },
+        "4": {
+          "bank": 0,
+          "preset": 4
+        },
+        "16": {
+          "bank": 0,
+          "preset": 16
+        },
+        "24": {
+          "bank": 0,
+          "preset": 24
+        },
+        "89": {
+          "bank": 0,
+          "preset": 89
+        }
+      }
+    },
+    {
+      "id": "generaluser_gs",
+      "name": "GeneralUser GS",
+      "license": "GeneralUser GS License v2.0",
+      "attribution": "GeneralUser GS by S. Christian Collins.",
+      "size_bytes": 32319396,
+      "sha256": "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe",
+      "presets": {
+        "0": {
+          "bank": 0,
+          "preset": 0
+        },
+        "4": {
+          "bank": 0,
+          "preset": 4
+        },
+        "16": {
+          "bank": 0,
+          "preset": 16
+        },
+        "24": {
+          "bank": 0,
+          "preset": 24
+        },
+        "89": {
+          "bank": 0,
+          "preset": 89
+        }
+      }
+    },
+    {
+      "id": "salamander_grand",
+      "name": "Salamander Grand Piano",
+      "license": "CC BY 3.0",
+      "attribution": "Salamander Grand Piano by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). SF2 version by the FreePats project.",
+      "size_bytes": 1266462334,
+      "sha256": "712d0e681efbe5203a8014e9b3e84168f1908c82f2f6fb13bd2c77d6d72c70b7",
+      "presets": {
+        "0": {
+          "bank": 0,
+          "preset": 0
+        }
+      }
+    }
   ]
 }
