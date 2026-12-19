@@ -511,7 +511,7 @@ func (s *Server) estimate(ctx context.Context, req *mcp.CallToolRequest, in esti
 
 type packIn struct {
 	Name  string `json:"name" jsonschema:"what the singer calls it, such as Adelitas Way tour"`
-	Color string `json:"color,omitempty" jsonschema:"hex color such as #E0457B"`
+	Color string `json:"color,omitempty" jsonschema:"hex color such as #6A93AB"`
 }
 
 func (s *Server) createPack(ctx context.Context, req *mcp.CallToolRequest, in packIn) (*mcp.CallToolResult, any, error) {
@@ -525,7 +525,7 @@ func (s *Server) createPack(ctx context.Context, req *mcp.CallToolRequest, in pa
 	}
 	p := contract.Pack{Base: contract.Base{ID: uuid.NewString(), UpdatedAt: contract.Now()}, Name: strings.TrimSpace(in.Name), Color: in.Color, Sort: len(ps)}
 	if p.Color == "" {
-		p.Color = "#D9A23F"
+		p.Color = "#D9788C"
 	}
 	if err := s.Store.Put(ctx, u, contract.Changes{Packs: []contract.Pack{p}}); err != nil {
 		return failed(err)

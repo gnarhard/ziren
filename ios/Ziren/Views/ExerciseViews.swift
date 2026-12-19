@@ -82,7 +82,7 @@ struct ExerciseListView: View {
         return Button { filter = c } label: {
             HStack(spacing: 5) {
                 Text(label).font(Theme.body(13, .bold, relativeTo: .footnote))
-                Text("\(n)").font(Theme.body(13, .semibold, relativeTo: .footnote)).foregroundStyle(on ? Color(hex: 0x5A4632) : Theme.secondary)
+                Text("\(n)").font(Theme.body(13, .semibold, relativeTo: .footnote)).foregroundStyle(on ? Theme.inkSecondary : Theme.secondary)
             }
             .foregroundStyle(on ? Theme.ink : Theme.text)
             .padding(.horizontal, 14)
@@ -114,7 +114,7 @@ struct NewExerciseView: View {
                 choice(name: "Blank exercise", detail: "One note. Build the pattern yourself.") {
                     Image(systemName: "plus")
                         .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(Theme.lightAccent)
+                        .foregroundStyle(Theme.lightGold)
                         .frame(width: 64, height: 48)
                         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.border, lineWidth: 1))
                 } action: { create(blank()) }
@@ -195,7 +195,7 @@ struct ExerciseRow: View {
                 Task { try? await player.preview(exercise) }
             } label: {
                 RidgeThumbnail(exercise: exercise)
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(previewing ? Theme.accent : .clear, lineWidth: 1.5))
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(previewing ? Theme.gold : .clear, lineWidth: 1.5))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Play \(exercise.name)")
@@ -230,41 +230,52 @@ struct ExerciseEditor: View {
     @State private var recorder = CueRecorder()
     @State private var editingPattern = false
 
+    /// The ridges are never squeezed to make the screen fit: it scrolls.
+    private static let ridgeHeight: CGFloat = 260
+
     private var instruments: [Instrument] { LibraryStore.bundledCatalog()?.instruments ?? [] }
     private var keys: [Int] { (try? exercise.pattern.ladder.keys()) ?? [] }
     private var previewing: Bool { player.routine?.id == "preview" && player.current?.exercise.id == exercise.id }
 
-    /// The settings below the run, one group at a time so the screen fits
-    /// without scrolling.
+    /// The settings below the run, one group at a time so the run stays in
+    /// sight above them on most phones.
     private enum Part: String, CaseIterable { case sound = "Sound", keys = "Keys", cue = "Cue" }
     @State private var part: Part = .sound
     @State private var askingDelete = false
     @Environment(\.tabBarInset) private var tabBarInset
 
     var body: some View {
+        // The header stays put. The rest scrolls when it is taller than the
+        // screen, so the ridges keep their full height.
         VStack(alignment: .leading, spacing: 10) {
             header
-            if let problem = exercise.pattern.rangeProblem(low: store.settings.vocalLow, high: store.settings.vocalHigh) {
-                Label(problem, systemImage: "exclamationmark.triangle.fill")
-                    .font(Theme.body(13, .semibold)).foregroundStyle(Theme.coralOnGround).lineLimit(2)
-            }
-            wholeRun
-            PartPicker(selection: $part)
-            Group {
-                switch part {
-                case .sound: soundSection
-                case .keys: keysSection
-                case .cue: cueSection
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let problem = exercise.pattern.rangeProblem(low: store.settings.vocalLow, high: store.settings.vocalHigh) {
+                        Label(problem, systemImage: "exclamationmark.triangle.fill")
+                            .font(Theme.body(13, .semibold)).foregroundStyle(Theme.coralOnGround).lineLimit(2)
+                    }
+                    wholeRun
+                    PartPicker(selection: $part)
+                    Group {
+                        switch part {
+                        case .sound: soundSection
+                        case .keys: keysSection
+                        case .cue: cueSection
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .top)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .top)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            // Just clear of the tab bar, not the wider gap lists keep.
+            .contentMargins(.bottom, tabBarInset + 8, for: .scrollContent)
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)
-        .padding(.bottom, tabBarInset + 8)
         .frame(maxHeight: .infinity, alignment: .top)
-        .fitsWithoutScrolling()
-        .scrollDismissesKeyboard(.interactively)
         .background(Theme.background)
         .toolbar(.hidden, for: .navigationBar)
         .onDisappear { save() }
@@ -331,8 +342,8 @@ struct ExerciseEditor: View {
 
     private var instrumentName: String { instruments.first { $0.id == exercise.instrumentID }?.name.lowercased() ?? exercise.instrumentID }
 
-    /// The run's ridges, which take whatever height is left, then Play once
-    /// and Edit pattern side by side.
+    /// The run's ridges at their full height, then Play once and Edit
+    /// pattern side by side.
     private var wholeRun: some View {
         VStack(spacing: 10) {
             HStack {
@@ -343,7 +354,7 @@ struct ExerciseEditor: View {
                     .font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
             }
             ExerciseRidges(pattern: exercise.pattern, category: exercise.category, style: .overview, live: previewing)
-                .frame(minHeight: 56, maxHeight: 280)
+                .frame(height: Self.ridgeHeight)
                 .background(Theme.ridge, in: RoundedRectangle(cornerRadius: 8))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             HStack(spacing: 10) {
@@ -354,7 +365,7 @@ struct ExerciseEditor: View {
                 } label: {
                     Label(previewing ? "Stop" : "Play once", systemImage: previewing ? "stop.fill" : "play.fill").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(AccentButtonStyle(radius: 14, height: 48))
+                .buttonStyle(GoldButtonStyle(radius: 14, height: 48))
                 Button { editingPattern = true } label: {
                     Label("Edit pattern", systemImage: "slider.horizontal.3").frame(minHeight: 48)
                 }
@@ -485,7 +496,7 @@ private extension Text {
     }
 }
 
-/// Sound, Keys, Cue: black tabs on the clay, the chosen one turquoise.
+/// Sound, Keys, Cue: black tabs on the clay, the chosen one bright clay.
 private struct PartPicker<Part: RawRepresentable & CaseIterable & Hashable>: View where Part.RawValue == String, Part.AllCases: RandomAccessCollection {
     @Binding var selection: Part
 
@@ -497,7 +508,7 @@ private struct PartPicker<Part: RawRepresentable & CaseIterable & Hashable>: Vie
                     Text(p.rawValue).font(Theme.body(14, .bold)).lineLimit(1)
                         .foregroundStyle(on ? Theme.ink : Theme.text)
                         .frame(maxWidth: .infinity, minHeight: 40)
-                        .background(on ? Theme.accent : .clear, in: RoundedRectangle(cornerRadius: 11))
+                        .background(on ? Theme.gold : .clear, in: RoundedRectangle(cornerRadius: 11))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -553,7 +564,7 @@ struct Segmented: View {
                         Text(o.label).font(Theme.body(14, .bold)).lineLimit(1).minimumScaleFactor(0.8)
                             .foregroundStyle(on ? Theme.ink : Theme.text)
                             .frame(maxWidth: .infinity, minHeight: 38)
-                            .background(on ? Theme.accent : .clear, in: RoundedRectangle(cornerRadius: 10))
+                            .background(on ? Theme.gold : .clear, in: RoundedRectangle(cornerRadius: 10))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -580,7 +591,7 @@ struct SoundPreviewButton: View {
         Button {
             Task { try? await player.previewSound(instrumentID) }
         } label: {
-            Image(systemName: "speaker.wave.2.fill").font(.system(size: 15)).foregroundStyle(Theme.lightAccent)
+            Image(systemName: "speaker.wave.2.fill").font(.system(size: 15)).foregroundStyle(Theme.lightGold)
                 .frame(width: 44, height: 44)
                 .overlay(Circle().strokeBorder(Theme.controlBorder))
         }
@@ -610,7 +621,7 @@ private struct RecordedCue: View {
                     Image(systemName: playing ? "stop.fill" : "play.fill")
                         .font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.ink)
                         .frame(width: 44, height: 44)
-                        .background(Theme.accent, in: Circle())
+                        .background(Theme.gold, in: Circle())
                         .overlay(Circle().stroke(Theme.ink, lineWidth: 2))
                 }
                 .buttonStyle(.plain)
@@ -681,7 +692,7 @@ private struct RecordedCue: View {
     }
 }
 
-/// Bars for a recording, turquoise up to `progress` and incised after.
+/// Bars for a recording, bright clay up to `progress` and incised after.
 private struct Waveform: View {
     var peaks: [Float]
     var progress: Double
@@ -695,7 +706,7 @@ private struct Waveform: View {
                 let h = max(3, CGFloat(p) * size.height)
                 let r = CGRect(x: CGFloat(i) * step + (step - w) / 2, y: (size.height - h) / 2, width: w, height: h)
                 let played = Double(i) / Double(peaks.count) < progress
-                ctx.fill(Path(roundedRect: r, cornerRadius: w / 2), with: .color(played ? Theme.lightAccent : Theme.restingRidge))
+                ctx.fill(Path(roundedRect: r, cornerRadius: w / 2), with: .color(played ? Theme.lightGold : Theme.restingRidge))
             }
         }
     }

@@ -21,8 +21,8 @@ struct SoundsView: View {
                             HStack(spacing: 6) {
                                 Text(inst.name).foregroundStyle(Theme.text)
                                 Spacer(minLength: 8)
-                                Text(options.first { $0.0 == picked.wrappedValue }?.1 ?? "Built-in").foregroundStyle(Theme.accent)
-                                Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
+                                Text(options.first { $0.0 == picked.wrappedValue }?.1 ?? "Built-in").foregroundStyle(Theme.gold)
+                                Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.gold)
                             }
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
@@ -108,7 +108,7 @@ private struct BankRow: View {
             }
             switch state {
             case let .downloading(p):
-                ProgressView(value: p).tint(Theme.accent)
+                ProgressView(value: p).tint(Theme.gold)
                     .accessibilityLabel("Downloading \(bank.name)")
                     .accessibilityValue("\(Int(p * 100)) percent")
             case .checking:
@@ -136,6 +136,34 @@ private struct BankRow: View {
         case .ready:
             Button("Remove", role: .destructive) { asking = true }.buttonStyle(QuietButtonStyle())
                 .accessibilityLabel("Remove \(bank.name)")
+        }
+    }
+}
+
+/// "License", which opens to the full text. Drawn here because a
+/// DisclosureGroup's chevron is the system's grey.
+private struct LicenseText: View {
+    var text: String
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { withAnimation(.snappy(duration: 0.2)) { open.toggle() } } label: {
+                HStack {
+                    Text("License").font(Theme.body(14, .bold)).foregroundStyle(Theme.text)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.secondary)
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                }
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(open ? "Shown" : "Hidden")
+            if open {
+                Text(text).font(Theme.mono(11, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                    .textSelection(.enabled)
+            }
         }
     }
 }
@@ -174,13 +202,7 @@ struct CreditsView: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(c.attribution).font(Theme.body(15))
-                    if let l = c.license {
-                        DisclosureGroup("License") {
-                            Text(l).font(Theme.mono(11, relativeTo: .caption)).foregroundStyle(Theme.secondary)
-                                .textSelection(.enabled)
-                        }
-                        .font(Theme.body(14, .bold))
-                    }
+                    if let l = c.license { LicenseText(text: l) }
                 }
                 .padding(.vertical, 4)
             } header: {

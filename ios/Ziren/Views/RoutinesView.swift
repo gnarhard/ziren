@@ -80,7 +80,7 @@ struct RoutinesView: View {
                 if let color { Circle().fill(color).frame(width: 8, height: 8) }
                 Text(label).font(Theme.body(13, .bold, relativeTo: .footnote))
                 Text("\(count)").font(Theme.body(13, .semibold, relativeTo: .footnote))
-                    .foregroundStyle(on ? Color(hex: 0x5A4632) : Theme.secondary)
+                    .foregroundStyle(on ? Theme.inkSecondary : Theme.secondary)
             }
             .foregroundStyle(on ? Theme.ink : Theme.text)
             .padding(.horizontal, 14)
@@ -145,7 +145,7 @@ struct HeroCard: View {
                 } label: {
                     Label("Play", systemImage: "play.fill").lineLimit(1).fixedSize()
                 }
-                .buttonStyle(AccentButtonStyle())
+                .buttonStyle(GoldButtonStyle())
                 .accessibilityLabel("Play \(routine.name)")
             }
         }
@@ -169,15 +169,15 @@ struct RoutineRow: View {
                         HStack(spacing: 6) {
                             Text(routine.name).font(Theme.body(16, .bold, relativeTo: .headline)).lineLimit(1)
                             if routine.widgetPinned {
-                                Image(systemName: "pin.fill").font(.system(size: 11)).foregroundStyle(Theme.lightAccent)
+                                Image(systemName: "pin.fill").font(.system(size: 11)).foregroundStyle(Theme.lightGold)
                                     .accessibilityLabel("In the widget")
                             }
                             if routine.origin == "claude" {
                                 Text("Claude")
                                     .font(Theme.body(10, .heavy, relativeTo: .caption2))
-                                    .foregroundStyle(Theme.lightAccent)
+                                    .foregroundStyle(Theme.lightGold)
                                     .padding(.horizontal, 5).padding(.vertical, 1)
-                                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.accentBorder))
+                                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.goldBorder))
                                     .accessibilityLabel("Made by Claude")
                             }
                         }
@@ -202,7 +202,7 @@ struct RoutineRow: View {
             } label: {
                 Image(systemName: "play.fill")
                     .font(.system(size: 16))
-                    .foregroundStyle(Theme.lightAccent)
+                    .foregroundStyle(Theme.lightGold)
                     .frame(width: 44, height: 44)
                     .overlay(Circle().strokeBorder(Theme.controlBorder, lineWidth: 1.5))
             }

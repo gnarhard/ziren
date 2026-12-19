@@ -23,7 +23,7 @@ struct RangeNoteRow: View {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(Music.noteName(midi))
                                 .font(Theme.body(34, .heavy, relativeTo: .largeTitle).monospacedDigit())
-                                .foregroundStyle(Theme.lightAccent)
+                                .foregroundStyle(Theme.lightGold)
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 13, weight: .bold))
                                 .foregroundStyle(Theme.secondary)
@@ -48,6 +48,10 @@ struct RangeNoteRow: View {
             PitchFinderSheet(title: title, end: end, allowed: allowed, tone: tone) { set($0) }
                 .noTabBarMargin()
         }
+        #if DEBUG
+        // -ZirenFindPitch low|high, for screenshots.
+        .task { if UserDefaults.standard.string(forKey: "ZirenFindPitch") == (end == .low ? "low" : "high") { finding = true } }
+        #endif
     }
 
     private func stepper(_ icon: String, _ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -87,65 +91,80 @@ struct PitchFinderSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
+            VStack(spacing: 16) {
                 Text(end == .low
                      ? "Slide down to the lowest note you can sing clearly, and hold it for a moment."
                      : "Slide up to the highest note you can sing clearly, and hold it for a moment.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .font(Theme.body(15, relativeTo: .callout))
+                    .foregroundStyle(Theme.groundSecondary)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
 
-                VStack(spacing: 6) {
+                VStack(spacing: 8) {
                     Text(listener.note.map(Music.noteName) ?? "–")
-                        .font(.system(size: 64, weight: .bold, design: .rounded).monospacedDigit())
+                        .font(Theme.body(56, .heavy, relativeTo: .largeTitle).monospacedDigit())
+                        .foregroundStyle(Theme.lightGold)
                         .contentTransition(.numericText())
                         .animation(.snappy, value: listener.note)
                     TuningBar(cents: listener.note == nil ? nil : listener.cents)
                         .frame(width: 180, height: 6)
                     Text(listener.isListening ? "Listening" : " ")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(Theme.mono(12, relativeTo: .caption))
+                        .foregroundStyle(Theme.secondary)
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .figure(radius: 16)
                 .accessibilityElement(children: .combine)
 
-                VStack(spacing: 10) {
-                    Button {
-                        if let found { use(found) }
-                        dismiss()
-                    } label: {
-                        Text(found.map { "Use \(Music.noteName($0))" } ?? "Use this note")
-                            .frame(maxWidth: .infinity, minHeight: 32)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(found.map { !allowed.contains($0) } ?? true)
-
-                    HStack(spacing: 16) {
-                        Text(found.map { "\(end == .low ? "Lowest" : "Highest") so far: \(Music.noteName($0))" } ?? "Nothing heard yet")
-                        if found != nil {
-                            Button("Hear it") { if let found { tone.play(found) } }
-                            Button("Start over") { listener.reset() }
-                        }
-                    }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(minHeight: 20)
-
-                    if let found, !allowed.contains(found) {
-                        Text(end == .low ? "That's at or above your highest note." : "That's at or below your lowest note.")
-                            .font(.footnote).foregroundStyle(.orange)
-                    }
-                    if let e = listener.error { Text(e).font(.footnote).foregroundStyle(.red) }
+                Button {
+                    if let found { use(found) }
+                    dismiss()
+                } label: {
+                    Text(found.map { "Use \(Music.noteName($0))" } ?? "Use this note").frame(maxWidth: .infinity)
                 }
+                .buttonStyle(GoldButtonStyle())
+                .disabled(found.map { !allowed.contains($0) } ?? true)
+
+                HStack(spacing: 8) {
+                    Text(found.map { "\(end == .low ? "Lowest" : "Highest") so far: \(Music.noteName($0))" } ?? "Nothing heard yet")
+                        .font(Theme.body(13, .semibold, relativeTo: .footnote))
+                        .foregroundStyle(Theme.groundSecondary)
+                    Spacer(minLength: 0)
+                    if found != nil {
+                        Button { if let found { tone.play(found) } } label: { Label("Hear it", systemImage: "speaker.wave.2.fill") }
+                        Button { listener.reset() } label: { Label("Start over", systemImage: "arrow.counterclockwise") }
+                    }
+                }
+                .buttonStyle(PillButtonStyle())
+                .frame(minHeight: 40)
+
+                if let found, !allowed.contains(found) {
+                    problem(end == .low ? "That's at or above your highest note." : "That's at or below your lowest note.")
+                }
+                if let e = listener.error { problem(e) }
             }
-            .padding()
-            .frame(maxHeight: .infinity, alignment: .top)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Theme.background)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { FigureToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() }.buttonStyle(NavChipStyle()) } }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
+        .presentationBackground(Theme.background)
         .task { await listener.start() }
         .onDisappear { listener.stop() }
+    }
+
+    /// Why the note can't be used, in the dark red that reads on the clay.
+    private func problem(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.body(13, .semibold, relativeTo: .footnote))
+            .foregroundStyle(Theme.coralOnGround)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -156,11 +175,11 @@ struct TuningBar: View {
     var body: some View {
         GeometryReader { g in
             ZStack {
-                Capsule().fill(Color(.tertiarySystemFill))
-                Rectangle().fill(Color.secondary).frame(width: 1.5, height: g.size.height + 6)
+                Capsule().fill(Theme.well).overlay(Capsule().strokeBorder(Theme.divider))
+                Rectangle().fill(Theme.secondary).frame(width: 1.5, height: g.size.height + 6)
                 if let cents {
                     Circle()
-                        .fill(abs(cents) < 15 ? Color.green : Color.orange)
+                        .fill(abs(cents) < 15 ? Theme.gold : Theme.coral)
                         .frame(width: 12, height: 12)
                         .offset(x: CGFloat(max(-50, min(50, cents)) / 50) * (g.size.width / 2 - 6))
                         .animation(.snappy, value: cents)

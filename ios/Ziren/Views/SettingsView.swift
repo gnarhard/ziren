@@ -13,6 +13,8 @@ struct SettingsView: View {
     #if DEBUG
     @AppStorage("serverURL") private var serverURL = ""
     @State private var openSounds = UserDefaults.standard.bool(forKey: "ZirenOpenSounds")
+    /// -ZirenOpenSettings voice|connect|credits, for screenshots.
+    @State private var openScreen = UserDefaults.standard.string(forKey: "ZirenOpenSettings")
     #endif
 
     var body: some View {
@@ -75,10 +77,20 @@ struct SettingsView: View {
                         .padding(.vertical, 4)
                         .onChange(of: nameFocused) { _, f in if !f { sync.setDisplayName(name) } }
                         FigureLink("Connect Claude") { ConnectClaudeView() }
-                        LabeledContent("Synced", value: sync.lastSynced?.formatted(.relative(presentation: .named)) ?? "Not yet")
-                        if let e = sync.lastError { Text(e).font(.caption).foregroundStyle(Theme.coral) }
-                        Button("Sync now") { Task { await sync.sync() } }.disabled(sync.isSyncing)
-                        Button("Sign out", role: .destructive) { Task { await api.signOut() } }
+                        HStack {
+                            Text("Synced")
+                            Spacer(minLength: 8)
+                            Text(sync.lastSynced?.formatted(.relative(presentation: .named)) ?? "Not yet")
+                                .foregroundStyle(Theme.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                        if let e = sync.lastError { problem(e) }
+                        Button { Task { await sync.sync() } } label: { rowAction("Sync now", Theme.lightGold) }
+                            .buttonStyle(.plain)
+                            .disabled(sync.isSyncing)
+                            .opacity(sync.isSyncing ? 0.45 : 1)
+                        Button(role: .destructive) { Task { await api.signOut() } } label: { rowAction("Sign out", Theme.coral) }
+                            .buttonStyle(.plain)
                     } else {
                         SignInWithAppleButton(.signIn) { req in
                             nonce = API.makeNonce()
@@ -90,13 +102,14 @@ struct SettingsView: View {
                         .signInWithAppleButtonStyle(.white)
                         .frame(height: 48)
                         #if DEBUG
-                        Button("Dev sign-in (local server)") {
+                        Button {
                             Task {
                                 do { try await api.signInDev(); await sync.sync() } catch { signInError = error.localizedDescription }
                             }
-                        }
+                        } label: { rowAction("Dev sign-in (local server)", Theme.lightGold) }
+                            .buttonStyle(.plain)
                         #endif
-                        if let signInError { Text(signInError).font(.caption).foregroundStyle(Theme.coral) }
+                        if let signInError { problem(signInError) }
                     }
                 } header: {
                     Eyebrow(text: "Account")
@@ -110,7 +123,12 @@ struct SettingsView: View {
                               prompt: Text("Server URL (blank for default)").foregroundStyle(Theme.secondary))
                         .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                         .submitLabel(.done)
-                    LabeledContent("Using", value: api.baseURL.absoluteString)
+                    HStack {
+                        Text("Using")
+                        Spacer(minLength: 8)
+                        Text(api.baseURL.absoluteString).font(Theme.mono(13, relativeTo: .footnote))
+                            .foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                    }
                 } header: {
                     Eyebrow(text: "Developer")
                 }
@@ -129,6 +147,13 @@ struct SettingsView: View {
             .toolbar(.hidden, for: .navigationBar)
             #if DEBUG
             .navigationDestination(isPresented: $openSounds) { SoundsView() }
+            .navigationDestination(isPresented: Binding(get: { openScreen != nil }, set: { if !$0 { openScreen = nil } })) {
+                switch openScreen {
+                case "voice": VoicePickerView()
+                case "connect": ConnectClaudeView()
+                default: CreditsView()
+                }
+            }
             #endif
         }
         .onAppear { name = sync.displayName ?? "" }
@@ -140,6 +165,18 @@ struct SettingsView: View {
     static func speedLabel(_ rate: Double) -> String {
         let x = (rate / 0.5 * 10).rounded() / 10
         return x == 1 ? "1.0× (normal)" : String(format: "%.1f×", x)
+    }
+
+    /// A row that does something when tapped: its words in the figure's
+    /// colours, since a form tints a plain button with the system's.
+    private func rowAction(_ title: String, _ color: Color) -> some View {
+        Text(title).font(Theme.body(16, .semibold)).foregroundStyle(color)
+            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+            .contentShape(Rectangle())
+    }
+
+    private func problem(_ text: String) -> some View {
+        Text(text).font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.coral)
     }
 
     private var nameShown: String {
@@ -191,42 +228,61 @@ struct ConnectClaudeView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("1. In Claude, open Settings → Connectors → Add custom connector.")
                     Text("2. Paste this address:")
-                    Text(api.baseURL.appending(path: "mcp").absoluteString).font(.callout.monospaced()).textSelection(.enabled)
+                    Text(api.baseURL.appending(path: "mcp").absoluteString)
+                        .font(Theme.mono(14, relativeTo: .callout)).foregroundStyle(Theme.lightGold).textSelection(.enabled)
                     Text("3. When Claude asks for a code, type the one below.")
                 }
-                .font(.callout)
+                .font(Theme.body(15, relativeTo: .callout))
             }
             .listRowBackground(Theme.surface)
             Section {
                 if let code {
                     Text(code.code.map(String.init).joined(separator: " "))
-                        .font(.system(size: 40, weight: .bold, design: .monospaced))
+                        .font(Theme.mono(38, .bold, relativeTo: .largeTitle))
+                        .foregroundStyle(Theme.lightGold)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity)
                         .textSelection(.enabled)
                         .accessibilityLabel("Code \(code.code.map(String.init).joined(separator: " "))")
                     Text("Works once, until \(code.expiresAt.formatted(date: .omitted, time: .shortened)).")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
                 }
-                Button(code == nil ? "Get a code" : "Get a new code") {
+                Button {
                     Task {
                         do { code = try await api.connectCode(); error = nil } catch { self.error = error.localizedDescription }
                     }
+                } label: {
+                    Text(code == nil ? "Get a code" : "Get a new code").frame(maxWidth: .infinity)
                 }
-                if let error { Text(error).font(.caption).foregroundStyle(Theme.coral) }
+                .buttonStyle(GoldButtonStyle())
+                .padding(.vertical, 4)
+                if let error { Text(error).font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.coral) }
             }
             .listRowBackground(Theme.surface)
+            .listRowSeparator(.hidden)
             Section {
-                Button("Disconnect Claude", role: .destructive) {
+                Button(role: .destructive) {
                     Task {
                         do { try await api.disconnectClaude(); disconnected = true } catch { self.error = error.localizedDescription }
                     }
+                } label: {
+                    Text("Disconnect Claude").font(Theme.body(16, .semibold)).foregroundStyle(Theme.coral)
+                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
-                if disconnected { Text("Claude can't reach your warm-ups any more.").font(.caption) }
+                .buttonStyle(.plain)
+                if disconnected {
+                    Text("Claude can't reach your warm-ups any more.")
+                        .font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+                }
             }
             .listRowBackground(Theme.surface)
+            .listRowSeparatorTint(Theme.divider)
         }
         .figureList()
+        .font(Theme.body(16))
         .navigationTitle("Connect Claude")
         .figureBackButton()
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

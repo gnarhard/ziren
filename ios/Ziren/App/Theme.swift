@@ -3,7 +3,7 @@ import UIKit
 
 /// The black-figure look of an Attic vase: the clay is the ground, and
 /// cards, keys and controls are glaze-black figures on it. Text on the clay
-/// is ink; text on a figure is cream. Turquoise marks what is live, added
+/// is ink; text on a figure is cream. Bright clay marks what is live, added
 /// red what is done, coral what can't be undone. Pack colours are the
 /// singer's own data and stay as they chose them.
 enum Theme {
@@ -35,14 +35,13 @@ enum Theme {
     static let onGround = Color(hex: 0x1A1612)
     static let groundSecondary = Color(hex: 0x4A2E14)
 
-    /// Faience turquoise, the clay's complement: what is live, and the
-    /// main action. Bright on the glaze, and it stands off the clay where
-    /// a lighter clay would melt into it.
-    static let accent = Color(hex: 0x4FB3A6)
-    /// Accent text on the glaze.
-    static let lightAccent = Color(hex: 0x86D3C8)
+    /// Bright clay: what is live, and the main action.
+    static let gold = Color(hex: 0xF2B56A)
+    static let lightGold = Color(hex: 0xF6C27F)
     static let ink = Color(hex: 0x1A1612)
-    static let accentBorder = Color(hex: 0x1F4F49)
+    static let goldBorder = Color(hex: 0x5A3A22)
+    /// The quieter words on a chosen chip, which is cream with ink on it.
+    static let inkSecondary = Color(hex: 0x5A4632)
 
     /// Added red.
     static let finishedRidge = Color(hex: 0xA34A36)
@@ -57,6 +56,10 @@ enum Theme {
     static let siren = Color(hex: 0xF4EAD8)
 
     static let coral = Color(hex: 0xF07C6A)
+    /// The words on a destructive button, over `coralBackground`.
+    static let coralText = Color(hex: 0xFF9A8B)
+    /// The red that confirms a delete, and a row's swipe to delete.
+    static let deleteRed = Color(hex: 0xD93A2B)
     static let coralBackground = Color(hex: 0x2A1418)
     static let coralBorder = Color(hex: 0x5A2A2E)
     /// A warning written on the clay, where coral would not read.
@@ -125,11 +128,13 @@ enum Theme {
         UINavigationBar.appearance().scrollEdgeAppearance = nav
         UINavigationBar.appearance().compactAppearance = nav
         UITableView.appearance().backgroundColor = UIColor(background)
+        // Pull to refresh spins in ink on the clay, not the system's grey.
+        UIRefreshControl.appearance().tintColor = UIColor(onGround)
 
-        // Sliders: a turquoise knob ringed in black on a dark well, not iOS's white.
+        // Sliders: a bright clay knob ringed in black on a dark well, not iOS's white.
         let knob = UIGraphicsImageRenderer(size: CGSize(width: 28, height: 28)).image { _ in
             let r = CGRect(x: 1.5, y: 1.5, width: 25, height: 25)
-            UIColor(accent).setFill()
+            UIColor(gold).setFill()
             UIColor(ink).setStroke()
             let p = UIBezierPath(ovalIn: r)
             p.lineWidth = 3
@@ -137,7 +142,7 @@ enum Theme {
             p.stroke()
         }
         UISlider.appearance().setThumbImage(knob, for: .normal)
-        UISlider.appearance().minimumTrackTintColor = UIColor(accent)
+        UISlider.appearance().minimumTrackTintColor = UIColor(gold)
         UISlider.appearance().maximumTrackTintColor = UIColor(well)
     }
 }
@@ -175,7 +180,7 @@ struct Figure: ViewModifier {
     func body(content: Content) -> some View {
         content
             .foregroundStyle(Theme.text)
-            .tint(Theme.accent)
+            .tint(Theme.gold)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: radius))
             .overlay {
                 if incised {
@@ -197,7 +202,7 @@ extension View {
         scrollContentBackground(.hidden)
             .background(Theme.background)
             .foregroundStyle(Theme.text)
-            .tint(Theme.accent)
+            .tint(Theme.gold)
     }
 }
 
@@ -239,8 +244,8 @@ struct GroundFooter: View {
     }
 }
 
-/// Turquoise capsule ringed in black: the main action on a screen.
-struct AccentButtonStyle: ButtonStyle {
+/// Bright clay capsule ringed in black: the main action on a screen.
+struct GoldButtonStyle: ButtonStyle {
     /// Nil is a capsule.
     var radius: CGFloat?
     var height: CGFloat = 48
@@ -253,7 +258,7 @@ struct AccentButtonStyle: ButtonStyle {
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 20)
             .frame(minHeight: height)
-            .background(Theme.accent.opacity(configuration.isPressed ? 0.8 : 1), in: shape)
+            .background(Theme.gold.opacity(configuration.isPressed ? 0.8 : 1), in: shape)
             .overlay(shape.stroke(Theme.ink, lineWidth: 3))
             .opacity(enabled ? 1 : 0.45)
             .contentShape(shape)
@@ -288,14 +293,14 @@ struct Eyebrow: View {
     }
 }
 
-/// A plus in a turquoise circle ringed in black, for a screen's header.
+/// A plus in a bright clay circle ringed in black, for a screen's header.
 struct AddButtonFace: View {
     var body: some View {
         Image(systemName: "plus")
             .font(.system(size: 20, weight: .bold))
             .foregroundStyle(Theme.ink)
             .frame(width: 44, height: 44)
-            .background(Theme.accent, in: Circle())
+            .background(Theme.gold, in: Circle())
             .overlay(Circle().stroke(Theme.ink, lineWidth: 3))
     }
 }

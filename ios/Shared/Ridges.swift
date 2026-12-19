@@ -112,13 +112,15 @@ nonisolated struct RidgeLayout: Sendable {
     var amp: Double
     /// How far right a row with shift 1 sits.
     var shiftWidth: Double
+    /// Where a lone ridge's lowest pitch sits. Without it the ridge is centred.
+    var base: Double?
 
     var ridgeWidth: Double { max(1, Double(size.width) - 2 * pad - shiftWidth) }
     var gap: Double { rows.count > 1 ? (Double(size.height) - 2 * pad - amp) / Double(rows.count - 1) : 0 }
 
     /// The baseline of a row: where its lowest pitch sits.
     func baseY(_ k: Int) -> Double {
-        rows.count > 1 ? pad + amp + Double(k) * gap : (Double(size.height) + amp) / 2
+        rows.count > 1 ? pad + amp + Double(k) * gap : base ?? (Double(size.height) + amp) / 2
     }
 
     func x0(_ k: Int) -> Double { pad + rows[k].shift * shiftWidth }

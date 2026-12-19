@@ -64,18 +64,18 @@ struct PlayerView: View {
                     let pos = player.position(at: player.playhead())
                     VStack(spacing: 12) {
                         NowCard(position: pos, keys: (try? pattern.ladder.keys()) ?? [], pattern: pattern)
-                        ZStack(alignment: .bottomTrailing) {
+                        VStack(alignment: .trailing, spacing: 4) {
                             ExerciseRidges(pattern: pattern, category: item.exercise.category, style: .player, live: true)
                                 .frame(minHeight: 140, maxHeight: .infinity)
                                 .background(Theme.ridge, in: RoundedRectangle(cornerRadius: 8))
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                            if let pos {
-                                Text("key \(pos.keyIndex + 1) of \(pos.keyCount)")
-                                    .font(Theme.mono(12, relativeTo: .caption))
-                                    .foregroundStyle(Theme.secondary)
-                                    .padding(8)
-                                    .accessibilityHidden(true)
-                            }
+                            // Under the ridges, so it never covers one. The line
+                            // keeps its height while a step is still being made.
+                            Text(pos.map { "key \($0.keyIndex + 1) of \($0.keyCount)" } ?? " ")
+                                .font(Theme.mono(12, relativeTo: .caption))
+                                .foregroundStyle(Theme.secondary)
+                                .padding(.horizontal, 6)
+                                .accessibilityHidden(true)
                         }
                         .padding(10)
                         .figure(radius: 16)
@@ -160,7 +160,7 @@ struct PlayerView: View {
                     .font(.system(size: 28, weight: .bold))
                     .foregroundStyle(Theme.ink)
                     .frame(width: 72, height: 72)
-                    .background(Theme.accent, in: Circle())
+                    .background(Theme.gold, in: Circle())
                     .overlay(Circle().stroke(Theme.ink, lineWidth: 3))
             }
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
@@ -203,7 +203,7 @@ struct NowCard: View {
                 Eyebrow(text: "Now", onFigure: true)
                 Text(position?.midi.map(Music.noteName) ?? key.map(Music.noteName) ?? "–")
                     .font(Theme.body(38, .heavy, relativeTo: .largeTitle))
-                    .foregroundStyle(position?.midi != nil ? Theme.lightAccent : Theme.text)
+                    .foregroundStyle(position?.midi != nil ? Theme.lightGold : Theme.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
@@ -266,7 +266,7 @@ struct PianoStrip: View {
                     blacks.append((CGFloat(wi) * ww - 6, m == lit))
                 } else {
                     let r = CGRect(x: CGFloat(wi) * ww + 0.5, y: 0, width: ww - 1, height: size.height)
-                    let color = m == lit ? Theme.accent : (m == root || m == root + 12) ? Theme.keyTint : Theme.whiteKey
+                    let color = m == lit ? Theme.gold : (m == root || m == root + 12) ? Theme.keyTint : Theme.whiteKey
                     ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(color))
                     if m == lit {
                         // The note sounding also gets a black dot, for singers who don't see the colour.
@@ -278,7 +278,7 @@ struct PianoStrip: View {
             for b in blacks {
                 let r = CGRect(x: b.x, y: 0, width: 12, height: 50)
                 if b.on {
-                    ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Theme.accent))
+                    ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Theme.gold))
                 } else {
                     ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Theme.blackKey))
                 }

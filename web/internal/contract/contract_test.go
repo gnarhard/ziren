@@ -238,17 +238,22 @@ func TestCatalogSoundBanks(t *testing.T) {
 	}
 }
 
-func TestPackPrice(t *testing.T) {
-	base := Base{ID: "77777777-7777-4777-8777-777777777777", UpdatedAt: Now()}
-	for _, c := range []struct {
-		cents *int
-		ok    bool
-	}{{nil, true}, {ptr(0), true}, {ptr(299), true}, {ptr(MaxPriceCents), true}, {ptr(-1), false}, {ptr(MaxPriceCents + 1), false}} {
-		err := Pack{Base: base, Name: "Tour", Shared: true, PriceCents: c.cents}.Validate()
-		if (err == nil) != c.ok {
-			t.Errorf("price %v: err %v, want ok %v", c.cents, err, c.ok)
-		}
+// A price an older build of the app still sends is an unknown key: the pack
+// is taken, and the price is gone when it is written again.
+func TestPackPriceIsDropped(t *testing.T) {
+	var p Pack
+	body := `{"id":"77777777-7777-4777-8777-777777777777","updated_at":"2026-12-04T08:00:00.000Z","name":"Tour","sort":0,"shared":true,"price_cents":299}`
+	if err := json.Unmarshal([]byte(body), &p); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	out, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.Shared || strings.Contains(string(out), "price") {
+		t.Errorf("got %s", out)
 	}
 }
-
-func ptr[T any](v T) *T { return &v }

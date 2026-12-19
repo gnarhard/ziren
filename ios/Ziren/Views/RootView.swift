@@ -189,10 +189,10 @@ struct TabBar: View {
                     MeanderRing(radius: 22.5)
                     Image(systemName: t.icon)
                         .font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(on ? Theme.ink : Theme.lightAccent)
+                        .foregroundStyle(on ? Theme.ink : Theme.lightGold)
                         .frame(width: 40, height: 40)
-                        .background(on ? Theme.accent : Theme.control, in: Circle())
-                        .overlay(Circle().strokeBorder(on ? Theme.accent : Theme.controlBorder, lineWidth: 1.5))
+                        .background(on ? Theme.gold : Theme.control, in: Circle())
+                        .overlay(Circle().strokeBorder(on ? Theme.gold : Theme.controlBorder, lineWidth: 1.5))
                 }
                 .frame(width: 60, height: 60)
                 .offset(y: -24)
@@ -204,7 +204,7 @@ struct TabBar: View {
             }
             Text(t.title).font(Theme.body(11, .bold, relativeTo: .caption2)).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .foregroundStyle(on ? Theme.accent : Theme.secondary)
+        .foregroundStyle(on ? Theme.gold : Theme.secondary)
         .frame(minHeight: 48)
         .contentShape(Rectangle())
     }
@@ -246,7 +246,7 @@ struct DiscoverView: View {
                                     .font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            LiveBadge(price: p.priceCents)
+                            LiveBadge()
                         }
                         .card(radius: 16)
                         .clayRow()
@@ -273,18 +273,14 @@ struct DiscoverView: View {
     }
 }
 
-/// "Live" on a shared pack, with what it asks.
+/// "Live" on a shared pack.
 private struct LiveBadge: View {
-    var price: Int?
     var body: some View {
-        VStack(alignment: .trailing, spacing: 3) {
-            HStack(spacing: 5) {
-                Circle().fill(Theme.accent).frame(width: 7, height: 7)
-                Text("LIVE").font(Theme.body(11, .heavy, relativeTo: .caption)).tracking(0.7)
-            }
-            .foregroundStyle(Theme.accent)
-            Text(Pack.priceLabel(price)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
+        HStack(spacing: 5) {
+            Circle().fill(Theme.gold).frame(width: 7, height: 7)
+            Text("LIVE").font(Theme.body(11, .heavy, relativeTo: .caption)).tracking(0.7)
         }
+        .foregroundStyle(Theme.gold)
         .accessibilityElement(children: .combine)
     }
 }
@@ -310,7 +306,7 @@ struct MiniPlayer: View {
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(Theme.ink)
                     .frame(width: 44, height: 44)
-                    .background(Theme.accent, in: Circle())
+                    .background(Theme.gold, in: Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")

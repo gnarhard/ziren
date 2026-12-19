@@ -99,6 +99,10 @@ struct RoutineView: View {
                 }
             }
         }
+        #if DEBUG
+        // -ZirenAddExercise YES, for screenshots.
+        .task { if UserDefaults.standard.bool(forKey: "ZirenAddExercise") { adding = true } }
+        #endif
         .sheet(isPresented: $adding) {
             ExercisePicker { e in
                 guard var r = store.routine(routineID) else { return }
@@ -124,7 +128,7 @@ struct RoutineView: View {
                 Label("Play · \(Estimate.label(store.seconds(routine)))", systemImage: "play.fill")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(AccentButtonStyle(radius: 14, height: 52))
+            .buttonStyle(GoldButtonStyle(radius: 14, height: 52))
             .disabled(routine.steps.isEmpty)
         }
         .card(radius: 18)
@@ -277,7 +281,7 @@ struct Chip: View {
         .foregroundStyle(on ? Theme.ink : Theme.text)
         .padding(.horizontal, 12)
         .frame(minHeight: 36)
-        .background(on ? Theme.accent : Theme.control, in: Capsule())
+        .background(on ? Theme.gold : Theme.control, in: Capsule())
         .overlay(Capsule().strokeBorder(on ? Theme.ink : Theme.border, lineWidth: on ? 1.5 : 1))
         .frame(minHeight: 44)
         .contentShape(Rectangle())
@@ -303,9 +307,18 @@ struct StepRow: View {
 
     var body: some View {
         if let e = store.exercise(step.exerciseID) {
-            NavigationLink { ExerciseEditor(exercise: e) } label: { row(e) }
+            // The link is hidden and the row draws its own chevron: a list
+            // gives a visible link the system's grey one.
+            ZStack {
+                NavigationLink { ExerciseEditor(exercise: e) } label: { EmptyView() }.opacity(0)
+                row(e)
+            }
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
         } else {
-            Label("Missing exercise", systemImage: "questionmark.circle").foregroundStyle(.secondary)
+            Label("Missing exercise", systemImage: "questionmark.circle")
+                .font(Theme.body(15)).foregroundStyle(Theme.secondary)
         }
     }
 
@@ -323,6 +336,8 @@ struct StepRow: View {
             if step.repeats > 1 {
                 Text("×\(step.repeats)").font(Theme.mono(12)).foregroundStyle(Theme.secondary)
             }
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.secondary)
+                .accessibilityHidden(true)
         }
         .foregroundStyle(Theme.text)
     }
@@ -367,7 +382,7 @@ struct ExercisePicker: View {
                                             Text(detail(e)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
                                         }
                                         Spacer(minLength: 0)
-                                        Image(systemName: "plus.circle").font(.system(size: 20)).foregroundStyle(Theme.lightAccent)
+                                        Image(systemName: "plus.circle").font(.system(size: 20)).foregroundStyle(Theme.lightGold)
                                     }
                                     .padding(.vertical, 4)
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -384,7 +399,12 @@ struct ExercisePicker: View {
                 }
             }
             .figureList()
-            .searchable(text: $search, prompt: "Search exercises")
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SearchField(prompt: "Search exercises", text: $search)
+                    .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 8)
+                    .background(Theme.background)
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 FigureToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() }.buttonStyle(NavChipStyle()) }

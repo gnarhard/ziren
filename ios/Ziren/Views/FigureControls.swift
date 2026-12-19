@@ -103,10 +103,10 @@ private struct DropDownList<Value: Hashable>: View {
         let on = o.value == selection
         return Button { done(o.value) } label: {
             HStack(spacing: 10) {
-                Text(o.name).font(Theme.body(16, on ? .bold : .regular)).foregroundStyle(on ? Theme.lightAccent : Theme.text)
+                Text(o.name).font(Theme.body(16, on ? .bold : .regular)).foregroundStyle(on ? Theme.lightGold : Theme.text)
                     .lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
-                if on { Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.lightAccent) }
+                if on { Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.lightGold) }
             }
             .padding(.horizontal, 16)
             .frame(height: 48)
@@ -123,7 +123,7 @@ struct NavCircle: View {
     var body: some View {
         Image(systemName: systemImage)
             .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(Theme.lightAccent)
+            .foregroundStyle(Theme.lightGold)
             .frame(width: 44, height: 44)
             .background(Theme.control, in: Circle())
             .overlay(Circle().strokeBorder(Theme.controlBorder, lineWidth: 1.5))
@@ -131,7 +131,7 @@ struct NavCircle: View {
 }
 
 /// A word button for a navigation bar: Edit, Cancel, Save. Prominent is the
-/// turquoise one that confirms.
+/// bright clay one that confirms.
 struct NavChipStyle: ButtonStyle {
     var prominent = false
     @Environment(\.isEnabled) private var enabled
@@ -139,12 +139,12 @@ struct NavChipStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.body(15, .heavy))
-            .foregroundStyle(prominent ? Theme.ink : Theme.lightAccent)
+            .foregroundStyle(prominent ? Theme.ink : Theme.lightGold)
             // A sheet's leading bar slot squeezes its item to a circle otherwise.
             .fixedSize()
             .padding(.horizontal, 16)
             .frame(minHeight: 40)
-            .background(prominent ? Theme.accent : Theme.control, in: Capsule())
+            .background(prominent ? Theme.gold : Theme.control, in: Capsule())
             .overlay(Capsule().strokeBorder(prominent ? Theme.ink : Theme.controlBorder, lineWidth: 1.5))
             .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.75 : 1)
             .contentShape(Capsule())
@@ -172,9 +172,77 @@ struct PillButtonStyle: ButtonStyle {
 private struct PillLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 7) {
-            configuration.icon.font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.lightAccent)
+            configuration.icon.font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.lightGold)
             configuration.title
         }
+    }
+}
+
+/// A search box on the clay: a black field with a clay glass. The system's
+/// search bar is grey glass.
+struct SearchField: View {
+    var prompt: String
+    @Binding var text: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.secondary)
+                .accessibilityHidden(true)
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Theme.secondary))
+                .font(Theme.body(16))
+                .foregroundStyle(Theme.text)
+                .tint(Theme.gold)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($focused)
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 17)).foregroundStyle(Theme.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, text.isEmpty ? 14 : 2)
+        .frame(minHeight: 48)
+        .background(Theme.control, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
+        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .onTapGesture { focused = true }
+    }
+}
+
+/// A switch on a figure: a dark well that fills with bright clay when on.
+/// The system's has a white knob.
+struct FigureToggleStyle: ToggleStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let on = configuration.isOn
+        return Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 12) {
+                configuration.label
+                Spacer(minLength: 0)
+                Capsule()
+                    .fill(on ? Theme.gold : Theme.well)
+                    .overlay(Capsule().strokeBorder(on ? Theme.gold : Theme.controlBorder, lineWidth: 1.5))
+                    .frame(width: 52, height: 32)
+                    .overlay(alignment: on ? .trailing : .leading) {
+                        Circle().fill(on ? Theme.ink : Theme.secondary).frame(width: 22, height: 22).padding(5)
+                    }
+                    .animation(.snappy(duration: 0.18), value: on)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(enabled ? 1 : 0.45)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(on ? "On" : "Off")
     }
 }
 

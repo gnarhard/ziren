@@ -12,6 +12,9 @@ struct PatternEditor: View {
     @State private var history: [Pattern] = []
     /// The octave the keyboard shows, as MIDI octave numbers (C4 is 60).
     @State private var octave: Int
+    /// Room beside and under the grid for its note names and beat numbers.
+    @ScaledMetric(relativeTo: .caption2) private var gridGutter: CGFloat = 34
+    @ScaledMetric(relativeTo: .caption2) private var gridFooter: CGFloat = 18
     private let exercise: Exercise
     private let onSave: (Pattern) -> Void
 
@@ -90,28 +93,36 @@ struct PatternEditor: View {
 
     // MARK: Ridges
 
+    /// The pattern's ridge on a grid of beats and half steps. Tap a note's
+    /// stretch to select it.
     private var ridgePanel: some View {
         let ridges = Ridges.exercise(alone, category: exercise.category)
-        let contour = ridges.rows.first?.contour
+        let contour = ridges.rows.first?.contour ?? Contour(segments: [])
         let range = selectedBeats
         return GeometryReader { g in
+            let grid = PatternGrid(contour, in: g.size, gutter: gridGutter, footer: gridFooter)
+            let style = grid.ridgeStyle(contour, height: g.size.height)
             ZStack {
-                if previewing {
-                    // Playing: the ridges follow the sound, siren and all.
-                    ExerciseRidges(pattern: alone, category: exercise.category, style: .editor, live: true)
-                } else {
-                    RidgeCanvas(rows: ridges.rows, style: .editor, current: ridges.rows.isEmpty ? nil : 0,
-                                playhead: nil, highlight: range)
+                PatternGridLines(grid: grid, root: root, used: Set(pattern.notes.compactMap(\.offset)),
+                                 starts: contour.segments.map(\.start), selected: previewing ? nil : range)
+                Group {
+                    if previewing {
+                        // Playing: the ridge follows the sound, siren and all.
+                        ExerciseRidges(pattern: alone, category: exercise.category, style: style, live: true, background: .clear)
+                    } else {
+                        RidgeCanvas(rows: ridges.rows, style: style, current: ridges.rows.isEmpty ? nil : 0,
+                                    playhead: nil, highlight: range, background: .clear)
+                    }
                 }
+                .padding(.leading, grid.ridgeInset)
             }
             .contentShape(Rectangle())
             .gesture(SpatialTapGesture().onEnded { tap in
-                guard !previewing, let contour, !ridges.rows.isEmpty else { return }
-                let l = RidgeStyle.editor.layout(ridges.rows, in: g.size)
-                let t = (Double(tap.location.x) - l.x0(0)) / l.ridgeWidth * contour.beats
-                select(beat: t)
+                guard !previewing, !pattern.notes.isEmpty else { return }
+                select(beat: grid.beat(at: tap.location.x))
             })
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .frame(minHeight: 110, maxHeight: .infinity)
         .background(Theme.ridge, in: RoundedRectangle(cornerRadius: 12))
         .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -149,7 +160,7 @@ struct PatternEditor: View {
                         Button { selected = on ? nil : i } label: {
                             HStack(spacing: 4) {
                                 Text(n.offset.map { Music.noteName(root + $0) } ?? "rest").font(Theme.mono(13, .semibold))
-                                Text(Self.lengthLabel(n.beats)).font(Theme.mono(11)).foregroundStyle(on ? Color(hex: 0x5A4632) : Theme.secondary)
+                                Text(Self.lengthLabel(n.beats)).font(Theme.mono(11)).foregroundStyle(on ? Theme.inkSecondary : Theme.secondary)
                             }
                             .foregroundStyle(on ? Theme.ink : Theme.text)
                             .padding(.horizontal, 10)
@@ -215,7 +226,7 @@ struct PatternEditor: View {
                     Text(Self.lengthLabel(v)).font(Theme.mono(14, .semibold))
                         .foregroundStyle(on ? Theme.ink : Theme.text)
                         .frame(width: 44, height: 40)
-                        .background(on ? Theme.accent : .clear, in: RoundedRectangle(cornerRadius: 10))
+                        .background(on ? Theme.gold : .clear, in: RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(v == 0.5 ? "Half beat" : v == 1 ? "1 beat" : "2 beats")
@@ -318,7 +329,7 @@ struct PatternEditor: View {
             .overlay(Capsule().strokeBorder(Theme.border))
             .overlay(alignment: down ? .topLeading : .topTrailing) {
                 if marked {
-                    Circle().fill(Theme.accent).frame(width: 9, height: 9)
+                    Circle().fill(Theme.gold).frame(width: 9, height: 9)
                         .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 1.5))
                 }
             }
@@ -353,12 +364,12 @@ struct PatternEditor: View {
         } label: {
             ZStack {
                 if previewing {
-                    Circle().stroke(Theme.accent, lineWidth: 3)
+                    Circle().stroke(Theme.gold, lineWidth: 3)
                         .phaseAnimator([false, true]) { v, out in
                             v.scaleEffect(out ? 1.45 : 1).opacity(out ? 0 : 0.9)
                         } animation: { out in out ? .easeOut(duration: 1.1) : .linear(duration: 0.01) }
                 }
-                Circle().fill(previewing ? Theme.text : Theme.accent)
+                Circle().fill(previewing ? Theme.text : Theme.gold)
                     .overlay(Circle().stroke(Theme.ink, lineWidth: 3))
                 Image(systemName: previewing ? "stop.fill" : "play.fill")
                     .font(.system(size: 24, weight: .bold))
@@ -408,7 +419,7 @@ struct PatternEditor: View {
     }
 }
 
-/// One octave of a piano, C to B. Keys in the pattern are turquoise, the one
+/// One octave of a piano, C to B. Keys in the pattern are bright clay, the one
 /// being changed is ringed, and the root's key carries a dot.
 struct PianoOctave: View {
     var start: Int
@@ -449,7 +460,7 @@ struct PianoOctave: View {
     private func key(_ m: Int, black: Bool) -> some View {
         let on = lit.contains(m), isSel = selected == m, ok = allowed.contains(m)
         let isRoot = ((m - root) % 12 + 12) % 12 == 0
-        let fill: Color = on ? Theme.accent : black ? Theme.ink : Theme.text
+        let fill: Color = on ? Theme.gold : black ? Theme.ink : Theme.text
         let ink: Color = on || !black ? Theme.ink : Theme.text
         let shape = RoundedRectangle(cornerRadius: black ? 6 : 8)
         return Button { tap(m) } label: {
@@ -457,7 +468,7 @@ struct PianoOctave: View {
                 .overlay(shape.strokeBorder(isSel ? Theme.coral : Theme.ink, lineWidth: isSel ? 3 : 1.5))
                 .overlay(alignment: .bottom) {
                     VStack(spacing: 2) {
-                        if isRoot { Circle().fill(on ? Theme.ink : Theme.accent).frame(width: 7, height: 7) }
+                        if isRoot { Circle().fill(on ? Theme.ink : Theme.gold).frame(width: 7, height: 7) }
                         if !black { Text(Music.noteName(m)).font(Theme.mono(11, .semibold)) }
                         Text(degree(m)).font(Theme.mono(black ? 9 : 10)).opacity(0.75)
                     }

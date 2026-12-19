@@ -1,17 +1,19 @@
 import SwiftUI
 
 /// Pack colours: the earth and mineral pigments of a painted vase, muted to
-/// sit with the clay and the black glaze, each light enough for an ink glyph.
+/// sit with the clay and the black glaze, each light enough for an ink glyph
+/// and far enough from the clay to be picked out on it.
 enum PackColors {
     static let swatches: [(hex: String, name: String)] = [
-        ("#D9A23F", "Ochre"), ("#C8643B", "Terracotta"), ("#B4553E", "Oxblood"), ("#9A9A55", "Olive"),
+        ("#D9788C", "Madder"), ("#C8643B", "Terracotta"), ("#B4553E", "Oxblood"), ("#9A9A55", "Olive"),
         ("#6E9C88", "Verdigris"), ("#6A93AB", "Aegean"), ("#9A7294", "Murex"), ("#E2CFB0", "Bone"),
     ]
 
-    /// The bright colours packs used to offer, shown as the pigment nearest
-    /// each, so older packs fit the theme without rewriting their records.
+    /// Colours packs used to offer, shown as the pigment that took the place
+    /// of each, so older packs fit the theme without rewriting their records.
+    /// The first two are yellows, which were lost against the clay.
     static let retired: [String: String] = [
-        "#E6B93A": "#D9A23F", "#F08A3C": "#C8643B", "#E0457B": "#B4553E", "#4CB77A": "#9A9A55",
+        "#E6B93A": "#D9788C", "#D9A23F": "#D9788C", "#F08A3C": "#C8643B", "#E0457B": "#B4553E", "#4CB77A": "#9A9A55",
         "#2FB3B3": "#6E9C88", "#5B93F2": "#6A93AB", "#9B6CF0": "#9A7294", "#7894A5": "#6A93AB",
     ]
 
@@ -50,7 +52,7 @@ struct PacksView: View {
                         VStack(spacing: 14) {
                             Text("Group your routines into packs, like a show, a tour or a teacher's set. Share a pack and other singers see it in Discover.")
                                 .font(Theme.body(15)).foregroundStyle(Theme.tertiary).multilineTextAlignment(.center)
-                            Button("New pack") { editing = PackDraft(pack: nil) }.buttonStyle(AccentButtonStyle())
+                            Button("New pack") { editing = PackDraft(pack: nil) }.buttonStyle(GoldButtonStyle())
                         }
                         .frame(maxWidth: .infinity)
                         .card(radius: 18, padding: 20)
@@ -80,6 +82,10 @@ struct PacksView: View {
             }
             .navigationDestination(for: String.self) { id in RoutineView(routineID: id) }
         }
+        #if DEBUG
+        // -ZirenEditPack <pack id>|new, for screenshots.
+        .task { if let id = UserDefaults.standard.string(forKey: "ZirenEditPack") { editing = PackDraft(pack: store.packs[id]) } }
+        #endif
         .sheet(item: $editing) { d in
             PackSheet(draft: d) { deleted in
                 path = NavigationPath()
@@ -190,7 +196,7 @@ struct PackDetail: View {
                         Text(pack?.name ?? "No pack").font(Theme.title(32)).lineLimit(2)
                         if let pack {
                             Text(([mine ? "by you" : "by \(pack.ownerName ?? "another singer")"]
-                                  + (pack.shared ? ["shared", Pack.priceLabel(pack.priceCents)] : [])).joined(separator: " · "))
+                                  + (pack.shared ? ["shared"] : [])).joined(separator: " · "))
                                 .font(Theme.body(13, relativeTo: .footnote)).foregroundStyle(Theme.groundSecondary)
                         }
                         Text(PackRow.meta(routines, store: store)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary)
@@ -268,7 +274,6 @@ struct PackSheet: View {
     @State private var name = ""
     @State private var color = PackColors.swatches[0].hex
     @State private var shared = false
-    @State private var price: Int?
 
     var body: some View {
         NavigationStack {
@@ -288,7 +293,7 @@ struct PackSheet: View {
                             .padding(.horizontal, 14)
                             .frame(minHeight: 48)
                             .foregroundStyle(Theme.text)
-                            .tint(Theme.accent)
+                            .tint(Theme.gold)
                             .background(Theme.control, in: RoundedRectangle(cornerRadius: 12))
                             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
                             .onChange(of: name) { _, v in if v.count > 40 { name = String(v.prefix(40)) } }
@@ -339,54 +344,24 @@ struct PackSheet: View {
             name = draft.pack?.name ?? ""
             color = draft.pack?.color.map { PackColors.retired[$0.uppercased()] ?? $0 } ?? PackColors.swatches[store.livePacks.count % PackColors.swatches.count].hex
             shared = draft.pack?.shared ?? false
-            price = draft.pack?.priceCents
         }
     }
 
     private var sharing: some View {
         VStack(alignment: .leading, spacing: 8) {
             Eyebrow(text: "Sharing")
-            VStack(alignment: .leading, spacing: 0) {
-                Toggle(isOn: $shared.animation()) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Share in Discover").font(Theme.body(16, .semibold)).foregroundStyle(Theme.text)
-                        Text("Other singers can find it and save it to their library.")
-                            .font(Theme.body(13)).foregroundStyle(Theme.secondary)
-                    }
-                }
-                .tint(Theme.accent)
-                .padding(.vertical, 14)
-                if shared {
-                    Rectangle().fill(Theme.divider).frame(height: 1)
-                    HStack {
-                        Text("Price").font(Theme.body(16, .semibold)).foregroundStyle(Theme.text)
-                        Spacer()
-                        FigureMenu(selection: $price, options: priceOptions) {
-                            HStack(spacing: 6) {
-                                Text(Pack.priceLabel(price)).font(Theme.mono(15)).foregroundStyle(Theme.lightAccent)
-                                Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
-                            }
-                            .frame(minHeight: 44)
-                        }
-                        .accessibilityLabel("Price, \(Pack.priceLabel(price))")
-                    }
-                    .padding(.vertical, 6)
+            Toggle(isOn: $shared) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Share in Discover").font(Theme.body(16, .semibold)).foregroundStyle(Theme.text)
+                    Text("Other singers can find it and save it to their library, free.")
+                        .font(Theme.body(13)).foregroundStyle(Theme.secondary)
                 }
             }
+            .toggleStyle(FigureToggleStyle())
+            .padding(.vertical, 14)
             .padding(.horizontal, 16)
             .figure(radius: 14, incised: false)
-            if shared {
-                Label("Payments aren't live yet. The price shows on your pack, but nobody is charged.", systemImage: "info.circle")
-                    .font(Theme.body(13)).foregroundStyle(Theme.groundSecondary)
-            }
         }
-    }
-
-    /// Price tiers, plus the pack's own price if it isn't one of them.
-    private var priceOptions: [(Int?, String)] {
-        var tiers: [Int?] = [nil, 99, 199, 299, 499, 699, 999, 1499, 1999]
-        if let p = draft.pack?.priceCents, !tiers.contains(p) { tiers.append(p); tiers.sort { ($0 ?? 0) < ($1 ?? 0) } }
-        return tiers.map { ($0, Pack.priceLabel($0)) }
     }
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -404,8 +379,6 @@ struct PackSheet: View {
         p.name = trimmed
         p.color = color
         p.shared = shared
-        // A pack that isn't shared keeps no price.
-        p.priceCents = shared ? price.map { min(max($0, 0), Pack.maxPriceCents) } : nil
         store.save(p)
         SyncService.shared.soon()
         dismiss()
@@ -430,7 +403,7 @@ struct UndoToast: View {
             Spacer(minLength: 0)
             Button("Undo", action: undo)
                 .font(Theme.body(14, .heavy))
-                .foregroundStyle(Theme.lightAccent)
+                .foregroundStyle(Theme.lightGold)
                 .frame(minWidth: 44, minHeight: 44)
         }
         .padding(.leading, 16)
@@ -465,18 +438,10 @@ struct DestructiveButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.body(16, .bold))
-            .foregroundStyle(Color(hex: 0xFF9A8B))
+            .foregroundStyle(Theme.coralText)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(Theme.coralBackground.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.coralBorder))
             .contentShape(RoundedRectangle(cornerRadius: 14))
-    }
-}
-
-extension Pack {
-    /// "Free" or "$2.99".
-    static func priceLabel(_ cents: Int?) -> String {
-        guard let cents, cents > 0 else { return "Free" }
-        return (Decimal(cents) / 100).formatted(.currency(code: "USD"))
     }
 }

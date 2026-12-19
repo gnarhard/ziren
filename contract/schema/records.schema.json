@@ -82,12 +82,11 @@
       "required": ["name"],
       "properties": {
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "default": "#D9A23F" },
+        "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "default": "#D9788C" },
         "sort": { "type": "integer", "default": 0 },
         "owner_id": { "oneOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }], "description": "Set by the server on pull; ignored on push." },
         "owner_name": { "oneOf": [{ "type": "string", "maxLength": 40 }, { "type": "null" }], "description": "The owner's display name. Set by the server on pull; ignored on push." },
-        "shared": { "type": "boolean", "default": false, "description": "The owner offers the pack in Discover." },
-        "price_cents": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 9999 }, { "type": "null" }], "description": "What the owner asks for the pack, in US cents; null or absent means free. A placeholder: nothing is charged yet." }
+        "shared": { "type": "boolean", "default": false, "description": "The owner offers the pack in Discover, free." }
       }
     },
     "routine": {

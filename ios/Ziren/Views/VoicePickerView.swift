@@ -44,12 +44,13 @@ struct VoicePickerView: View {
             }
             Section {
                 Text("Get more voices in iOS Settings → Accessibility → Read & Speak → Voices. Premium and Siri voices sound most natural. New downloads show up here.")
-                    .font(.footnote)
+                    .font(Theme.body(13, relativeTo: .footnote))
                     .foregroundStyle(Theme.secondary)
             }
             .listRowBackground(Theme.surface)
         }
         .figureList()
+        .font(Theme.body(16))
         .navigationTitle("Voice")
         .figureBackButton()
         .navigationBarTitleDisplayMode(.inline)
@@ -62,10 +63,10 @@ struct VoicePickerView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(Theme.text)
-                    if let detail { Text(detail).font(.caption).foregroundStyle(Theme.secondary) }
+                    if let detail { Text(detail).font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.secondary) }
                 }
                 Spacer()
-                if selected { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Theme.accent) }
+                if selected { Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.gold) }
             }
             .contentShape(Rectangle())
         }

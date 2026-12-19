@@ -92,6 +92,37 @@ import Testing
         #expect(abs(l.point(0, beat: 2).x - (14 + l.ridgeWidth)) < 1e-9)
     }
 
+    /// The pattern editor draws its ridge over a grid of beats and half
+    /// steps: every note must sit on its pitch's line, at its beat.
+    @Test @MainActor func editorRidgeFallsOnItsGrid() {
+        let c = Contour(pattern([(0, 1), (4, 1), (7, 2)]), category: "scale")
+        let size = CGSize(width: 340, height: 240)
+        let grid = PatternGrid(c, in: size)
+        // The root and a line to spare each side of what is sung.
+        #expect(grid.low == -1)
+        #expect(grid.high == 8)
+        #expect(grid.beats == 4)
+        let canvas = CGSize(width: size.width - grid.ridgeInset, height: size.height)
+        let l = grid.ridgeStyle(c, height: size.height).layout([RidgeRow(contour: c, shift: 0)], in: canvas)
+        for (beat, pitch) in [(0.0, 0.0), (1.9, 4.0), (4.0, 7.0)] {
+            let at = l.point(0, beat: beat)
+            #expect(abs(at.x + grid.ridgeInset - grid.x(beat)) < 1e-6)
+            #expect(abs(at.y - grid.y(pitch)) < 1e-6)
+        }
+        #expect(abs(grid.beat(at: grid.x(2.5)) - 2.5) < 1e-9)
+
+        // A pattern below the root keeps the root on the grid.
+        let down = PatternGrid(Contour(pattern([(-5, 1), (-12, 1)])), in: size)
+        #expect(down.low == -13)
+        #expect(down.high == 1)
+        // One note, or none, still gets a grid.
+        let one = PatternGrid(Contour(pattern([(0, 1)])), in: size)
+        #expect(one.high - one.low == PatternGrid.leastSpan)
+        let none = PatternGrid(Contour(segments: []), in: size)
+        #expect(none.beats == 4)
+        #expect(none.high - none.low == PatternGrid.leastSpan)
+    }
+
     @Test func routineOneRidgePerStep() {
         let p = pattern([(0, 1)])
         let rows = Ridges.routine([(p, "scale"), (p, "siren"), (p, nil)])

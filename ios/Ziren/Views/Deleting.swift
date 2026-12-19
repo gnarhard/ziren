@@ -44,10 +44,6 @@ extension View {
     }
 }
 
-extension Theme {
-    static let deleteRed = Color(hex: 0xD93A2B)
-}
-
 extension LibraryStore {
     /// Deletes an exercise and takes it out of every routine that uses it.
     func deleteExercise(_ id: String) {
