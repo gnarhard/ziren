@@ -674,6 +674,7 @@
     {
       "id": "musescore_general",
       "name": "MuseScore General",
+      "description": "All five sounds, warm and full. A good everyday choice.",
       "license": "MIT",
       "attribution": "MuseScore General by S. Christian Collins, based on FluidR3Mono by Michael Cowgill and FluidR3 by Frank Wen. Temple Blocks by Ethan Winer; Drumline Cymbals by Michael Schorsch. MIT license.",
       "size_bytes": 215614036,
@@ -704,6 +705,7 @@
     {
       "id": "fluidr3_gm",
       "name": "FluidR3 GM",
+      "description": "All five sounds, bright and clear: the classic General MIDI set.",
       "license": "MIT",
       "attribution": "Fluid (R3) SoundFont, copyright (c) 2000-2002, 2008 Frank Wen. MIT license.",
       "size_bytes": 148398306,
@@ -734,6 +736,7 @@
     {
       "id": "generaluser_gs",
       "name": "GeneralUser GS",
+      "description": "All five sounds in a small download. A lighter piano, quick to get.",
       "license": "GeneralUser GS License v2.0",
       "attribution": "GeneralUser GS by S. Christian Collins.",
       "size_bytes": 32319396,
@@ -764,10 +767,26 @@
     {
       "id": "salamander_grand",
       "name": "Salamander Grand Piano",
+      "description": "A Yamaha C5 concert grand with all 16 loudness layers. Piano only. Very large: on iPhone, notes from G#4 up may not play. Salamander Lite is the safer choice.",
       "license": "CC BY 3.0",
       "attribution": "Salamander Grand Piano by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). SF2 version by the FreePats project.",
       "size_bytes": 1266462334,
       "sha256": "712d0e681efbe5203a8014e9b3e84168f1908c82f2f6fb13bd2c77d6d72c70b7",
+      "presets": {
+        "0": {
+          "bank": 0,
+          "preset": 0
+        }
+      }
+    },
+    {
+      "id": "salamander_lite",
+      "name": "Salamander Lite",
+      "description": "The same Yamaha C5 grand with 4 of its 16 loudness layers, a quarter of the size. Piano only. Every key plays on iPhone.",
+      "license": "CC BY 3.0",
+      "attribution": "Salamander Grand Piano by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). SF2 version by the FreePats project. Cut to 4 velocity layers for Ziren.",
+      "size_bytes": 312849848,
+      "sha256": "d82f924c05d18d30016f285b5f7ed774219e3e34d4d9fc9c9f652923318c132d",
       "presets": {
         "0": {
           "bank": 0,

@@ -121,3 +121,25 @@ One sample header is slightly off: "Orchestra Hit-2xt" has its loop end one poin
 The file has one preset, `0:0`, named "Instrument" (one instrument with 960 sample zones). It has no other sounds. Its INFO chunk carries no credit (`INAM` is "Sound Bank"), so the attribution must come from this file and Credits.
 
 The file is 1.27 GB, not the 232 MB the design expected, and FreePats publishes no smaller SF2 of it. `AVAudioUnitSampler` doesn't load every sample. On a Mac it loaded in 0.55 s and rendered a C4 with a peak resident size of 229 MB. In the iOS simulator, rendering a 22-second exercise through it took the test process from about 130 MB to a peak footprint of 249 MB, so about 120 MB for the bank. Measure again on an iPhone. The app keeps at most two banks loaded.
+
+It doesn't load whole: on iOS every key from G#4 (MIDI 68) up plays silent, because the sampler stops reading the file partway (see `salamander_lite`). It stays in the catalog for anyone who wants it, and its description says so.
+
+## salamander_lite
+
+| | |
+|---|---|
+| Name | Salamander Lite |
+| Source | `salamander_grand` above (sha256 `712d0e681efbe5203a8014e9b3e84168f1908c82f2f6fb13bd2c77d6d72c70b7`), cut down by Ziren |
+| Command | `python3 -I ios/scripts/trim_sf2.py --layers 4 --comment "Salamander Lite: Salamander Grand Piano V3+20200602 SF2 (FreePats) cut to 4 velocity layers for Ziren. CC BY 3.0, Alexander Holm." SalamanderGrandPiano-V3+20200602.sf2 salamander_lite.sf2 0:0` |
+| sha256 | `d82f924c05d18d30016f285b5f7ed774219e3e34d4d9fc9c9f652923318c132d` |
+| Size | 312,849,848 bytes (298 MiB, 16-bit, 240 samples) |
+| License | Creative Commons Attribution 3.0 Unported (CC BY 3.0) |
+| Attribution | Salamander Grand Piano by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). SF2 version by the FreePats project. Cut to 4 velocity layers for Ziren. |
+| License text | `ios/Ziren/Resources/Sounds/licenses/salamander_lite.txt`: a note saying what Ziren changed, then `salamander_grand.txt` unchanged |
+| Redistribution | Allowed, as for `salamander_grand`. CC BY 3.0 permits adaptations; the attribution and license text say it was changed and how. |
+
+| GM | Preset | Name |
+|---|---|---|
+| 0 | `0:0` | Instrument |
+
+Why it exists: `AVAudioUnitSampler` stops loading the full 1.27 GB bank partway, silently. Its samples are stored low to high, so in the iOS simulator every key from G#4 (MIDI 68) up rendered silent. `--layers 4` keeps, in each of the 30 key ranges, layers 1, 6, 11 and 16 of 16 (velocities 1–26, 27–50, 51–88, 89–127 at middle C), so the app's lead-in notes (velocity 80) and sung notes (96) still use different samples. Checked through `SampleBank` in the iOS 27.3 simulator: all 88 keys, MIDI 21–108, play. Not yet measured on an iPhone.

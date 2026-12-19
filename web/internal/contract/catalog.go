@@ -33,6 +33,8 @@ type SoundBankPreset struct {
 type SoundBank struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
+	// Description says what the bank sounds like and what to expect from it.
+	Description string `json:"description"`
 	License     string `json:"license"`
 	Attribution string `json:"attribution"`
 	SizeBytes   int64  `json:"size_bytes"`

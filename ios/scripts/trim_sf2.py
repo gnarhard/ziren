@@ -2,12 +2,16 @@
 """Trim a SoundFont 2 bank down to a few presets.
 
 Usage:
-    python3 -I ios/scripts/trim_sf2.py SRC.sf2 OUT.sf2 0:0 0:4 0:16 0:24 0:89
+    python3 -I ios/scripts/trim_sf2.py [--layers N] [--comment TEXT] SRC.sf2 OUT.sf2 0:0 0:4 0:16 0:24 0:89
 
 Each argument after the paths is bank:preset. The script keeps those presets,
 the instruments they use, the samples those instruments use and the stereo
 partners of those samples. Everything else is dropped. INFO is copied as is,
-except ICMT, which says where the bank came from.
+except ICMT, which says where the bank came from (--comment sets it).
+
+--layers N keeps N velocity layers for each key range of each instrument,
+spread evenly and always including the loudest, and widens each kept layer's
+velocity range down to the one below it, so every velocity still plays.
 
 Stdlib only.
 """
@@ -17,6 +21,8 @@ import sys
 ICMT = "Trimmed for Ziren from MuseScore_General.sf2 v0.2. MIT license."
 
 GEN_INSTRUMENT = 41
+GEN_KEY_RANGE = 43
+GEN_VEL_RANGE = 44
 GEN_SAMPLE_ID = 53
 SAMPLE_PAD = 46  # zero points after each sample, as SF2 2.04 requires
 ROM = 0x8000
@@ -91,6 +97,59 @@ def zones(bags, gens, mods, first, last):
         yield gens[g0:g1], mods[m0:m1]
 
 
+def thin_layers(zone_list, layers):
+    """Keep `layers` velocity layers per key range; widen what's kept.
+
+    zone_list is [(gens, mods)] for one instrument. A zone without a sample
+    (a global zone) is always kept. Returns the kept zones with rewritten
+    velocity ranges, in their original order.
+    """
+    def gen(gens, oper, default):
+        for g in gens:
+            o, a = struct.unpack("<HH", g)
+            if o == oper:
+                return a
+        return default
+
+    groups = {}
+    for idx, (gens, _) in enumerate(zone_list):
+        if gen(gens, GEN_SAMPLE_ID, None) is None:
+            continue
+        key = gen(gens, GEN_KEY_RANGE, 0x7F00)
+        vel = gen(gens, GEN_VEL_RANGE, 0x7F00)
+        groups.setdefault(key, {}).setdefault((vel & 0xFF, vel >> 8), []).append(idx)
+    new_vel = {}
+    for key, by_vel in groups.items():
+        vels = sorted(by_vel)
+        n = len(vels)
+        if n <= layers:
+            picks = list(range(n))
+        else:
+            # Evenly spaced from the top down, so the loudest layer stays.
+            picks = sorted({n - 1 - round(i * (n - 1) / (layers - 1)) for i in range(layers)}) if layers > 1 else [n - 1]
+        lo = vels[0][0]
+        for p in picks:
+            hi = vels[p][1]
+            for idx in by_vel[vels[p]]:
+                new_vel[idx] = (lo, hi)
+            lo = hi + 1
+    out = []
+    for idx, (gens, mods) in enumerate(zone_list):
+        if gen(gens, GEN_SAMPLE_ID, None) is not None and idx not in new_vel:
+            continue
+        if idx in new_vel:
+            lo, hi = new_vel[idx]
+            rv = struct.pack("<HH", GEN_VEL_RANGE, lo | (hi << 8))
+            if any(struct.unpack("<HH", g)[0] == GEN_VEL_RANGE for g in gens):
+                gens = [rv if struct.unpack("<HH", g)[0] == GEN_VEL_RANGE else g for g in gens]
+            else:
+                # velRange must follow keyRange and come before everything else.
+                k = 1 if gens and struct.unpack("<HH", gens[0])[0] == GEN_KEY_RANGE else 0
+                gens = list(gens[:k]) + [rv] + list(gens[k:])
+        out.append((gens, mods))
+    return out
+
+
 def chunk(cid, body):
     out = cid + struct.pack("<I", len(body)) + body
     if len(body) & 1:
@@ -103,6 +162,17 @@ def list_chunk(kind, body):
 
 
 def main(argv):
+    args = list(argv[1:])
+    layers, comment_text = None, ICMT
+    while args and args[0].startswith("--"):
+        flag = args.pop(0)
+        if flag == "--layers" and args:
+            layers = int(args.pop(0))
+        elif flag == "--comment" and args:
+            comment_text = args.pop(0)
+        else:
+            die(__doc__.strip())
+    argv = [argv[0]] + args
     if len(argv) < 4:
         die(__doc__.strip())
     src, out = argv[1], argv[2]
@@ -147,10 +217,16 @@ def main(argv):
                     kept_inst.add(amt)
     kept_inst = sorted(kept_inst)
 
+    # Each instrument's zones, thinned to --layers if given.
+    plan = {}
+    for j in kept_inst:
+        zl = list(zones(ibag, igen, imod, u16(inst[j], 20), u16(inst[j + 1], 20)))
+        plan[j] = thin_layers(zl, layers) if layers else zl
+
     # 3. Samples used by those instruments, plus stereo partners.
     kept_samp = set()
     for j in kept_inst:
-        for gens, _ in zones(ibag, igen, imod, u16(inst[j], 20), u16(inst[j + 1], 20)):
+        for gens, _ in plan[j]:
             for g in gens:
                 oper, amt = struct.unpack("<HH", g)
                 if oper == GEN_SAMPLE_ID:
@@ -203,7 +279,7 @@ def main(argv):
     new_inst, new_ibag, new_igen, new_imod = [], [], [], []
     for j in kept_inst:
         new_inst.append(inst[j][:20] + struct.pack("<H", len(new_ibag)))
-        for gens, mods in zones(ibag, igen, imod, u16(inst[j], 20), u16(inst[j + 1], 20)):
+        for gens, mods in plan[j]:
             new_ibag.append(struct.pack("<HH", len(new_igen), len(new_imod)))
             for g in gens:
                 oper, amt = struct.unpack("<HH", g)
@@ -240,7 +316,7 @@ def main(argv):
             die(f"{name} has too many records")
 
     # 6. INFO: unchanged except ICMT.
-    comment = ICMT.encode("latin-1") + b"\0"
+    comment = comment_text.encode("latin-1") + b"\0"
     if len(comment) & 1:
         comment += b"\0"
     new_info = b""

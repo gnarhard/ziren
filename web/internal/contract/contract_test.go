@@ -195,7 +195,7 @@ func TestCatalogSoundBanks(t *testing.T) {
 			t.Errorf("bank id %q is empty, reserved or repeated", b.ID)
 		}
 		seen[b.ID] = true
-		if !ValidSHA256(b.SHA256) || b.SizeBytes <= 0 || b.Name == "" || b.License == "" || b.Attribution == "" {
+		if !ValidSHA256(b.SHA256) || b.SizeBytes <= 0 || b.Name == "" || b.Description == "" || b.License == "" || b.Attribution == "" {
 			t.Errorf("bank %q is missing a field: %+v", b.ID, b)
 		}
 		if b.Key() != "sound-banks/"+b.SHA256+".sf2" {

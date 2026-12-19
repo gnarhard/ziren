@@ -82,7 +82,7 @@
       "required": ["name"],
       "properties": {
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "default": "#E0457B" },
+        "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "default": "#D9A23F" },
         "sort": { "type": "integer", "default": 0 },
         "owner_id": { "oneOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }], "description": "Set by the server on pull; ignored on push." },
         "owner_name": { "oneOf": [{ "type": "string", "maxLength": 40 }, { "type": "null" }], "description": "The owner's display name. Set by the server on pull; ignored on push." },

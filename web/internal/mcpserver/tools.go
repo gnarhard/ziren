@@ -525,7 +525,7 @@ func (s *Server) createPack(ctx context.Context, req *mcp.CallToolRequest, in pa
 	}
 	p := contract.Pack{Base: contract.Base{ID: uuid.NewString(), UpdatedAt: contract.Now()}, Name: strings.TrimSpace(in.Name), Color: in.Color, Sort: len(ps)}
 	if p.Color == "" {
-		p.Color = "#E0457B"
+		p.Color = "#D9A23F"
 	}
 	if err := s.Store.Put(ctx, u, contract.Changes{Packs: []contract.Pack{p}}); err != nil {
 		return failed(err)
