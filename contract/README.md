@@ -72,7 +72,7 @@ An exercise is any mix of three parts, and needs at least one. A part that is ab
 1. The cue, then 0.4 s.
 2. The instructions read aloud, if `read_aloud` is true, then 0.4 s.
 3. The body, `repeat_count` times with 0.6 s between passes. The body is the media's sound, then the pattern; when there are both, 0.6 s between them. A video's picture plays muted, in step with its sound.
-4. The step's `rest_seconds`, then 0.6 s.
+4. 0.6 s, then the next step. A step's `rest_seconds` is not played: steps run back to back. The field stays in the schema so older routines still validate, and Claude's tools no longer set it.
 
 A step whose exercise has instructions and no pattern or media is **text-only**: after its cue and read-aloud it waits until the singer taps Next. It never moves on by itself. Steps with instructions and a pattern or media show the text and carry on.
 
@@ -121,7 +121,7 @@ A routine step can override `tempo_bpm`, `ladder.start` and `ladder.end`; overri
 - Media: `duration_ms / 1000`, or 0 with no media.
 - Cue: `0.6 + 0.35 × words` seconds, where words are whitespace-separated in the cue text. A recorded cue uses its real length when known.
 - Read-aloud: the same word formula on the instructions text when `read_aloud` is true, else 0.
-- Step: `cue + read_aloud + (media + pattern) × repeat_count + rest_seconds`. A text-only step is `cue + read_aloud + rest_seconds`: the time the singer spends on it isn't known.
+- Step: `cue + read_aloud + (media + pattern) × repeat_count`. A text-only step is `cue + read_aloud`: the time the singer spends on it isn't known. `rest_seconds` is left out, since it isn't played.
 - Routine: the sum of its steps.
 
 ## Sync

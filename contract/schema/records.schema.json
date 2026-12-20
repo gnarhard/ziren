@@ -70,7 +70,7 @@
       "properties": {
         "exercise_id": { "$ref": "#/$defs/uuid" },
         "repeat_count": { "type": "integer", "minimum": 1, "maximum": 10, "default": 1 },
-        "rest_seconds": { "type": "number", "minimum": 0, "maximum": 300, "default": 0 },
+        "rest_seconds": { "type": "number", "minimum": 0, "maximum": 300, "default": 0, "description": "Not played; kept so older routines still validate." },
         "tempo_bpm": { "oneOf": [{ "type": "number", "minimum": 30, "maximum": 240 }, { "type": "null" }] },
         "ladder_start": { "oneOf": [{ "$ref": "#/$defs/midi" }, { "type": "null" }] },
         "ladder_end": { "oneOf": [{ "$ref": "#/$defs/midi" }, { "type": "null" }] }

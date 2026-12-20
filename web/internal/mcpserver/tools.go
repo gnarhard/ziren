@@ -453,7 +453,6 @@ func (s *Server) getVocalRange(ctx context.Context, req *mcp.CallToolRequest, _ 
 type stepIn struct {
 	ExerciseID  string   `json:"exercise_id" jsonschema:"id of the exercise this step plays"`
 	RepeatCount int      `json:"repeat_count,omitempty" jsonschema:"times to play it, 1 to 10 (default 1)"`
-	RestSeconds float64  `json:"rest_seconds,omitempty" jsonschema:"silence after the step, 0 to 300 seconds"`
 	TempoBPM    *float64 `json:"tempo_bpm,omitempty" jsonschema:"play at this tempo instead of the exercise's"`
 	LadderStart string   `json:"ladder_start,omitempty" jsonschema:"start the ladder here instead, such as A2"`
 	LadderEnd   string   `json:"ladder_end,omitempty" jsonschema:"end the ladder here instead, such as F3"`
@@ -462,7 +461,7 @@ type stepIn struct {
 func toSteps(in []stepIn) ([]contract.Step, error) {
 	out := make([]contract.Step, 0, len(in))
 	for i, s := range in {
-		st := contract.Step{ExerciseID: s.ExerciseID, RepeatCount: max(1, s.RepeatCount), RestSeconds: s.RestSeconds, TempoBPM: s.TempoBPM}
+		st := contract.Step{ExerciseID: s.ExerciseID, RepeatCount: max(1, s.RepeatCount), TempoBPM: s.TempoBPM}
 		if s.LadderStart != "" {
 			n, err := parseNote(s.LadderStart)
 			if err != nil {

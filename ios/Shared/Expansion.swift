@@ -192,7 +192,7 @@ nonisolated enum Estimate {
         return 0.6 + 0.35 * Double(i.text.split(whereSeparator: \.isWhitespace).count)
     }
 
-    /// Cue, read-aloud, media and pattern times repeats, then rest. Nil only
+    /// Cue, read-aloud, media and pattern times repeats; a step's rest isn't played. Nil only
     /// when the pattern can't expand.
     static func stepSeconds(_ s: Step, _ e: Exercise) -> Double? {
         var body = e.media?.seconds ?? 0
@@ -200,7 +200,7 @@ nonisolated enum Estimate {
             guard let x = try? p.withOverrides(s).expand() else { return nil }
             body += x.seconds
         }
-        return Music.round6(cueSeconds(e.cue) + readAloudSeconds(e.instructions) + body * Double(s.repeats) + (s.restSeconds ?? 0))
+        return Music.round6(cueSeconds(e.cue) + readAloudSeconds(e.instructions) + body * Double(s.repeats))
     }
 
     static func routineSeconds(_ r: Routine, exercises: [String: Exercise]) -> Double {

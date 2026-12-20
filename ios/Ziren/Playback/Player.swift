@@ -3,7 +3,7 @@ import MediaPlayer
 import Observation
 
 /// Plays a routine hands-free: for each step, the spoken cue, then the
-/// exercise as many times as the step says, then its rest. Each step is
+/// exercise as many times as the step says, then the next step. Each step is
 /// rendered to one buffer just before it is needed, and the next one is
 /// queued behind it, so steps run back to back with no gap and keep playing
 /// with the screen off.
@@ -418,7 +418,7 @@ final class Player {
     }
 
     /// One step: cue, the instructions read aloud, the media and pattern
-    /// repeat_count times, then the rest. Media not on the phone is left out.
+    /// repeat_count times, then 0.6 s. Media not on the phone is left out.
     /// Each part is brought to the same loudness (Loudness) on its own.
     /// Runs off the main actor: speech, sound banks and media can take seconds.
     @concurrent nonisolated static func render(_ item: Item, settings: Settings) async -> Rendered {
@@ -437,8 +437,8 @@ final class Player {
 
     /// Lays a step out: cue and 0.4 s; the instructions read aloud and 0.4 s;
     /// then each pass (media, 0.6 s, pattern) with 0.6 s between passes;
-    /// then the step's rest and 0.6 s more. Returns the samples and where
-    /// each part starts.
+    /// then 0.6 s. A step's rest_seconds isn't played: steps run back to
+    /// back. Returns the samples and where each part starts.
     nonisolated static func layout(cue: [Float], readAloud: [Float], media: [Float]?, pass: [Float], step: Step,
                                    expansion: Expansion?, holds: Bool) -> Rendered {
         let rate = Synth.sampleRate
@@ -469,7 +469,6 @@ final class Player {
         } else if !readAloud.isEmpty {
             out.removeLast(Int(0.4 * rate)) // no body follows the reading
         }
-        out += Synth.silence(step.restSeconds ?? 0)
         out += Synth.silence(0.6)
         let timing = StepTiming(cueSeconds: Double(cue.count) / rate, readAloudSeconds: readAloudSeconds,
                                 mediaStarts: mediaStarts, mediaSeconds: hasMedia ? Double(media?.count ?? 0) / rate : 0,

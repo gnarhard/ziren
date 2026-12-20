@@ -67,8 +67,8 @@ func TestStepSecondsWithoutPattern(t *testing.T) {
 	e := partsExercise()
 	e.Instructions = &Instructions{Text: "Small circles, slow jaw.", ReadAloud: true}
 	got, err := StepSeconds(Step{RestSeconds: 5, TempoBPM: ptr(90.0)}, e)
-	if err != nil || math.Abs(got-7.95) > 1e-9 {
-		t.Errorf("text only: %v, %v; want 7.95", got, err)
+	if err != nil || math.Abs(got-2.95) > 1e-9 {
+		t.Errorf("text only, rest not counted: %v, %v; want 2.95", got, err)
 	}
 	if !e.TextOnly() {
 		t.Error("TextOnly is false")

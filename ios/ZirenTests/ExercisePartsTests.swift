@@ -47,7 +47,8 @@ import Testing
         e.instructions = Instructions(text: "Small circles, slow jaw.", readAloud: true)
         var s = Step(exerciseID: e.id, repeatCount: 1, restSeconds: 5)
         s.tempoBPM = 90
-        #expect(abs((Estimate.stepSeconds(s, e) ?? -1) - 7.95) < 1e-9)
+        // The 5 s rest isn't played, so it isn't counted.
+        #expect(abs((Estimate.stepSeconds(s, e) ?? -1) - 2.95) < 1e-9)
 
         var v = try fixtureExercises()[0]
         v.cue = Cue(text: "Watch.")

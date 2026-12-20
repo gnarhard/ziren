@@ -165,7 +165,7 @@ func StepSeconds(s Step, e Exercise) (float64, error) {
 	if e.Media != nil {
 		body += float64(e.Media.DurationMS) / 1000
 	}
-	return round6(CueSeconds(e.Cue) + ReadAloudSeconds(e.Instructions) + body*float64(s.Repeats()) + s.RestSeconds), nil
+	return round6(CueSeconds(e.Cue) + ReadAloudSeconds(e.Instructions) + body*float64(s.Repeats())), nil
 }
 
 // RoutineSeconds estimates a whole routine. Steps whose exercise is missing or

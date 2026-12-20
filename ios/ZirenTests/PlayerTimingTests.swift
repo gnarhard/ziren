@@ -26,7 +26,8 @@ import Testing
         #expect(r.timing.passStarts.count == 2)
         #expect(abs(r.timing.passStarts[0] - 1.9) < 1e-4)
         #expect(abs(r.timing.passStarts[1] - (1.9 + 4 + 0.6)) < 1e-4)
-        #expect(abs(r.timing.seconds - (1.5 + 0.4 + 4 + 0.6 + 4 + 3 + 0.6)) < 1e-4)
+        // The step's 3 s rest isn't played.
+        #expect(abs(r.timing.seconds - (1.5 + 0.4 + 4 + 0.6 + 4 + 0.6)) < 1e-4)
         #expect(r.samples.count == Int((r.timing.seconds * rate).rounded()))
     }
 
@@ -43,7 +44,7 @@ import Testing
         #expect(abs(t.mediaStarts[0] - 3.8) < 1e-4 && abs(t.mediaStarts[1] - 12.0) < 1e-4)
         #expect(abs(t.passStarts[0] - 7.4) < 1e-4 && abs(t.passStarts[1] - 15.6) < 1e-4)
         #expect(abs(t.mediaSeconds - 3) < 1e-4)
-        #expect(abs(t.seconds - 25.2) < 1e-4)
+        #expect(abs(t.seconds - 20.2) < 1e-4)
         #expect(!t.holds)
     }
 
