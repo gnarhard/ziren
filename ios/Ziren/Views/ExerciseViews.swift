@@ -465,7 +465,13 @@ struct ExerciseEditor: View {
                 if exercise.pattern != nil, !exercise.canRemove(.pattern) { needsAPart }
             }
             .card(radius: 18, padding: 14)
-            if let p = Binding($exercise.pattern) { keysSection(p) }
+            // Not Binding($exercise.pattern): its getter force-unwraps, and
+            // the steppers below read it once more as the switch turns the
+            // pattern off, which crashed. This one falls back to the last
+            // pattern for that read.
+            if let current = exercise.pattern {
+                keysSection(Binding(get: { exercise.pattern ?? current }, set: { exercise.pattern = $0 }))
+            }
         }
     }
 
