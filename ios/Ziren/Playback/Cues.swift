@@ -16,8 +16,8 @@ nonisolated enum Cues {
     }
 
     /// A cue ready to play: a short lead-in, so an output that is waking up
-    /// (Bluetooth, the car) doesn't swallow its first word, and no peak
-    /// louder than `peak`.
+    /// (Bluetooth, the car) doesn't swallow its first word, at the loudness
+    /// everything else plays at.
     static func samples(for cue: Cue, settings: Settings) async -> [Float] {
         var s: [Float]
         if let sha = cue.audioSHA256, let r = try? recorded(file(for: sha)) {
@@ -26,17 +26,7 @@ nonisolated enum Cues {
             s = await spoken(cue.text, settings: settings)
         }
         guard !s.isEmpty else { return s }
-        return Synth.silence(0.15) + limited(s)
-    }
-
-    static let peak: Float = 0.8
-
-    /// Scales samples down so none is louder than `peak`; quieter cues are left alone.
-    static func limited(_ s: [Float]) -> [Float] {
-        let top = s.reduce(Float(0)) { max($0, abs($1)) }
-        guard top > peak else { return s }
-        let g = peak / top
-        return s.map { $0 * g }
+        return Synth.silence(0.15) + Loudness.normalized(s)
     }
 
     static func recorded(_ url: URL) throws -> [Float] {

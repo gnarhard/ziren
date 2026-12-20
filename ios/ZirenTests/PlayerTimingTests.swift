@@ -125,13 +125,46 @@ import Testing
         #expect(d[599] == 0.5)
     }
 
-    @Test func cuesAreLimited() {
-        let loud: [Float] = [0, 1.6, -0.4]
-        let out = Cues.limited(loud)
-        #expect(abs(out[1] - Cues.peak) < 1e-6)
-        #expect(abs(out[2] - (-0.2)) < 1e-6)
-        let quiet: [Float] = [0.1, -0.3]
-        #expect(Cues.limited(quiet) == quiet)
+    /// A 1 kHz sine at full scale reads -3.01 LUFS: BS.1770's own check.
+    @Test func loudnessMatchesTheStandard() throws {
+        let rate = Synth.sampleRate
+        let sine = (0..<Int(3 * rate)).map { Float(sin(2 * .pi * 1000 * Double($0) / rate)) }
+        let l = try #require(Loudness.lufs(sine))
+        #expect(abs(l - -3.01) < 0.05)
+        let quieter = try #require(Loudness.lufs(sine.map { $0 * 0.1 }))
+        #expect(abs(quieter - -23.01) < 0.05)
+        #expect(Loudness.lufs([Float](repeating: 0, count: 44_100)) == nil)
+    }
+
+    @Test func soundsAreBroughtToMinus14() throws {
+        let rate = Synth.sampleRate
+        // A quiet voice-like tone and a loud one both land on the target.
+        for amp: Float in [0.02, 0.9] {
+            let s = (0..<Int(2 * rate)).map { Float(sin(2 * .pi * 220 * Double($0) / rate)) * amp }
+            let out = Loudness.normalized(s)
+            let l = try #require(Loudness.lufs(out))
+            #expect(abs(l - Loudness.target) < 0.5)
+            #expect(out.allSatisfy { abs($0) <= Loudness.ceiling })
+        }
+        // A piano pass is peaky: its attacks are held under the ceiling.
+        let x = try #require(try? Player.previewPhrase().expand())
+        let pass = Synth.render(x, instrument: "piano")
+        let out = Loudness.normalized(pass)
+        let l = try #require(Loudness.lufs(out))
+        #expect(abs(l - Loudness.target) < 1)
+        #expect(out.allSatisfy { abs($0) <= Loudness.ceiling })
+        #expect(Loudness.normalized([Float](repeating: 0, count: 100)) == [Float](repeating: 0, count: 100))
+    }
+
+    /// The limiter turns a lone peak down without touching what's far from it.
+    @Test func limiterHoldsPeaks() {
+        var s = [Float](repeating: 0.5, count: 44_100)
+        s[20_000] = 2
+        let out = Loudness.limited(s)
+        #expect(out.allSatisfy { abs($0) <= Loudness.ceiling })
+        #expect(abs(out[20_000]) > 0.9)
+        #expect(out[0] == 0.5)
+        #expect(abs(out[44_000] - 0.5) < 0.01)
     }
 
     @Test func speechIsResampledWhole() {

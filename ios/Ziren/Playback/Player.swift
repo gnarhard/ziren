@@ -419,18 +419,19 @@ final class Player {
 
     /// One step: cue, the instructions read aloud, the media and pattern
     /// repeat_count times, then the rest. Media not on the phone is left out.
+    /// Each part is brought to the same loudness (Loudness) on its own.
     /// Runs off the main actor: speech, sound banks and media can take seconds.
     @concurrent nonisolated static func render(_ item: Item, settings: Settings) async -> Rendered {
         let e = item.exercise
         let silent = e.cue.text.trimmingCharacters(in: .whitespaces).isEmpty && e.cue.audioSHA256 == nil
         let cue = silent ? [] : await Cues.samples(for: e.cue, settings: settings)
         let readAloud: [Float] = if let i = e.instructions, i.readAloud, !i.text.isEmpty {
-            Cues.limited(await Cues.spoken(i.text, settings: settings))
+            Loudness.normalized(await Cues.spoken(i.text, settings: settings))
         } else { [] }
-        let media = e.media.flatMap { MediaStore.samples($0) }.map(Cues.limited)
+        let media = e.media.flatMap { MediaStore.samples($0) }.map { Loudness.normalized($0) }
         let pattern = e.pattern?.withOverrides(item.step)
         let x = try? pattern?.expand()
-        let pass: [Float] = if let x { await Sound.render(x, instrument: e.instrumentID) } else { [] }
+        let pass: [Float] = if let x { Loudness.normalized(await Sound.render(x, instrument: e.instrumentID)) } else { [] }
         return layout(cue: cue, readAloud: readAloud, media: media, pass: pass, step: item.step, expansion: x, holds: e.isTextOnly)
     }
 

@@ -30,6 +30,7 @@ Read the root `CLAUDE.md` first. These rules add to it.
 - Nothing at play time comes from the network. `Player` renders each step to a buffer before it plays (instrument voices from `Sound`, spoken cues from `Cues`) and keeps one step queued ahead.
 - `Sound` plays each sound from the bank the singer picked (`SoundChoices`, downloaded by `SoundBankStore`), then the built-in `Ziren.sf2` if the build has one, then `Synth`. `SampleBank` renders offline through `AVAudioUnitSampler`; it returns nil rather than failing, so playback never breaks because of a bank.
 - Cues are the singer's recording if there is one (`cues/<sha256>.m4a` in Application Support), otherwise text to speech written to a buffer with `AVSpeechSynthesizer.write`.
+- Every part of a step (cue, read-aloud, media, pattern pass) and the pitch finder's tone is brought to -14 LUFS by `Loudness` (BS.1770 meter plus a look-ahead limiter). Don't add fixed gains or peak caps on top; change `Loudness.target` instead.
 
 ## Look: black-figure pottery
 

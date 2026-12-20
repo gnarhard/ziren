@@ -188,7 +188,7 @@ final class TonePlayer {
             }
             if !engine.isRunning { try engine.start() }
             Task { @MainActor in
-                let samples = await Sound.tone(midi, seconds: 1.2)
+                let samples = Loudness.normalized(await Sound.tone(midi, seconds: 1.2))
                 guard let buf = Player.buffer(samples) else { return }
                 node.stop()
                 node.scheduleBuffer(buf, completionHandler: nil)
