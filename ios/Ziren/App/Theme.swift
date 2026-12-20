@@ -67,6 +67,8 @@ enum Theme {
     static let whiteKey = Color(hex: 0xEBC48E)
     static let keyTint = Color(hex: 0xF0D7AE)
     static let blackKey = Color(hex: 0x1A1612)
+    /// The key's root when it falls on a black key: dark clay, not a lit gold.
+    static let blackKeyTint = Color(hex: 0x8A6440)
 
     // The editor's key pad: black naturals, dark clay sharps, so a sharp
     // never looks like a lit key.

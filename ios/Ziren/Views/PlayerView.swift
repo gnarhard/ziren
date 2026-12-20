@@ -317,11 +317,11 @@ struct PianoStrip: View {
             let whites = (0..<30).filter { !Self.black.contains((base + $0) % 12) }
             let ww = size.width / CGFloat(whites.count)
             var wi = 0
-            var blacks: [(x: CGFloat, on: Bool)] = []
+            var blacks: [(x: CGFloat, on: Bool, root: Bool)] = []
             for o in 0..<30 {
                 let m = base + o
                 if Self.black.contains(m % 12) {
-                    blacks.append((CGFloat(wi) * ww - 6, m == lit))
+                    blacks.append((CGFloat(wi) * ww - 6, m == lit, m == root || m == root + 12))
                 } else {
                     let r = CGRect(x: CGFloat(wi) * ww + 0.5, y: 0, width: ww - 1, height: size.height)
                     let color = m == lit ? Theme.gold : (m == root || m == root + 12) ? Theme.keyTint : Theme.whiteKey
@@ -336,10 +336,13 @@ struct PianoStrip: View {
             for b in blacks {
                 let r = CGRect(x: b.x, y: 0, width: 12, height: 50)
                 if b.on {
-                    ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Theme.gold))
+                    // Gold alone reads as a gap between white keys, so a
+                    // lit black key keeps a black rim around its gold.
+                    ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Theme.blackKey))
+                    ctx.fill(Path(roundedRect: r.insetBy(dx: 2, dy: 2), cornerRadius: 2), with: .color(Theme.gold))
                     ctx.fill(Path(ellipseIn: CGRect(x: r.midX - 3.5, y: r.maxY - 13, width: 7, height: 7)), with: .color(Theme.ink))
                 } else {
-                    ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(Theme.blackKey))
+                    ctx.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(b.root ? Theme.blackKeyTint : Theme.blackKey))
                 }
             }
         }
