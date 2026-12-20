@@ -134,7 +134,7 @@ struct NewExerciseView: View {
                 ForEach(templates) { t in
                     let e = exercise(from: t)
                     choice(name: t.name, detail: ExerciseRow.meta(e)) {
-                        FriezeThumbnail(exercise: e)
+                        ExerciseThumbnail(exercise: e)
                     } action: {
                         var made = e
                         made.id = UUID().uuidString.lowercased()
@@ -211,7 +211,7 @@ struct ExerciseRow: View {
             Button {
                 Task { try? await player.preview(exercise) }
             } label: {
-                FriezeThumbnail(exercise: exercise)
+                ExerciseThumbnail(exercise: exercise)
                     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(previewing ? Theme.gold : .clear, lineWidth: 1.5))
             }
             .buttonStyle(.plain)
@@ -424,6 +424,10 @@ struct ExerciseEditor: View {
                 if let video {
                     StepVideo(url: video, time: nil, playing: false)
                         .aspectRatio(16 / 9, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                } else if let m = exercise.media {
+                    MediaPicture(media: m, progress: 1, bars: 64)
+                        .frame(height: 140)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                 } else if let text = exercise.instructions?.text, !text.isEmpty {
                     Text(text).font(Theme.body(16)).foregroundStyle(Theme.text).lineLimit(6)
@@ -770,25 +774,17 @@ private struct RecordedCue: View {
             guard let f = try? AVAudioFile(forReading: url),
                   let buf = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)),
                   (try? f.read(into: buf)) != nil, let ch = buf.floatChannelData?[0] else { return [] }
-            let n = Int(buf.frameLength), per = max(1, n / count)
-            var out = (0..<count).map { i -> Float in
-                let a = i * per, b = min(n, a + per)
-                guard a < b else { return 0 }
-                var m: Float = 0
-                for j in a..<b { m = max(m, abs(ch[j])) }
-                return m
-            }
-            let top = out.max() ?? 0
-            if top > 0 { out = out.map { $0 / top } }
-            return out
+            return MediaStore.peaks(Array(UnsafeBufferPointer(start: ch, count: Int(buf.frameLength))), count: count)
         }.value
     }
 }
 
 /// Bars for a recording, bright clay up to `progress` and incised after.
-private struct Waveform: View {
+struct Waveform: View {
     var peaks: [Float]
     var progress: Double
+    var played = Theme.lightGold
+    var resting = Theme.restingRidge
 
     var body: some View {
         Canvas { ctx, size in
@@ -799,7 +795,7 @@ private struct Waveform: View {
                 let h = max(3, CGFloat(p) * size.height)
                 let r = CGRect(x: CGFloat(i) * step + (step - w) / 2, y: (size.height - h) / 2, width: w, height: h)
                 let played = Double(i) / Double(peaks.count) < progress
-                ctx.fill(Path(roundedRect: r, cornerRadius: w / 2), with: .color(played ? Theme.lightGold : Theme.restingRidge))
+                ctx.fill(Path(roundedRect: r, cornerRadius: w / 2), with: .color(played ? self.played : resting))
             }
         }
     }

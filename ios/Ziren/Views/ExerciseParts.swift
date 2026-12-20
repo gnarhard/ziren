@@ -25,6 +25,13 @@ nonisolated extension Exercise {
         return parts.count > 1
     }
 
+    /// A row's second line: the sung range, or what the exercise is when it
+    /// has no pattern, then how long it takes.
+    func stepDetail(range: String?, seconds: Double) -> String {
+        let what = range ?? media.map { $0.isVideo ? "Video" : "Audio" } ?? (instructions != nil ? "Text" : nil)
+        return [what, Estimate.label(seconds)].compactMap { $0 }.joined(separator: " · ")
+    }
+
     /// The exercise as it can be saved: empty instructions dropped, or nil
     /// when nothing is left to play or read.
     var savable: Exercise? {
@@ -216,4 +223,66 @@ struct TextPartSection: View {
 /// Said under a control that can't take off the last part.
 @MainActor var needsAPart: some View {
     Text("An exercise needs at least one part.").font(Theme.body(12)).foregroundStyle(Theme.secondary)
+}
+
+/// What stands where a pattern's frieze would: the video's first frame or
+/// the recording's waveform, as black figures on clay.
+struct MediaPicture: View {
+    var media: Media
+    /// How much has played, 0 to 1; the rest is drawn faint.
+    var progress: Double = 1
+    var bars = 48
+    @State private var poster: UIImage?
+    @State private var peaks: [Float]?
+
+    var body: some View {
+        ZStack {
+            Theme.background
+            if media.isVideo {
+                if let poster {
+                    Image(uiImage: poster).resizable().scaledToFill()
+                } else {
+                    Image(systemName: "film").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.ink.opacity(0.6))
+                }
+            } else if let peaks, !peaks.isEmpty {
+                Waveform(peaks: peaks, progress: progress, played: Theme.ink, resting: Theme.ink.opacity(0.3))
+                    .padding(.horizontal, 6).padding(.vertical, 4)
+            } else {
+                Image(systemName: "waveform").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.ink.opacity(0.6))
+            }
+        }
+        .clipped()
+        .task(id: media.sha256) {
+            if media.isVideo { poster = await MediaStore.poster(media) } else { peaks = await MediaStore.waveform(media, count: bars) }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// An exercise's small picture in lists: its pattern's frieze, else its
+/// video's first frame or recording's waveform, else a mark for text.
+struct ExerciseThumbnail: View {
+    var exercise: Exercise
+    var size = CGSize(width: 64, height: 48)
+
+    var body: some View {
+        if exercise.pattern != nil {
+            FriezeThumbnail(exercise: exercise, size: size)
+        } else {
+            Group {
+                if let m = exercise.media {
+                    MediaPicture(media: m, bars: max(8, Int(size.width / 4)))
+                } else {
+                    ZStack {
+                        Theme.background
+                        Image(systemName: "text.alignleft").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.ink.opacity(0.7))
+                    }
+                }
+            }
+            .frame(width: size.width, height: size.height)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.border))
+            .accessibilityHidden(true)
+        }
+    }
 }

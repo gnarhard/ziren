@@ -57,17 +57,25 @@ struct PlayerView: View {
                             .accessibilityLabel("Edit \(item.exercise.name)")
                         }
                     }
-                    if let text = item.exercise.instructions?.text, !item.exercise.isTextOnly {
-                        Text(text).font(Theme.body(14)).foregroundStyle(Theme.groundSecondary).lineLimit(3)
-                    } else {
-                        Text(item.exercise.cue.text).font(Theme.body(14)).foregroundStyle(Theme.groundSecondary).lineLimit(2)
-                    }
+                    Text(item.exercise.cue.text).font(Theme.body(14)).foregroundStyle(Theme.groundSecondary).lineLimit(2)
                     if player.mediaMissing, let m = item.exercise.media {
                         Label(m.isVideo ? "This video isn't on this phone yet." : "This recording isn't on this phone yet.",
                               systemImage: "exclamationmark.triangle.fill")
                             .font(Theme.body(13, .semibold)).foregroundStyle(Theme.coralOnGround).lineLimit(2)
                     }
                     WaveBand().padding(.top, 8)
+                }
+                // Any exercise can carry text; with a pattern or a file it sits
+                // above them and scrolls when it's long.
+                if let text = item.exercise.instructions?.text, !text.isEmpty, !item.exercise.isTextOnly {
+                    ScrollView {
+                        Text(text).font(Theme.body(16)).foregroundStyle(Theme.text)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .scrollIndicators(.hidden)
+                    .frame(maxHeight: 84)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .card(radius: 14, padding: 12)
                 }
                 TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : 1.0 / 30, paused: !player.isPlaying)) { _ in
                     let pos = pattern == nil ? nil : player.position(at: player.playhead())
@@ -85,7 +93,7 @@ struct PlayerView: View {
                             NowCard(position: pos, keys: (try? pattern.ladder.keys()) ?? [], pattern: pattern)
                             VStack(alignment: .trailing, spacing: 4) {
                                 ExerciseFrieze(pattern: pattern, category: item.exercise.category, style: .player, live: true)
-                                    .frame(minHeight: video == nil ? 140 : 90, maxHeight: .infinity)
+                                    .frame(minHeight: video == nil && item.exercise.instructions == nil ? 140 : 104, maxHeight: .infinity)
                                     .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
                                     .clipShape(RoundedRectangle(cornerRadius: 8))
                                 // Under the frieze, so it never covers a figure. The line
@@ -108,10 +116,14 @@ struct PlayerView: View {
                             .frame(maxHeight: .infinity)
                             .card(radius: 16, padding: 16)
                         } else if video == nil, let m = item.exercise.media {
-                            Label(m.name ?? "Recording", systemImage: "waveform")
-                                .font(Theme.body(17, .semibold)).foregroundStyle(Theme.text)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .card(radius: 16, padding: 16)
+                            VStack(alignment: .leading, spacing: 8) {
+                                MediaPicture(media: m, progress: player.mediaTime().map { $0 / max(0.1, m.seconds) } ?? 0, bars: 64)
+                                    .frame(minHeight: 140, maxHeight: .infinity)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                Text(m.name ?? "Recording").font(Theme.body(14, .semibold)).foregroundStyle(Theme.secondary).lineLimit(1)
+                            }
+                            .padding(10)
+                            .figure(radius: 16)
                         }
                     }
                     .frame(maxHeight: .infinity, alignment: .top)

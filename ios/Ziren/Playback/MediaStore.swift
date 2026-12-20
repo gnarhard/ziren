@@ -1,6 +1,7 @@
 import AVFoundation
 import CryptoKit
 import Foundation
+import UIKit
 
 /// The audio and video files exercises play, kept on the phone so a routine
 /// plays with no signal. Each is stored once, named by its SHA-256, in
@@ -72,6 +73,56 @@ nonisolated enum MediaStore {
             try FileManager.default.moveItem(at: tmp, to: dest)
         }
         return m
+    }
+
+    /// The loudest sample in each of `count` slices, or with `rms` each
+    /// slice's average loudness, scaled so the top is 1.
+    static func peaks(_ s: [Float], count: Int, rms: Bool = false) -> [Float] {
+        guard !s.isEmpty, count > 0 else { return [] }
+        let per = max(1, s.count / count)
+        var out = (0..<count).map { i -> Float in
+            let a = i * per, b = min(s.count, a + per)
+            guard a < b else { return 0 }
+            if rms {
+                var sum: Float = 0
+                for j in a..<b { sum += s[j] * s[j] }
+                return (sum / Float(b - a)).squareRoot()
+            }
+            var m: Float = 0
+            for j in a..<b { m = max(m, abs(s[j])) }
+            return m
+        }
+        let top = out.max() ?? 0
+        if top > 0 { out = out.map { $0 / top } }
+        return out
+    }
+
+    private final class Box: @unchecked Sendable { let value: Any; init(_ v: Any) { value = v } }
+    nonisolated(unsafe) private static let cache = NSCache<NSString, Box>()
+
+    /// Bars for the file's sound, or nil if it isn't on the phone. Kept once worked out.
+    @concurrent static func waveform(_ m: Media, count: Int, rms: Bool = false) async -> [Float]? {
+        let key = "w:\(m.sha256):\(count):\(rms)" as NSString
+        if let hit = cache.object(forKey: key)?.value as? [Float] { return hit }
+        guard let s = samples(m) else { return nil }
+        let p = peaks(s, count: count, rms: rms)
+        cache.setObject(Box(p), forKey: key)
+        return p
+    }
+
+    /// A video's first frame, or nil if it isn't on the phone. Kept once made.
+    @concurrent static func poster(_ m: Media, maxSide: CGFloat = 480) async -> UIImage? {
+        let key = "p:\(m.sha256):\(Int(maxSide))" as NSString
+        if let hit = cache.object(forKey: key)?.value as? UIImage { return hit }
+        guard m.isVideo, has(m) else { return nil }
+        let gen = AVAssetImageGenerator(asset: AVURLAsset(url: file(for: m)))
+        gen.appliesPreferredTrackTransform = true
+        gen.maximumSize = CGSize(width: maxSide, height: maxSide)
+        let at = CMTime(seconds: min(0.5, m.seconds / 2), preferredTimescale: 600)
+        guard let (cg, _) = try? await gen.image(at: at) else { return nil }
+        let img = UIImage(cgImage: cg)
+        cache.setObject(Box(img), forKey: key)
+        return img
     }
 
     /// The file's sound at Synth.sampleRate, or nil if it isn't on the phone.

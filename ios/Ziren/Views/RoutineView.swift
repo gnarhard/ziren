@@ -6,6 +6,7 @@ struct RoutineView: View {
     @Environment(\.dismiss) private var dismiss
     var routineID: String
     @State private var adding = false
+    @State private var waveforms: [String: [Float]] = [:]
     @FocusState private var editingDescription: Bool
 
     static let kindNames = ["quick": "Quick", "giggable": "Giggable", "full": "Full", "custom": "Custom"]
@@ -115,9 +116,21 @@ struct RoutineView: View {
 
     /// One figure per step, and the big Play.
     private func overview(_ routine: Routine) -> some View {
-        let steps = routine.steps.compactMap { s in store.exercise(s.exerciseID).flatMap { e in e.pattern.map { (pattern: $0.withOverrides(s), category: Optional(e.category)) } } }
+        // A pattern stands as its contour, a video or recording as its
+        // waveform, and a text step as a flat plinth.
+        let figures = routine.steps.compactMap { s -> FriezeFigure? in
+            guard let e = store.exercise(s.exerciseID) else { return nil }
+            if let p = e.pattern { return FriezeFigure(contour: Contour(p.withOverrides(s), category: e.category)) }
+            return FriezeFigure(contour: Contour(peaks: e.media.flatMap { waveforms[$0.sha256] } ?? []))
+        }
+        let media = routine.steps.compactMap { store.exercise($0.exerciseID)?.media }
         return VStack(spacing: 12) {
-            FriezeCanvas(figures: Frieze.routine(steps), style: .routine, current: nil)
+            FriezeCanvas(figures: figures, style: .routine, current: nil)
+                .task(id: media.map(\.sha256)) {
+                    for m in media where waveforms[m.sha256] == nil {
+                        if let w = await MediaStore.waveform(m, count: 12, rms: true) { waveforms[m.sha256] = w }
+                    }
+                }
                 .frame(height: 120)
                 .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityElement()
@@ -326,7 +339,7 @@ struct StepRow: View {
         HStack(spacing: 10) {
             Text("\(number)").font(Theme.mono(14)).foregroundStyle(Theme.secondary)
                 .frame(width: 30)
-            FriezeThumbnail(exercise: e, size: CGSize(width: 56, height: 42))
+            ExerciseThumbnail(exercise: e, size: CGSize(width: 56, height: 42))
             VStack(alignment: .leading, spacing: 2) {
                 Text(e.name).font(Theme.body(15, .bold)).lineLimit(1)
                 Text(detail(e)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
@@ -343,8 +356,8 @@ struct StepRow: View {
     }
 
     private func detail(_ e: Exercise) -> String {
-        let range = e.pattern?.withOverrides(step).sungRange().map { "\(Music.noteName($0.lowerBound))–\(Music.noteName($0.upperBound))" } ?? ""
-        return "\(range) · \(Estimate.label(Estimate.stepSeconds(step, e) ?? 0))"
+        let range = e.pattern?.withOverrides(step).sungRange().map { "\(Music.noteName($0.lowerBound))–\(Music.noteName($0.upperBound))" }
+        return e.stepDetail(range: range, seconds: Estimate.stepSeconds(step, e) ?? 0)
     }
 }
 
@@ -378,7 +391,7 @@ struct ExercisePicker: View {
                                     dismiss()
                                 } label: {
                                     HStack(spacing: 12) {
-                                        FriezeThumbnail(exercise: e)
+                                        ExerciseThumbnail(exercise: e)
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(e.name).font(Theme.body(16, .bold, relativeTo: .headline)).foregroundStyle(Theme.text)
                                             Text(detail(e)).font(Theme.mono(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
@@ -449,7 +462,6 @@ struct ExercisePicker: View {
 
     private func detail(_ e: Exercise) -> String {
         let range = e.pattern?.sungRange().map { "\(Music.noteName($0.lowerBound))–\(Music.noteName($0.upperBound))" }
-        let time = Estimate.label(Estimate.stepSeconds(Step(exerciseID: e.id), e) ?? 0)
-        return [range, time].compactMap { $0 }.joined(separator: " · ")
+        return e.stepDetail(range: range, seconds: Estimate.stepSeconds(Step(exerciseID: e.id), e) ?? 0)
     }
 }

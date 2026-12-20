@@ -68,4 +68,17 @@ import Testing
         }
         #expect(MediaStore.ImportError.tooLong(video: true).errorDescription == "That video is too long. Pick one under 5 minutes.")
     }
+
+    @Test func peaksAreLoudestPerSliceScaledToOne() {
+        #expect(MediaStore.peaks([0, 0.5, -1, 0.25], count: 2) == [0.5, 1])
+        #expect(MediaStore.peaks([], count: 4) == [])
+        #expect(MediaStore.peaks([0, 0, 0, 0], count: 2) == [0, 0])
+        // Loudness (root mean square) varies where peaks all hit the top.
+        let rms = MediaStore.peaks([0.5, -0.5, 1, -1], count: 2, rms: true)
+        #expect(rms == [0.5, 1])
+    }
+
+    @Test func waveformOfMissingMediaIsNil() async {
+        #expect(await MediaStore.waveform(media("audio", sha: String(repeating: "0e", count: 32)), count: 24) == nil)
+    }
 }

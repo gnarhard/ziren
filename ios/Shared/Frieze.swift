@@ -57,6 +57,22 @@ nonisolated struct Contour: Equatable, Sendable {
         hi = pitches.max() ?? 0
     }
 
+    /// A recording's loudness as a figure: one beat per bar, the loudest a
+    /// twelve-semitone peak, so it stands as tall as an octave pattern. With
+    /// no bars (a text step, or a file not on the phone) it is a flat plinth.
+    init(peaks: [Float]) {
+        guard !peaks.isEmpty else {
+            self.init(segments: [Segment(start: 0, beats: 1, pitch: 0, from: 0, glide: 0, sung: false)])
+            return
+        }
+        var from = 0.0
+        self.init(segments: peaks.enumerated().map { i, p in
+            let pitch = Double(p) * 12
+            defer { from = pitch }
+            return Segment(start: Double(i), beats: 1, pitch: pitch, from: from, glide: 0.3)
+        })
+    }
+
     /// One pass of a pattern: the prelude (flat on the root), then the notes.
     /// A rest holds the pitch before it. A siren glides over 55% of each note.
     init(_ p: Pattern, category: String? = nil) {

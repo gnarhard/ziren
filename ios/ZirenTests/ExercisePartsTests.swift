@@ -73,6 +73,13 @@ import Testing
         #expect(both == plain + " · Audio · 0:05")
     }
 
+    @Test func stepDetailNamesWhatHasNoRange() {
+        #expect(exercise(media: media("video", ms: 1000)).stepDetail(range: nil, seconds: 7) == "Video · 7 sec")
+        #expect(exercise(media: media("audio", ms: 1000)).stepDetail(range: nil, seconds: 7) == "Audio · 7 sec")
+        #expect(exercise(text: "Breathe.").stepDetail(range: nil, seconds: 7) == "Text · 7 sec")
+        #expect(exercise(pattern: Pattern.blank(low: 48)).stepDetail(range: "C3–G3", seconds: 7) == "C3–G3 · 7 sec")
+    }
+
     @Test func lastPartCantBeRemoved() {
         let text = exercise(text: "Breathe.")
         #expect(!text.canRemove(.text))

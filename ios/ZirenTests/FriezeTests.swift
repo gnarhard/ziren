@@ -145,4 +145,13 @@ import Testing
         // Steps all stand on the same ground.
         #expect(figures.allSatisfy { $0.lift == 0 && $0.root == nil })
     }
+
+    @Test func waveformContour() {
+        let c = Contour(peaks: [0.5, 1, 0.25])
+        #expect(c.segments.map(\.pitch) == [6, 12, 3])
+        #expect(c.lo == 0 && c.hi == 12 && c.beats == 3)
+        // A text step, or a file not on the phone yet: a flat plinth.
+        let flat = Contour(peaks: [])
+        #expect(flat.beats == 1 && flat.hi == 0)
+    }
 }
