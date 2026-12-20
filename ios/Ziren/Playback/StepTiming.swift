@@ -47,7 +47,7 @@ nonisolated struct StepTiming: Equatable, Sendable {
         let starts = x.keyStarts
         let k = max(0, (starts.lastIndex(where: { $0 <= b }) ?? 0))
         let inPass = b < beats
-        let midi = inPass ? x.events.last(where: { $0.kind == .note && $0.start <= b && b < $0.start + $0.beats && $0.velocity >= 96 })?.midi : nil
+        let midi = inPass ? x.events.last(where: { $0.kind == .note && $0.start <= b && b < $0.start + $0.beats && !$0.prelude })?.midi : nil
         return StepPosition(pass: inPass ? p : nil, keyIndex: k, keyCount: x.keys.count, beat: b,
                             beatInKey: b - starts[k], midi: midi)
     }

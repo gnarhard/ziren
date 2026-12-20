@@ -257,3 +257,16 @@ func TestPackPriceIsDropped(t *testing.T) {
 		t.Errorf("got %s", out)
 	}
 }
+
+// Preludes play as loud as the notes, so only their flag keeps them out of
+// the sung range: fixture 03's fifths reach G3, its notes only D3.
+func TestRangeLeavesOutPreludes(t *testing.T) {
+	var fx expansionFixture
+	readJSON(t, filepath.Join(root, "fixtures", "expansion", "03_down_fifth_triplets.json"), &fx)
+	if got := fx.Pattern.RangeProblem(48, 52); got != "" {
+		t.Errorf("RangeProblem(48, 52) = %q, want none", got)
+	}
+	if got := fx.Pattern.RangeProblem(48, 51); got == "" {
+		t.Error("RangeProblem(48, 51) found no problem with a sung D3")
+	}
+}

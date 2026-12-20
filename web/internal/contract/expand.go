@@ -15,6 +15,8 @@ type Event struct {
 	Start    float64 `json:"start"`
 	Beats    float64 `json:"beats"`
 	Velocity int     `json:"velocity"`
+	// Prelude marks a note played before a key to give its pitch, not sung. Not on the wire.
+	Prelude bool `json:"-"`
 }
 
 // Expansion is a pattern laid out in time.
@@ -104,14 +106,14 @@ func (p Pattern) Expand() (Expansion, error) {
 	t = float64(p.CountIn)
 	for ki, k := range keys {
 		for _, iv := range preludeChords[p.Prelude] {
-			ev = append(ev, Event{"note", k + iv, t, p.PreludeBeats * gate, 80})
+			ev = append(ev, Event{Kind: "note", MIDI: k + iv, Start: t, Beats: p.PreludeBeats * gate, Velocity: 96, Prelude: true})
 		}
 		if _, ok := preludeChords[p.Prelude]; ok {
 			t += p.PreludeBeats
 		}
 		for _, n := range p.Notes {
 			if n.Offset != nil {
-				ev = append(ev, Event{"note", k + *n.Offset, t, n.Beats * gate, 96})
+				ev = append(ev, Event{Kind: "note", MIDI: k + *n.Offset, Start: t, Beats: n.Beats * gate, Velocity: 96})
 			}
 			t += n.Beats
 		}

@@ -243,7 +243,7 @@ func sungRange(p contract.Pattern) (lo, hi int, ok bool) {
 	}
 	lo, hi = 128, -1
 	for _, e := range x.Events {
-		if e.Kind == "note" && e.Velocity >= 96 {
+		if e.Kind == "note" && !e.Prelude {
 			lo, hi = min(lo, e.MIDI), max(hi, e.MIDI)
 		}
 	}

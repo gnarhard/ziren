@@ -14,10 +14,10 @@
   "events": [
     {"kind": "click", "midi": 76, "start": 0, "beats": 0.5, "velocity": 80},
     {"kind": "click", "midi": 76, "start": 1, "beats": 0.5, "velocity": 80},
-    {"kind": "note", "midi": 60, "start": 2, "beats": 0.5, "velocity": 80},
+    {"kind": "note", "midi": 60, "start": 2, "beats": 0.5, "velocity": 96},
     {"kind": "note", "midi": 60, "start": 3, "beats": 0.5, "velocity": 96},
     {"kind": "note", "midi": 64, "start": 4, "beats": 0.5, "velocity": 96},
-    {"kind": "note", "midi": 62, "start": 7, "beats": 0.5, "velocity": 80},
+    {"kind": "note", "midi": 62, "start": 7, "beats": 0.5, "velocity": 96},
     {"kind": "note", "midi": 62, "start": 8, "beats": 0.5, "velocity": 96},
     {"kind": "note", "midi": 66, "start": 9, "beats": 0.5, "velocity": 96}
   ],

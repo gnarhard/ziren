@@ -11,12 +11,12 @@
   },
   "keys": [50, 48],
   "events": [
-    {"kind": "note", "midi": 50, "start": 0, "beats": 2, "velocity": 80},
-    {"kind": "note", "midi": 57, "start": 0, "beats": 2, "velocity": 80},
+    {"kind": "note", "midi": 50, "start": 0, "beats": 2, "velocity": 96},
+    {"kind": "note", "midi": 57, "start": 0, "beats": 2, "velocity": 96},
     {"kind": "note", "midi": 52, "start": 2, "beats": 0.333333, "velocity": 96},
     {"kind": "note", "midi": 50, "start": 2.333333, "beats": 0.666667, "velocity": 96},
-    {"kind": "note", "midi": 48, "start": 3.5, "beats": 2, "velocity": 80},
-    {"kind": "note", "midi": 55, "start": 3.5, "beats": 2, "velocity": 80},
+    {"kind": "note", "midi": 48, "start": 3.5, "beats": 2, "velocity": 96},
+    {"kind": "note", "midi": 55, "start": 3.5, "beats": 2, "velocity": 96},
     {"kind": "note", "midi": 50, "start": 5.5, "beats": 0.333333, "velocity": 96},
     {"kind": "note", "midi": 48, "start": 5.833333, "beats": 0.666667, "velocity": 96}
   ],

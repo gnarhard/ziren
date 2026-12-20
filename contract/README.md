@@ -106,7 +106,7 @@ A pattern is a short melody that repeats once per key on a ladder of keys.
 2. **Clock.** Time `t` is in beats from 0.
 3. **Count-in.** For `i` in `0 ..< count_in`: a `click` event at `t = i` lasting `0.5` beats, velocity 80. Then `t = count_in`.
 4. **Each key `k`, in order:**
-   - If `prelude` is `root`: a `note` event at `k` from `t` for `prelude_beats × gate`, velocity 80. If `fifth`: two `note` events at `k` and `k+7`. If `triad`: three at `k`, `k+4`, `k+7`. All with the same timing. Then `t += prelude_beats` (unless `prelude` is `none`).
+   - If `prelude` is `root`: a `note` event at `k` from `t` for `prelude_beats × gate`, velocity 96, as loud as the notes that follow. If `fifth`: two `note` events at `k` and `k+7`. If `triad`: three at `k`, `k+4`, `k+7`. All with the same timing. Then `t += prelude_beats` (unless `prelude` is `none`).
    - For each note: if `offset` is not null, a `note` event at `k + offset` from `t` for `beats × gate`, velocity 96. Then `t += beats`.
    - If this is not the last key: `t += rest_beats`.
 5. **Total.** `total_beats = t`. Seconds are `beats × 60 / tempo_bpm`.

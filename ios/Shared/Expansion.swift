@@ -11,6 +11,8 @@ nonisolated struct NoteEvent: Equatable, Sendable {
     var start: Double
     var beats: Double
     var velocity: Int
+    /// Played before a key to give its pitch, not sung. Not on the wire.
+    var prelude = false
 }
 
 nonisolated struct Expansion: Equatable, Sendable {
@@ -120,7 +122,7 @@ nonisolated extension Pattern {
             keyStarts.append(Music.round6(t))
             if let chord {
                 for iv in chord {
-                    ev.append(NoteEvent(kind: .note, midi: k + iv, start: t, beats: preludeBeats * gate, velocity: 80))
+                    ev.append(NoteEvent(kind: .note, midi: k + iv, start: t, beats: preludeBeats * gate, velocity: 96, prelude: true))
                 }
                 t += preludeBeats
             }
@@ -149,7 +151,7 @@ nonisolated extension Pattern {
     /// The lowest and highest sung notes, leaving out preludes and clicks.
     func sungRange() -> ClosedRange<Int>? {
         guard let x = try? expand() else { return nil }
-        let sung = x.events.filter { $0.kind == .note && $0.velocity >= 96 }.map(\.midi)
+        let sung = x.events.filter { $0.kind == .note && !$0.prelude }.map(\.midi)
         guard let lo = sung.min(), let hi = sung.max() else { return nil }
         return lo...hi
     }

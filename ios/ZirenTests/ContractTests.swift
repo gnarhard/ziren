@@ -53,6 +53,16 @@ struct ExpansionFixture: Decodable {
         }
     }
 
+    /// Preludes play as loud as the notes, so only their flag keeps them
+    /// out of the sung range: fixture 03's fifths reach G3, its notes D3.
+    @Test func sungRangeLeavesOutPreludes() throws {
+        let url = try #require(try files(in: "fixtures/expansion").first { $0.lastPathComponent.hasPrefix("03_") })
+        let f = try JSONDecoder().decode(ExpansionFixture.self, from: Data(contentsOf: url))
+        let x = try f.pattern.expand()
+        #expect(x.events.filter { $0.kind == .note }.allSatisfy { $0.velocity == 96 })
+        #expect(f.pattern.sungRange() == 48...52)
+    }
+
     @Test func noteNames() {
         #expect(Music.noteName(60) == "C4")
         #expect(Music.noteName(45) == "A2")

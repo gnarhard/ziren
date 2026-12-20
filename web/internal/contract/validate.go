@@ -232,7 +232,7 @@ func (pt Pattern) RangeProblem(low, high int) string {
 	}
 	lo, hi := 128, -1
 	for _, e := range x.Events {
-		if e.Kind != "note" || e.Velocity < 96 { // preludes are piano support, not sung
+		if e.Kind != "note" || e.Prelude { // preludes are piano support, not sung
 			continue
 		}
 		lo, hi = min(lo, e.MIDI), max(hi, e.MIDI)
