@@ -77,12 +77,14 @@ p, li { text-wrap: pretty }
 .steps li { padding-left: .5rem }
 .steps li::marker { font-weight: 700; color: #F4EAD8 }
 
-.warmups { padding-top: 2rem }
-.warmups article { display: grid; grid-template-columns: 15rem 1fr; gap: 0 3rem; padding-top: 3rem }
+.warmups { display: grid; gap: 1.5rem; padding-top: 1.5rem }
+.warmups .clay { color: #1A1612 }
+.warmups .key:last-child { transform: scaleY(-1) }
+.warmup { display: grid; grid-template-columns: 15rem 1fr; gap: 0 3rem; padding: 2rem 1.25rem }
 .warmups h3 { font: 700 2rem/1.1 Cormorant, Georgia, serif }
 .warmups .length { color: #4A2E14 }
 .warmups .about { font-size: .9375rem; margin-top: .5rem }
-.warmups .frieze { height: 5.5rem; width: calc(100% * var(--n) / var(--most)) }
+.warmups .vase .frieze { height: 5.5rem; margin: 0; width: calc(100% * var(--n) / var(--most)) }
 .warmups ol { list-style-position: inside; columns: 13rem; column-gap: 1.5rem; margin-top: .75rem }
 .warmups li { break-inside: avoid }
 .ask { margin-top: 5rem }
@@ -108,7 +110,7 @@ p, li { text-wrap: pretty }
   .vase { padding: .625rem; border-radius: 1.25rem }
   .clay { padding: .75rem }
   .key { background-size: 12px 7px; height: 7px }
-  .warmups article { grid-template-columns: 1fr; gap: 1rem }
+  .warmup { grid-template-columns: 1fr; gap: 1rem; padding: 1.75rem .5rem }
   .pair { grid-template-columns: 1fr }
   .pair img { max-width: 17rem; margin: 0 auto }
   .faqs { columns: 1 }
@@ -157,7 +159,9 @@ p, li { text-wrap: pretty }
 <h2>Four vocal warm ups to start with</h2>
 <p class="text">Each shape is an exercise, drawn from its notes. Change any of them, or build your own.</p>
 <div class="warmups">
-{{range .Routines}}<article>
+{{range .Routines}}<article class="vase"><div class="clay">
+<div class="key"></div>
+<div class="warmup">
 <div>
 <h3>{{.Name}}</h3>
 <p class="length">About {{.Minutes}} minutes, {{len .Steps}} exercises</p>
@@ -169,7 +173,9 @@ p, li { text-wrap: pretty }
 {{range .Steps}}<li>{{.Name}}</li>
 {{end}}</ol>
 </div>
-</article>
+</div>
+<div class="key"></div>
+</div></article>
 {{end}}</div>
 <div class="ask">
 <h2>Need another? Ask Claude</h2>

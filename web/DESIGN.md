@@ -36,7 +36,7 @@ On clay, the main action is a glaze pill with cream text.
 - Bands have 96px above and below, 64px on a phone.
 - A band with a screenshot is two columns, and one column under 800px. Screenshots stand alone, with room around them.
 - A routine's frieze is as wide as its number of exercises, on one scale, so a longer warm up looks longer.
-- Greek key runs only above and below a playing frieze, as in the app.
+- Greek key runs above and below a playing frieze, as in the app. Each warm up has the same frame, one above the other.
 
 ## Motion
 
