@@ -20,3 +20,7 @@ xcuserdata/
 # Editors
 .idea/
 .vscode/
+
+# fastlane (ios/)
+/ios/fastlane/report.xml
+/ios/fastlane/Preview.html

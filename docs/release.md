@@ -10,41 +10,36 @@ Done:
 - [x] The server is deployed: account deletion, Discover, and emails about reported packs.
 - [x] Discover lists the packs singers share.
 - [x] Discover has what App Review guideline 1.2 asks for: a word filter, Report pack, Block singer, and a contact on `/support`.
-- [x] Four 6.9-inch screenshots in `ios/AppStore/screenshots`.
+- [x] Build 14 is uploaded to TestFlight.
+- [x] App Store Connect is filled in: listing, framed screenshots (6.9, 6.5 and 6.3 inch), privacy answers, age rating, content rights, review contact and notes. Free, in every country except mainland China, which wants two extra filings.
 
 To do, in this order:
 
 - [ ] Revoke the Apple token when an account is deleted. Apple asks this of apps with Sign in with Apple. It needs a Sign in with Apple key from the developer account.
-- [ ] Upload a build (`make ios-release`) and try it on a phone, signed out and signed in.
-- [ ] Fill in App Store Connect: listing, privacy answers, age rating, review notes.
+- [ ] Try build 14 from TestFlight on a phone, signed out and signed in.
+- [ ] Press Publish on App Privacy in App Store Connect. The answers are saved, but publishing states that they are accurate.
+- [ ] In App Store Connect, open version 1.0 and press Add for Review, then submit.
 
 ## Moderating Discover
 
 When packs are reported, the server emails the owner what each one says and a private link to keep it, take it down, or take down everything by its singer. The same link undoes it. Emails go out at most every 15 minutes, and about the same pack at most once a day. Apple expects an answer within 24 hours. Don't forward these emails: whoever has a link can use it.
 
-## Listing (draft)
+## Listing
 
-- **Name:** Ziren
-- **Subtitle:** Hands-free vocal warm-ups
-- **Category:** Music
-- **Keywords:** vocal,warm up,singing,singer,voice,scales,lip trill,exercises,range,choir,practice,piano
-- **Privacy URL:** `https://ziren.gnarhard.com/privacy`
-- **Support URL:** `https://ziren.gnarhard.com/support`
+The text is in `ios/fastlane/metadata`, the screenshots in `ios/fastlane/screenshots`. The screenshots are rendered from the App Store canvas; the raw captures are in `ios/AppStore/screenshots`. To send both to App Store Connect, without submitting:
 
-**Description**
+```
+cd ios
+set -a; . ./.release-env; set +a
+PATH="/opt/homebrew/opt/ruby/bin:$PATH" bundle exec fastlane ios listing
+```
 
-> Tap once and warm up. Ziren plays your vocal warm-up from start to finish: it says what to sing, plays the piano and moves up and down your range, so your hands stay on the wheel, the mic stand or your coffee.
->
-> Start with four routines, from 5 to 20 minutes, one of them for a tired voice. Then make them yours. Set your range, build your own exercises, add a recording or video, and record your own cues.
->
-> Start from a widget, Siri or the Lock Screen. Once a routine is on your phone, it plays with no signal.
->
-> Signing in is optional. It backs up your warm-ups, keeps your devices in step and lets Claude build routines for you.
+`.release-env` needs the team's API key: `APP_STORE_CONNECT_API_KEY_KEY_ID`, `_ISSUER_ID` and `_KEY_FILEPATH`. The review contact is set in App Store Connect and kept out of this public repo.
 
 ## Privacy answers
 
 Match `ios/Ziren/Resources/PrivacyInfo.xcprivacy`: user ID, name, audio, photos or videos, and other user content. All are linked to the singer and used only to run the app. No tracking.
 
-## Review notes (draft)
+## Age rating
 
-> Ziren works fully without an account. To hear it, open Routines and tap Play. Sign in with Apple is in Settings and only adds sync. Delete account is in the same place. The microphone is used only to record a cue and to find your vocal range. Discover shows packs that singers share. Each has Report pack and Block singer at the bottom, and we review reports within 24 hours.
+User-generated content: yes, because of Discover. Everything else: no or none. Social media is no because Discover has no likes, comments, follows or shares. Change it if that changes.

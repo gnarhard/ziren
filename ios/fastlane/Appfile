@@ -1,0 +1,4 @@
+# No apple_id: every call goes through the App Store Connect API key
+# (APP_STORE_CONNECT_API_KEY_* in ios/.release-env).
+app_identifier("com.gnarhard.ziren")
+team_id("434U4RYP38")

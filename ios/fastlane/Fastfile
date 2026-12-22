@@ -1,0 +1,24 @@
+# The App Store listing: text in metadata/, framed screenshots in screenshots/.
+# Builds are uploaded by scripts/release.sh. Nothing here submits for review.
+skip_docs
+opt_out_usage
+
+platform :ios do
+  desc "Send the listing text and screenshots to App Store Connect, without submitting"
+  lane :listing do
+    app_store_connect_api_key(
+      key_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_KEY_ID"),
+      issuer_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_ISSUER_ID"),
+      key_filepath: File.expand_path(ENV.fetch("APP_STORE_CONNECT_API_KEY_KEY_FILEPATH")),
+    )
+    deliver(
+      app_version: "1.0",
+      skip_binary_upload: true,
+      overwrite_screenshots: true,
+      submit_for_review: false,
+      automatic_release: true,
+      run_precheck_before_submit: false,
+      force: true, # skips the HTML preview, not the review step
+    )
+  end
+end
