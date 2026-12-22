@@ -6,7 +6,8 @@ Done:
 
 - [x] Delete the account in the app (Settings → Delete account).
 - [x] Privacy manifest, microphone text, export compliance flag.
-- [x] Privacy and support pages, written but not deployed.
+- [x] Privacy and support pages, live with the support email.
+- [x] The server is deployed: account deletion, Discover, and emails about reported packs.
 - [x] Discover lists the packs singers share.
 - [x] Discover has what App Review guideline 1.2 asks for: a word filter, Report pack, Block singer, and a contact on `/support`.
 - [x] Four 6.9-inch screenshots in `ios/AppStore/screenshots`.
@@ -14,7 +15,6 @@ Done:
 To do, in this order:
 
 - [ ] Revoke the Apple token when an account is deleted. Apple asks this of apps with Sign in with Apple. It needs a Sign in with Apple key from the developer account.
-- [ ] Deploy the server. Until then, account deletion, Discover, `/privacy` and `/support` don't work in production.
 - [ ] Upload a build (`make ios-release`) and try it on a phone, signed out and signed in.
 - [ ] Fill in App Store Connect: listing, privacy answers, age rating, review notes.
 
