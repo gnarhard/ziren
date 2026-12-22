@@ -63,6 +63,26 @@ nonisolated enum Music {
         "\(names[((midi % 12) + 12) % 12])\(midi / 12 - 1)"
     }
 
+    private static let steps = ["1", "♭2", "2", "♭3", "3", "4", "♭5", "5", "♭6", "6", "♭7", "7"]
+
+    /// How singers count a pattern: 1 is the note each key starts on, 8 the
+    /// octave above it, 9 on past that. Below 1 the count repeats with an
+    /// arrow per octave: 5↓ is the 5 under it.
+    static func step(_ offset: Int) -> String {
+        let octave = Int((Double(offset) / 12).rounded(.down))
+        let name = steps[offset - octave * 12]
+        if octave < 0 { return name + String(repeating: "↓", count: -octave) }
+        let flat = name.hasPrefix("♭")
+        return (flat ? "♭" : "") + "\((Int(name.drop { $0 == "♭" }) ?? 1) + 7 * octave)"
+    }
+
+    /// A step for VoiceOver: "flat 3", "5, 1 octave below".
+    static func spokenStep(_ offset: Int) -> String {
+        let s = step(offset), below = s.count { $0 == "↓" }
+        let name = s.replacingOccurrences(of: "♭", with: "flat ").replacingOccurrences(of: "↓", with: "")
+        return below == 0 ? name : "\(name), \(below == 1 ? "1 octave" : "\(below) octaves") below"
+    }
+
     /// The nearest note to a frequency, and how far off it is in cents.
     static func midi(frequency hz: Double) -> (note: Int, cents: Double) {
         let exact = 69 + 12 * log2(hz / 440)

@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// Draw a pattern by tapping keys. Only the pattern is edited here: one
+/// Draw a pattern by tapping keys. A pattern moves from key to key, so it has
+/// no fixed notes: everything here is counted from the note it starts on, 1,
+/// and the keyboard always begins there. Only the pattern is edited here: one
 /// panel shows it once on the root, and Play plays just that. The ladder,
 /// tempo, prelude and cue belong to the exercise screen.
 struct PatternEditor: View {
@@ -10,9 +12,10 @@ struct PatternEditor: View {
     @State private var selected: Int?
     @State private var length = 0.5
     @State private var history: [Pattern] = []
-    /// The octave the keyboard shows, as MIDI octave numbers (C4 is 60).
-    @State private var octave: Int
-    /// Room beside and under the grid for its note names and beat numbers.
+    /// The keyboard's first key, in half steps from the starting note: 0, or
+    /// whole octaves either way.
+    @State private var base = 0
+    /// Room beside and under the grid for its steps and beat numbers.
     @ScaledMetric(relativeTo: .caption2) private var gridGutter: CGFloat = 34
     @ScaledMetric(relativeTo: .caption2) private var gridFooter: CGFloat = 18
     private let exercise: Exercise
@@ -23,13 +26,9 @@ struct PatternEditor: View {
         self.onSave = onSave
         let p = exercise.pattern ?? Pattern.blank(low: LibraryStore.shared.settings.vocalLow)
         _pattern = State(initialValue: p)
-        _octave = State(initialValue: Self.octave(of: p.ladder.start))
     }
 
-    static func octave(of midi: Int) -> Int { Int((Double(midi) / 12).rounded(.down)) - 1 }
-
     static let lengths: [Double] = [0.5, 1, 2]
-    private static let degrees = ["R", "♭2", "2", "♭3", "3", "4", "♭5", "5", "♭6", "6", "♭7", "7"]
 
     private var root: Int { pattern.ladder.start }
 
@@ -104,7 +103,7 @@ struct PatternEditor: View {
             let grid = PatternGrid(contour, in: g.size, gutter: gridGutter, footer: gridFooter)
             let style = grid.friezeStyle(contour)
             ZStack {
-                PatternGridLines(grid: grid, root: root, used: Set(pattern.notes.compactMap(\.offset)),
+                PatternGridLines(grid: grid, used: Set(pattern.notes.compactMap(\.offset)),
                                  starts: contour.segments.map(\.start), selected: previewing ? nil : range)
                 Group {
                     if previewing {
@@ -159,7 +158,7 @@ struct PatternEditor: View {
                         let on = selected == i
                         Button { selected = on ? nil : i } label: {
                             HStack(spacing: 4) {
-                                Text(n.offset.map { Music.noteName(root + $0) } ?? "rest").font(Theme.mono(13, .semibold))
+                                Text(n.offset.map(Music.step) ?? "rest").font(Theme.mono(15, .semibold))
                                 Text(Self.lengthLabel(n.beats)).font(Theme.mono(11)).foregroundStyle(on ? Theme.inkSecondary : Theme.secondary)
                             }
                             .foregroundStyle(on ? Theme.ink : Theme.text)
@@ -172,7 +171,7 @@ struct PatternEditor: View {
                         }
                         .buttonStyle(.plain)
                         .id(i)
-                        .accessibilityLabel("Note \(i + 1), \(n.offset.map { Music.noteName(root + $0) } ?? "rest"), \(Self.lengthLabel(n.beats)) beat")
+                        .accessibilityLabel("Note \(i + 1), \(n.offset.map(Music.spokenStep) ?? "rest"), \(Self.lengthLabel(n.beats)) beat")
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
@@ -255,7 +254,7 @@ struct PatternEditor: View {
             if let selected, pattern.notes.indices.contains(selected) {
                 VStack(alignment: .leading, spacing: 0) {
                     (Text("Note \(selected + 1) of \(pattern.notes.count) · ")
-                     + Text(pattern.notes[selected].offset.map { Music.noteName(root + $0) } ?? "rest").foregroundStyle(Theme.finishedRidge))
+                     + Text(pattern.notes[selected].offset.map(Music.step) ?? "rest").foregroundStyle(Theme.finishedRidge))
                         .font(Theme.body(14, .bold))
                     Text("Tap a key to change it").font(Theme.body(12)).foregroundStyle(Theme.groundSecondary)
                 }
@@ -265,8 +264,8 @@ struct PatternEditor: View {
             } else {
                 Text("Tap a key to add a note").font(Theme.body(13, .bold)).foregroundStyle(Theme.onGround)
                 Spacer()
-                Text("root \(Music.noteName(root))")
-                    .font(Theme.mono(11, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary)
+                Text("1 is the starting note")
+                    .font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.groundSecondary)
             }
         }
         .frame(minHeight: 44)
@@ -274,48 +273,44 @@ struct PatternEditor: View {
 
     // MARK: Keyboard
 
-    /// Notes the pattern may use, as offsets from the root.
+    /// Notes the pattern may use, as offsets from the starting note.
     private static let offsets = -24...36
-    private var lowest: Int { root + Self.offsets.lowerBound }
-    private var highest: Int { root + Self.offsets.upperBound }
 
     private var keyPad: some View {
-        let lit = Set(pattern.notes.compactMap { $0.offset.map { root + $0 } })
-        let selectedMidi = selected.flatMap { pattern.notes.indices.contains($0) ? pattern.notes[$0].offset.map { root + $0 } : nil }
-        let c = (octave + 1) * 12
-        let below = lit.contains { $0 < c }, above = lit.contains { $0 >= c + 12 }
+        let lit = Set(pattern.notes.compactMap(\.offset))
+        let below = lit.contains { $0 < base }, above = lit.contains { $0 > base + 12 }
         return VStack(spacing: 10) {
             HStack(spacing: 10) {
                 octaveButton(down: true, marked: below)
                 Spacer(minLength: 0)
                 VStack(spacing: 0) {
-                    Text("Octave \(octave)").font(Theme.body(14, .heavy))
-                    Text("\(Music.noteName(c))–\(Music.noteName(c + 11))").font(Theme.mono(11)).foregroundStyle(Theme.groundSecondary)
+                    Text("\(Music.step(base)) to \(Music.step(base + 12))").font(Theme.body(14, .heavy))
+                    if base != 0 {
+                        let n = abs(base) / 12
+                        Text("\(n) octave\(n == 1 ? "" : "s") \(base > 0 ? "up" : "down")").font(Theme.mono(11)).foregroundStyle(Theme.groundSecondary)
+                    }
                 }
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
                 octaveButton(down: false, marked: above)
             }
-            PianoOctave(start: c, root: root, lit: lit, selected: selectedMidi, allowed: lowest...highest,
-                        degree: { Self.degrees[(($0 - root) % 12 + 12) % 12] },
-                        label: { m in selected != nil ? "Change note to \(Music.noteName(m))" : "Add \(Music.noteName(m))" }) { m in
-                tapKey(m - root)
-            }
-            .frame(height: 160)
+            StepKeyboard(base: base, lit: lit, selected: selected.flatMap { pattern.notes.indices.contains($0) ? pattern.notes[$0].offset : nil },
+                         label: { (selected != nil ? "Change note to " : "Add ") + Music.spokenStep($0) }, tap: tapKey)
+                .frame(height: 160)
         }
         .onChange(of: selected) { _, s in
-            // Show the octave of the note being changed.
-            if let s, pattern.notes.indices.contains(s), let o = pattern.notes[s].offset {
-                withAnimation(.snappy) { octave = Self.octave(of: root + o) }
+            // Show the keys around the note being changed.
+            if let s, pattern.notes.indices.contains(s), let o = pattern.notes[s].offset, !(base...base + 12).contains(o) {
+                withAnimation(.snappy) { base = min(24, Int((Double(o) / 12).rounded(.down)) * 12) }
             }
         }
     }
 
     /// A dot on the button says the pattern has notes that way.
     private func octaveButton(down: Bool, marked: Bool) -> some View {
-        let next = octave + (down ? -1 : 1)
-        let ok = down ? (next + 2) * 12 - 1 >= lowest : (next + 1) * 12 <= highest
-        return Button { withAnimation(.snappy) { octave = next } } label: {
+        let next = base + (down ? -12 : 12)
+        let ok = Self.offsets.contains(next) && Self.offsets.contains(next + 12)
+        return Button { withAnimation(.snappy) { base = next } } label: {
             HStack(spacing: 6) {
                 if down { Image(systemName: "chevron.left") }
                 Text(down ? "Lower" : "Higher")
@@ -400,91 +395,75 @@ struct PatternEditor: View {
         }
     }
 
-    /// "7 notes · 4 beats · R 3 5 8 5 3 R"
+    /// "7 notes · 4 beats · 1 3 5 8 5 3 1"
     static func summary(_ p: Pattern) -> String {
         let beats = p.notes.reduce(0) { $0 + $1.beats }
         let beatsText = beats == beats.rounded() ? "\(Int(beats))" : String(format: "%.1f", beats)
-        let degs = p.notes.prefix(12).map { n -> String in
-            guard let o = n.offset else { return "·" }
-            if o == 0 { return "R" }
-            if o == 12 { return "8" }
-            return Self.scaleDegree(o)
-        }.joined(separator: " ")
-        return "\(p.notes.count) notes · \(beatsText) beats · \(degs)"
-    }
-
-    private static func scaleDegree(_ o: Int) -> String {
-        let names = ["R", "♭2", "2", "♭3", "3", "4", "♭5", "5", "♭6", "6", "♭7", "7"]
-        let pc = ((o % 12) + 12) % 12
-        if o > 12, pc == 2 { return "9" }
-        return names[pc]
+        let steps = p.notes.prefix(12).map { $0.offset.map(Music.step) ?? "·" }.joined(separator: " ")
+        return "\(p.notes.count) notes · \(beatsText) beats · \(steps)"
     }
 }
 
-/// One octave of a piano, C to B. Keys in the pattern are bright clay, the one
-/// being changed is ringed, and the root's key carries a dot.
-struct PianoOctave: View {
-    var start: Int
-    var root: Int
+/// An octave of keys from the starting note to its octave, 1 to 8. The keys
+/// always stand like C to C, whatever key the pattern is in, so the same step
+/// is always in the same place. Keys in the pattern are bright clay and the
+/// one being changed is ringed.
+private struct StepKeyboard: View {
+    /// The first key, in half steps from the starting note.
+    var base: Int
     var lit: Set<Int>
     var selected: Int?
-    var allowed: ClosedRange<Int>
-    var degree: (Int) -> String
     var label: (Int) -> String
     var tap: (Int) -> Void
 
-    private static let whites = [0, 2, 4, 5, 7, 9, 11]
+    private static let whites = [0, 2, 4, 5, 7, 9, 11, 12]
     /// Black keys and the white key each sits after.
-    private static let blacks: [(pc: Int, after: Int)] = [(1, 0), (3, 1), (6, 3), (8, 4), (10, 5)]
+    private static let blacks: [(step: Int, after: Int)] = [(1, 0), (3, 1), (6, 3), (8, 4), (10, 5)]
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width / 7
+            let w = g.size.width / CGFloat(Self.whites.count)
             ZStack(alignment: .topLeading) {
                 HStack(spacing: 0) {
-                    ForEach(Self.whites, id: \.self) { pc in
-                        key(start + pc, black: false).frame(width: w, height: g.size.height)
+                    ForEach(Self.whites, id: \.self) { s in
+                        key(base + s, black: false).frame(width: w, height: g.size.height)
                     }
                 }
-                ForEach(Self.blacks, id: \.pc) { b in
-                    key(start + b.pc, black: true)
-                        .frame(width: w * 0.62, height: g.size.height * 0.6)
-                        .offset(x: w * CGFloat(b.after + 1) - w * 0.31)
+                ForEach(Self.blacks, id: \.step) { b in
+                    key(base + b.step, black: true)
+                        .frame(width: w * 0.66, height: g.size.height * 0.6)
+                        .offset(x: w * CGFloat(b.after + 1) - w * 0.33)
                 }
             }
         }
         .padding(6)
         .figure(radius: 16, incised: false)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Keyboard, \(Music.noteName(start)) to \(Music.noteName(start + 11))")
+        .accessibilityLabel("Keyboard, \(Music.spokenStep(base)) to \(Music.spokenStep(base + 12))")
     }
 
-    private func key(_ m: Int, black: Bool) -> some View {
-        let on = lit.contains(m), isSel = selected == m, ok = allowed.contains(m)
-        let isRoot = ((m - root) % 12 + 12) % 12 == 0
+    private func key(_ o: Int, black: Bool) -> some View {
+        let on = lit.contains(o), isSel = selected == o
         let fill: Color = on ? Theme.gold : black ? Theme.ink : Theme.text
         let ink: Color = on || !black ? Theme.ink : Theme.text
         let shape = RoundedRectangle(cornerRadius: black ? 6 : 8)
-        return Button { tap(m) } label: {
+        return Button { tap(o) } label: {
             shape.fill(fill)
                 .overlay(shape.strokeBorder(isSel ? Theme.coral : Theme.ink, lineWidth: isSel ? 3 : 1.5))
                 .overlay(alignment: .bottom) {
-                    VStack(spacing: 2) {
-                        if isRoot { Circle().fill(on ? Theme.ink : Theme.gold).frame(width: 7, height: 7) }
-                        if !black { Text(Music.noteName(m)).font(Theme.mono(11, .semibold)) }
-                        Text(degree(m)).font(Theme.mono(black ? 9 : 10)).opacity(0.75)
+                    VStack(spacing: 3) {
+                        // The starting note, and only that one, carries a dot.
+                        if o == 0 { Circle().fill(on ? Theme.ink : Theme.finishedRidge).frame(width: 7, height: 7) }
+                        Text(Music.step(o)).font(black ? Theme.mono(11, .semibold) : Theme.body(18, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
                     }
                     .foregroundStyle(ink)
                     .padding(.bottom, black ? 6 : 10)
                 }
                 .padding(.horizontal, black ? 0 : 2)
-                .opacity(ok ? 1 : 0.35)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!ok)
-        .accessibilityLabel(label(m))
+        .accessibilityLabel(label(o))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
-

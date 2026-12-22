@@ -12,7 +12,7 @@ nonisolated struct PatternGrid: Equatable, Sendable {
     var high: Int
     /// The beats across. An empty pattern gets four, so there is still a grid.
     var beats: Double
-    /// Room left of the lines for the note names.
+    /// Room left of the lines for the steps.
     var gutter: CGFloat
 
     /// The space kept clear at the top and on the right.
@@ -53,12 +53,10 @@ extension PatternGrid {
 
 /// The grid's lines and labels, incised in the glaze. Half steps are thin
 /// lines, the root's and each octave's stronger. Beats are thin lines, and
-/// each note starts on a dashed one. Note names run down the left: the root
-/// in bright clay, the notes the pattern uses in white.
+/// each note starts on a dashed one. Steps run down the left, counted
+/// from the starting note: 1 in bright clay, the ones the pattern uses in white.
 struct PatternGridLines: View {
     var grid: PatternGrid
-    /// The root as a MIDI note.
-    var root: Int
     /// The pitches the pattern uses, in half steps from the root.
     var used: Set<Int>
     /// The beat each note starts on.
@@ -101,21 +99,19 @@ struct PatternGridLines: View {
             // Where each note starts, over the beat lines.
             for s in starts where s > 0 && s < grid.beats { upright(s, Theme.border.opacity(0.8), dash: [3, 3]) }
 
-            // Note names: the root, then the pattern's notes, then the rest
-            // when the lines are far enough apart to take them.
+            // Steps: 1, then the pattern's notes, then the rest of the major
+            // scale where there is room.
             var taken: [CGFloat] = []
             func name(_ pitch: Int, _ color: Color) {
                 let y = grid.y(Double(pitch))
                 guard !taken.contains(where: { abs($0 - y) < 11 }) else { return }
                 taken.append(y)
-                ctx.draw(Text(Music.noteName(root + pitch)).font(font).foregroundStyle(color),
+                ctx.draw(Text(Music.step(pitch)).font(font).foregroundStyle(color),
                          at: CGPoint(x: p.minX - 6, y: y), anchor: .trailing)
             }
             name(0, Theme.gold)
             for pitch in used.sorted() where (grid.low...grid.high).contains(pitch) { name(pitch, Theme.text) }
-            if grid.row >= 15 {
-                for pitch in grid.low...grid.high { name(pitch, Theme.secondary.opacity(0.7)) }
-            }
+            for pitch in grid.low...grid.high where !Music.step(pitch).hasPrefix("♭") { name(pitch, Theme.secondary.opacity(0.7)) }
 
             // Each beat's number under the line it starts on, thinned out
             // when beats are narrow.

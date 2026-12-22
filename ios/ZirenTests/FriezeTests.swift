@@ -138,6 +138,13 @@ import Testing
         #expect(none.high - none.low == PatternGrid.leastSpan)
     }
 
+    @Test func stepsCountFromTheStartingNote() {
+        #expect([0, 3, 4, 7, 11, 12, 14, 15, 24, 36].map(Music.step) == ["1", "♭3", "3", "5", "7", "8", "9", "♭10", "15", "22"])
+        #expect([-1, -5, -12, -13, -24].map(Music.step) == ["7↓", "5↓", "1↓", "7↓↓", "1↓↓"])
+        #expect(Music.spokenStep(3) == "flat 3" && Music.spokenStep(-5) == "5, 1 octave below")
+        #expect(PatternEditor.summary(pattern([(0, 1), (7, 1), (12, 2)])) == "3 notes · 4 beats · 1 5 8")
+    }
+
     @Test func routineOneFigurePerStep() {
         let p = pattern([(0, 1)])
         let figures = Frieze.routine([(p, "scale"), (p, "siren"), (p, nil)])
