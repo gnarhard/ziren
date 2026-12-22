@@ -33,11 +33,18 @@ type Verifier interface {
 	Verify(ctx context.Context, token, nonce string) (auth.Identity, error)
 }
 
+// AppleGrants gets and revokes the Apple tokens behind Sign in with Apple.
+type AppleGrants interface {
+	Exchange(ctx context.Context, code string) (refreshToken string, err error)
+	Revoke(ctx context.Context, refreshToken string) error
+}
+
 // API is the app's HTTP API.
 type API struct {
 	Store  *store.Store
 	Apple  Verifier
-	Bucket *r2.Bucket // nil or unconfigured: blob endpoints answer 503
+	Grants AppleGrants // nil: deleting an account doesn't tell Apple
+	Bucket *r2.Bucket  // nil or unconfigured: blob endpoints answer 503
 	Seed   contract.Seed
 	Log    *slog.Logger
 	// DevLogin turns on POST /api/v1/auth/dev, which signs in a fixed test
@@ -164,8 +171,9 @@ func (a *API) startAccount(ctx context.Context, sub, email string) (string, erro
 
 func (a *API) signInApple(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		IdentityToken string `json:"identity_token"`
-		Nonce         string `json:"nonce"`
+		IdentityToken     string `json:"identity_token"`
+		Nonce             string `json:"nonce"`
+		AuthorizationCode string `json:"authorization_code"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -184,6 +192,7 @@ func (a *API) signInApple(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	a.keepAppleToken(r.Context(), user, in.AuthorizationCode)
 	a.issue(w, r, user)
 }
 

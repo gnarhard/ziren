@@ -30,7 +30,7 @@ a { color: inherit }
 <h2>With an account</h2>
 <p>If you sign in with Apple, we store what it takes to back up your warm-ups and keep your devices in step:</p>
 <ul>
-<li>The user ID Apple gives us for you. The app doesn't ask Apple for your name or email.</li>
+<li>The user ID Apple gives us for you. The app doesn't ask Apple for your name or email. We also keep a sign-in token from Apple, only to end Ziren's link with your Apple Account if you delete your account.</li>
 <li>The name you type in Settings, if you add one.</li>
 <li>Your packs, routines, exercises and settings, including your vocal range.</li>
 <li>Cues you record, and audio or video you add to an exercise.</li>
@@ -46,7 +46,7 @@ a { color: inherit }
 <h2>Where it is kept</h2>
 <p>Our server runs on Fly.io. Recordings and videos are kept in Cloudflare R2 storage. These companies store the data for us. The server also logs each request's path, time and result to keep the service running, and the internet address of anyone who types a wrong Claude connection code, to stop guessing.</p>
 <h2>Deleting your data</h2>
-<p>Packs, routines and exercises you delete in the app are erased from the server after 30 days. Recordings and videos stay in storage until you delete your account. To erase everything, open Settings and tap Delete account. Your account and synced warm-ups are erased at once, and your files are normally gone from storage within a day. The warm-ups on your phone stay until you delete the app.</p>
+<p>Packs, routines and exercises you delete in the app are erased from the server after 30 days. Recordings and videos stay in storage until you delete your account. To erase everything, open Settings and tap Delete account. Your account and synced warm-ups are erased at once, and your files are normally gone from storage within a day. We also tell Apple to remove Ziren from the apps you sign in to. The warm-ups on your phone stay until you delete the app.</p>
 <h2>Questions</h2>
 <p>{{template "contact" .}}</p>
 </html>{{end}}

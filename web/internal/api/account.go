@@ -10,9 +10,27 @@ import (
 	"github.com/gnarhard/ziren/web/internal/store"
 )
 
+// keepAppleToken trades the app's one-time code for the token that ends the
+// Sign in with Apple link later. A failure must not stop the sign-in.
+func (a *API) keepAppleToken(ctx context.Context, user, code string) {
+	if a.Grants == nil || code == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	token, err := a.Grants.Exchange(ctx, code)
+	if err == nil {
+		err = a.Store.SaveAppleToken(ctx, user, token)
+	}
+	if err != nil {
+		a.Log.Error("sign-in: no Apple token kept, so deleting this account won't tell Apple", "user", user, "err", err)
+	}
+}
+
 // deleteMe erases the singer. The database rows go at once; their files in R2
-// are listed for deletion in the same transaction, so a bucket that is down
-// can't stop an account from being deleted or leave files behind.
+// and their Apple token are listed in the same transaction, so a bucket or an
+// Apple that is down can't stop an account from being deleted or leave
+// anything behind.
 func (a *API) deleteMe(w http.ResponseWriter, r *http.Request) {
 	user := User(r.Context())
 	err := a.Store.DeleteUser(r.Context(), user, func(sha, contentType string) string {
@@ -27,8 +45,33 @@ func (a *API) deleteMe(w http.ResponseWriter, r *http.Request) {
 	go func(ctx context.Context) {
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 		defer cancel()
+		SweepApple(ctx, a.Store, a.Grants, a.Log)
 		SweepFiles(ctx, a.Store, a.Bucket, a.Log)
 	}(context.WithoutCancel(r.Context()))
+}
+
+// SweepApple revokes the Apple tokens of deleted accounts. Like SweepFiles, it
+// runs right after a deletion and again every day until Apple confirms.
+func SweepApple(ctx context.Context, s *store.Store, g AppleGrants, log *slog.Logger) {
+	if g == nil {
+		return
+	}
+	tokens, err := s.DoomedAppleTokens(ctx)
+	if err != nil {
+		log.Error("sweep: list Apple tokens", "err", err)
+		return
+	}
+	for _, t := range tokens {
+		if err := g.Revoke(ctx, t); err != nil {
+			log.Error("sweep: Apple did not revoke a deleted account's token; trying again tomorrow", "err", err)
+			continue
+		}
+		if err := s.ForgetDoomedAppleToken(ctx, t); err != nil {
+			log.Error("sweep: forget Apple token", "err", err)
+			return
+		}
+		log.Info("told Apple that an account was deleted")
+	}
 }
 
 // SweepFiles deletes the files of deleted accounts from R2. It runs right

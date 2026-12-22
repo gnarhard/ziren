@@ -150,7 +150,7 @@ An entry's `id` is the server's own, not the pack's record ID, since two singers
 
 ## Deleting the account
 
-`DELETE /api/v1/me` erases the singer: records, sign-ins on every device, Claude's connections, connect codes and files. It can't be undone, and signing in again makes a new singer with a new user ID.
+`DELETE /api/v1/me` erases the singer: records, sign-ins on every device, Claude's connections, connect codes and files. The server also revokes the singer's Apple token, using the `authorization_code` the app sent when they signed in; if Apple is down it tries again every day. It can't be undone, and signing in again makes a new singer with a new user ID.
 
 The phone keeps its warm-ups. After a 204 the app forgets its tokens, cursor, display name and list of uploaded files, takes its packs' `owner_id` off, and marks every record dirty, so signing in later backs the whole library up again. Other devices find out when their token is refused; they sign out and keep what they have.
 

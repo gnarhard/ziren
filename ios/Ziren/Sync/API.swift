@@ -44,8 +44,11 @@ final class API {
         return (raw, hashed)
     }
 
-    func signInWithApple(identityToken: String, nonce: String) async throws {
-        let t: Tokens = try await send("POST", "/api/v1/auth/apple", body: ["identity_token": identityToken, "nonce": nonce], auth: false)
+    func signInWithApple(identityToken: String, nonce: String, authorizationCode: String?) async throws {
+        var body = ["identity_token": identityToken, "nonce": nonce]
+        // Lets the server end the link with Apple if the account is deleted.
+        body["authorization_code"] = authorizationCode
+        let t: Tokens = try await send("POST", "/api/v1/auth/apple", body: body, auth: false)
         setTokens(t)
     }
 

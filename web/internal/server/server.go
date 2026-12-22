@@ -20,6 +20,7 @@ type Config struct {
 	BaseURL  string // public origin, such as https://ziren.gnarhard.com
 	Store    *store.Store
 	Apple    api.Verifier
+	Grants   api.AppleGrants // nil: deleting an account doesn't tell Apple
 	Bucket   *r2.Bucket
 	Seed     contract.Seed
 	Log      *slog.Logger
@@ -35,7 +36,7 @@ type Config struct {
 // New returns the whole HTTP handler.
 func New(c Config) http.Handler {
 	mux := http.NewServeMux()
-	(&api.API{Store: c.Store, Apple: c.Apple, Bucket: c.Bucket, Seed: c.Seed, Log: c.Log, DevLogin: c.DevLogin}).Routes(mux)
+	(&api.API{Store: c.Store, Apple: c.Apple, Grants: c.Grants, Bucket: c.Bucket, Seed: c.Seed, Log: c.Log, DevLogin: c.DevLogin}).Routes(mux)
 	oauth := mcpserver.NewOAuth(c.BaseURL, c.Store, c.Log)
 	if len(c.IPHeaders) > 0 {
 		oauth.IPHeaders = c.IPHeaders

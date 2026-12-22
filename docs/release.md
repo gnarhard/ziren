@@ -15,8 +15,9 @@ Done:
 
 To do, in this order:
 
-- [ ] Revoke the Apple token when an account is deleted. Apple asks this of apps with Sign in with Apple. It needs a Sign in with Apple key from the developer account.
-- [ ] Try build 14 from TestFlight on a phone, signed out and signed in.
+- [ ] Give the server the Sign in with Apple key and deploy it. The code that revokes the Apple token when an account is deleted is done.
+- [ ] Upload build 15, which sends the code the server needs, and attach it to version 1.0. Anyone signed in from an older build has to sign out and in once.
+- [ ] Try build 15 from TestFlight on a phone, signed out and signed in.
 - [ ] In App Store Connect, open version 1.0 and press Add for Review, then submit.
 
 ## Moderating Discover

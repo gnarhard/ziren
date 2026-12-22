@@ -24,6 +24,9 @@ func TestDeleteUser(t *testing.T) {
 	code, _, _ := s.NewConnectCode(ctx, a)
 	s.AddBlob(ctx, a, "sha-a", "audio/mp4", 1)
 	s.AddBlob(ctx, b, "sha-b", "audio/mp4", 1)
+	s.SaveAppleToken(ctx, a, "apple-old")
+	s.SaveAppleToken(ctx, a, "apple-a")
+	s.SaveAppleToken(ctx, b, "apple-b")
 
 	if err := s.DeleteUser(ctx, a, func(sha, _ string) string { return "a/" + sha }); err != nil {
 		t.Fatal(err)
@@ -36,7 +39,7 @@ func TestDeleteUser(t *testing.T) {
 	if _, err := s.TakeConnectCode(ctx, code); !errors.Is(err, ErrBadToken) {
 		t.Errorf("connect code still works: %v", err)
 	}
-	for _, table := range []string{"records", "tokens", "connect_codes", "blobs"} {
+	for _, table := range []string{"records", "tokens", "connect_codes", "blobs", "apple_tokens"} {
 		var n int
 		if err := s.db.QueryRow(`SELECT count(*) FROM `+table+` WHERE user_id = ?`, a).Scan(&n); err != nil || n != 0 {
 			t.Errorf("%s keeps %d rows (%v)", table, n, err)
@@ -45,6 +48,9 @@ func TestDeleteUser(t *testing.T) {
 	files, _ := s.DoomedFiles(ctx)
 	if len(files) != 1 || files[0].Key != "a/sha-a" {
 		t.Errorf("doomed files %v", files)
+	}
+	if doomed, err := s.DoomedAppleTokens(ctx); err != nil || len(doomed) != 1 || doomed[0] != "apple-a" {
+		t.Errorf("doomed Apple tokens %v (%v)", doomed, err)
 	}
 	if got, _ := s.Pull(ctx, b, 0); got.Changes.Len() == 0 {
 		t.Error("b lost their records")

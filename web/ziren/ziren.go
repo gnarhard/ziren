@@ -32,6 +32,11 @@ type Options struct {
 	// AppleAudiences are the bundle IDs Sign in with Apple tokens may be
 	// for. Empty means com.gnarhard.ziren.
 	AppleAudiences []string
+	// AppleTeamID, AppleKeyID and ApplePrivateKey (the text of the .p8 file)
+	// are a Sign in with Apple key for the first audience. With it, deleting
+	// an account also ends its link with Apple. Without it, only that step is
+	// skipped.
+	AppleTeamID, AppleKeyID, ApplePrivateKey string
 	// R2 holds recorded cues. Without credentials, uploads answer 503 and
 	// everything else works.
 	R2AccountID, R2Bucket, R2AccessKeyID, R2SecretAccessKey, R2Endpoint string
@@ -61,8 +66,8 @@ type Server struct {
 }
 
 // Open opens the database and starts the daily purge of records deleted
-// more than 30 days ago and of deleted accounts' files, and the alerts about
-// reported packs. Close stops them.
+// more than 30 days ago and of what deleted accounts leave behind (files, and
+// Apple tokens to revoke), and the alerts about reported packs. Close stops them.
 func Open(ctx context.Context, o Options) (*Server, error) {
 	if o.BaseURL == "" || o.DatabasePath == "" {
 		return nil, errors.New("ziren: BaseURL and DatabasePath are required")
@@ -102,10 +107,19 @@ func Open(ctx context.Context, o Options) (*Server, error) {
 	if len(audiences) == 0 {
 		audiences = []string{"com.gnarhard.ziren"}
 	}
+	var grants api.AppleGrants
+	if o.ApplePrivateKey == "" {
+		log.Warn("ziren: no Apple key, so deleting an account does not tell Apple")
+	} else if g, err := auth.NewAppleGrants(audiences[0], o.AppleTeamID, o.AppleKeyID, o.ApplePrivateKey); err != nil {
+		log.Error("ziren: the Apple key does not work, so deleting an account does not tell Apple", "err", err)
+	} else {
+		grants = g
+	}
 	h := server.New(server.Config{
 		BaseURL:      strings.TrimRight(o.BaseURL, "/"),
 		Store:        db,
 		Apple:        auth.NewApple(audiences...),
+		Grants:       grants,
 		Bucket:       bucket,
 		Seed:         seed,
 		Log:          log,
@@ -116,7 +130,7 @@ func Open(ctx context.Context, o Options) (*Server, error) {
 	pctx, stop := context.WithCancel(context.WithoutCancel(ctx))
 	s := &Server{handler: h, db: db, stop: stop, done: make(chan struct{})}
 	var jobs sync.WaitGroup
-	jobs.Go(func() { s.purge(pctx, bucket, log) })
+	jobs.Go(func() { s.purge(pctx, bucket, grants, log) })
 	if o.Alert != nil {
 		jobs.Go(func() {
 			server.SendAlerts(pctx, db, strings.TrimRight(o.BaseURL, "/"), o.Alert, log)
@@ -141,7 +155,7 @@ func (s *Server) Close() error {
 	return s.db.Close()
 }
 
-func (s *Server) purge(ctx context.Context, bucket *r2.Bucket, log *slog.Logger) {
+func (s *Server) purge(ctx context.Context, bucket *r2.Bucket, grants api.AppleGrants, log *slog.Logger) {
 	t := time.NewTicker(24 * time.Hour)
 	defer t.Stop()
 	for {
@@ -150,6 +164,7 @@ func (s *Server) purge(ctx context.Context, bucket *r2.Bucket, log *slog.Logger)
 		} else if n > 0 {
 			log.Info("ziren: purged deleted records", "count", n)
 		}
+		api.SweepApple(ctx, s.db, grants, log)
 		api.SweepFiles(ctx, s.db, bucket, log)
 		select {
 		case <-ctx.Done():

@@ -273,8 +273,9 @@ struct SettingsView: View {
                 signInError = "Apple didn't send a sign-in token. Try again."
                 return
             }
+            let code = cred.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
             do {
-                try await api.signInWithApple(identityToken: token, nonce: nonce.raw)
+                try await api.signInWithApple(identityToken: token, nonce: nonce.raw, authorizationCode: code)
                 signInError = nil
                 await sync.sync()
             } catch {

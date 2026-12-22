@@ -8,7 +8,7 @@ import (
 // DeleteUser erases a singer: their records, sign-ins (the app's and
 // Claude's), connect codes and file index all go with the users row. key says
 // where each of their files lives in R2; those are listed for DoomedFiles in
-// the same transaction.
+// the same transaction, and their Apple token for DoomedAppleTokens.
 func (s *Store) DeleteUser(ctx context.Context, user string, key func(sha, contentType string) string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -35,6 +35,9 @@ func (s *Store) DeleteUser(ctx context.Context, user string, key func(sha, conte
 		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO doomed_files VALUES (?, ?)`, k, s.Now().Unix()); err != nil {
 			return err
 		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO doomed_apple_tokens SELECT token, ? FROM apple_tokens WHERE user_id = ?`, s.Now().Unix(), user); err != nil {
+		return err
 	}
 	if err := keepSeq(ctx, tx); err != nil {
 		return err

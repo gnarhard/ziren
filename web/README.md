@@ -23,6 +23,7 @@ make web-test
 | `BASE_URL` | `http://localhost:$PORT` | Public origin; the OAuth issuer |
 | `DATABASE_PATH` | `ziren.db` | SQLite, WAL |
 | `APPLE_AUDIENCES` | `com.gnarhard.ziren` | Bundle IDs Sign in with Apple tokens may be for, comma-separated |
+| `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | | A Sign in with Apple key; the last is the text of its `.p8` file. Without it, deleting an account doesn't end its link with Apple |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | | Cloudflare R2 for recorded cues. Without them, `/api/v1/blobs` answers 503 and everything else works |
 | `R2_BUCKET` | `ziren-audio` | |
 | `SUPPORT_EMAIL` | | Contact shown on `/privacy` and `/support`. Without it they point to the App Store page |
@@ -42,7 +43,7 @@ The seed library is compiled in from `../contract/seed` (package `github.com/gna
 | `internal/store` | SQLite: records keyed `(user_id, type, id)`, the change sequence, tokens, connect codes, blob index |
 | `internal/api` | `/api/v1` handlers |
 | `internal/mcpserver` | OAuth (connect codes from the app instead of a password) and the MCP tools |
-| `internal/auth` | Sign in with Apple identity token checks |
+| `internal/auth` | Sign in with Apple: identity token checks, and revoking tokens when an account is deleted |
 | `internal/r2` | SigV4 presigned URLs, no SDK |
 | `internal/midi` | Standard MIDI File writer |
 | `internal/server` | Puts it all on one mux; the end-to-end tests live here |

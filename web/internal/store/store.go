@@ -78,6 +78,18 @@ CREATE TABLE IF NOT EXISTS doomed_files (
 	since INTEGER NOT NULL
 );
 
+-- Apple refresh tokens, kept only to revoke them when the singer deletes
+-- their account. They are useless without the server's Apple key. The doomed
+-- ones belong to deleted accounts and wait for Apple to confirm.
+CREATE TABLE IF NOT EXISTS apple_tokens (
+	user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+	token   TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS doomed_apple_tokens (
+	token TEXT PRIMARY KEY,
+	since INTEGER NOT NULL
+);
+
 -- Reports of shared packs, counted by reason. user_id is the pack's owner;
 -- who reported it is never stored.
 CREATE TABLE IF NOT EXISTS reports (
