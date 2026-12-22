@@ -41,7 +41,7 @@ nonisolated enum ExpansionError: Error, Equatable, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noKeys: "The ladder has no keys: check its start, end and direction."
+        case .noKeys: "The ladder has no keys: check its start, end, and direction."
         case .badStep: "The ladder step must be at least 1 semitone."
         case .badDirection(let d): "Ladder direction \(d) is not up, down or up and down."
         case .badTempo: "The tempo must be above 0."

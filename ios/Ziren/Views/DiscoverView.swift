@@ -41,7 +41,7 @@ struct DiscoverView: View {
                             .card(radius: 18, padding: 20)
                             .clayRow(top: 7, bottom: 7)
                     } else if packs.isEmpty, problem == nil {
-                        Text("No one has shared a pack yet. To share one of yours, open it in Packs, tap Edit and turn on Share in Discover.")
+                        Text("No one has shared a pack yet. To share one of yours, open it in Packs, tap Edit, and turn on Share in Discover.")
                             .font(Theme.body(15)).foregroundStyle(Theme.tertiary).multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
                             .card(radius: 18, padding: 20)

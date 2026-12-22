@@ -50,7 +50,7 @@ struct PacksView: View {
                     .clayRow(top: 8, bottom: 7)
                     if store.livePacks.isEmpty {
                         VStack(spacing: 14) {
-                            Text("Group your routines into packs, like a show, a tour or a teacher's set. Share a pack and other singers see it in Discover.")
+                            Text("Group your routines into packs, like a show, a tour, or a teacher's set. Share a pack and other singers see it in Discover.")
                                 .font(Theme.body(15)).foregroundStyle(Theme.tertiary).multilineTextAlignment(.center)
                             Button("New pack") { editing = PackDraft(pack: nil) }.buttonStyle(GoldButtonStyle())
                         }

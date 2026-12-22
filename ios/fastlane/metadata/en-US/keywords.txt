@@ -1,1 +1,1 @@
-vocal,singing,singer,voice,scales,lip trill,exercises,range,choir,practice,piano,coach,pitch,sing
+voice,training,range,finder,warmup,singer,scales,practice,routine,choir,piano,trainer,workout,sing

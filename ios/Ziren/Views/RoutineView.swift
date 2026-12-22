@@ -40,7 +40,7 @@ struct RoutineView: View {
             .listRowSeparator(.hidden)
             if let first = routine.steps.first.flatMap({ store.exercise($0.exerciseID) }), first.category == "grit" {
                 Section {
-                    Label("This starts with grit. Warm up gently first: grit is easier on your voice after hums, trills and slides.",
+                    Label("This starts with grit. Warm up gently first: grit is easier on your voice after hums, trills, and slides.",
                           systemImage: "exclamationmark.triangle.fill")
                         .font(Theme.body(14))
                         .foregroundStyle(Theme.coral)

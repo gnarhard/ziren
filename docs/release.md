@@ -12,12 +12,13 @@ Done:
 - [x] Discover has what App Review guideline 1.2 asks for: a word filter, Report pack, Block singer, and a contact on `/support`.
 - [x] Build 15 is on TestFlight and attached to version 1.0.
 - [x] Deleting an account also ends its link with Apple. Anyone signed in from a build before 15 has to sign out and in once.
-- [x] App Store Connect is filled in: listing, framed screenshots (6.9, 6.5 and 6.3 inch), privacy answers, age rating, content rights, review contact and notes. Free, in every country except mainland China, which wants two extra filings. Not offered on Mac or Vision Pro. The privacy answers are published.
+- [x] App Store Connect is filled in: listing, framed screenshots (6.9, 6.5 and 6.3 inch), privacy answers, age rating, content rights, review contact, and notes. Free, in every country except mainland China, which wants two extra filings. Not offered on Mac or Vision Pro. The privacy answers are published.
 
 To do, in this order:
 
 - [ ] Try build 15 from TestFlight on a phone, signed out and signed in.
 - [ ] In App Store Connect, open version 1.0 and press Add for Review, then submit.
+- [ ] Once Apple approves it: set `appStoreURL` in `web/internal/server/home.go`, deploy, and add `https://ziren.gnarhard.com/sitemap.xml` to Google Search Console and Bing Webmaster Tools.
 
 ## Moderating Discover
 
@@ -33,7 +34,7 @@ set -a; . ./.release-env; set +a
 PATH="/opt/homebrew/opt/ruby/bin:$PATH" bundle exec fastlane ios listing
 ```
 
-`.release-env` needs the team's API key: `APP_STORE_CONNECT_API_KEY_KEY_ID`, `_ISSUER_ID` and `_KEY_FILEPATH`. The review contact is set in App Store Connect and kept out of this public repo.
+`.release-env` needs the team's API key: `APP_STORE_CONNECT_API_KEY_KEY_ID`, `_ISSUER_ID`, and `_KEY_FILEPATH`. The review contact is set in App Store Connect and kept out of this public repo.
 
 ## Privacy answers
 
@@ -41,4 +42,4 @@ Match `ios/Ziren/Resources/PrivacyInfo.xcprivacy`: user ID, name, audio, photos 
 
 ## Age rating
 
-User-generated content: yes, because of Discover. Everything else: no or none. Social media is no because Discover has no likes, comments, follows or shares. Change it if that changes.
+User-generated content: yes, because of Discover. Everything else: no or none. Social media is no because Discover has no likes, comments, follows, or shares. Change it if that changes.
