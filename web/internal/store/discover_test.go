@@ -55,7 +55,7 @@ func TestDiscover(t *testing.T) {
 	if got[0].ID == got[1].ID {
 		t.Error("two singers' copies of a seed pack share a listing ID")
 	}
-	if len(got[1].Routines) != 3 || len(got[1].Exercises) != 14 {
+	if len(got[1].Routines) != 4 || len(got[1].Exercises) != 14 {
 		t.Errorf("%d routines, %d exercises", len(got[1].Routines), len(got[1].Exercises))
 	}
 	raw, _ := json.Marshal(got)

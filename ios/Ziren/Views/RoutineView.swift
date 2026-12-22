@@ -9,7 +9,7 @@ struct RoutineView: View {
     @State private var waveforms: [String: [Float]] = [:]
     @FocusState private var editingDescription: Bool
 
-    static let kindNames = ["quick": "Quick", "giggable": "Giggable", "full": "Full", "custom": "Custom"]
+    static let kindNames = ["quick": "Quick", "giggable": "Aggressive", "full": "Full", "custom": "Custom"]
 
     var body: some View {
         if let routine = store.routine(routineID) {
@@ -83,6 +83,8 @@ struct RoutineView: View {
             }
             .listRowSeparator(.hidden)
         }
+        // A grouped list leaves a wide gap above its first section.
+        .contentMargins(.top, 8, for: .scrollContent)
         .scrollDismissesKeyboard(.interactively)
         .scrollContentBackground(.hidden)
         .background(Theme.background)

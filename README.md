@@ -13,11 +13,12 @@ Claude can build routines too. Connect Ziren as a custom connector, ask for "a 7
 | `ios/` | SwiftUI app, widgets and App Intents. The Xcode project comes from `project.yml` via XcodeGen |
 | [`docs/spec.md`](docs/spec.md) | What we're building, and where it differs from the original spec |
 
-The starting library comes from *Vocal Warmups v12*. It has 14 exercises, arranged as three routines:
+The starting library comes from *Vocal Warmups v12*. It has 14 exercises, arranged as four routines:
 
 - **Quick** (5 min): hum, lip roll, gah, "yeah", ah ladder
-- **Giggable** (10 min): adds slides on "nay", runs and leaps
+- **Aggressive** (10 min): adds slides on "nay", runs and leaps
 - **Full** (20 min): all 14 exercises
+- **Tired voice** (5 min): gentle and mid-range, for the day after a long gig
 
 ## Get going
 

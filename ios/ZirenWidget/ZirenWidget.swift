@@ -14,7 +14,7 @@ nonisolated struct WarmupEntry: TimelineEntry {
 
 nonisolated struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> WarmupEntry {
-        WarmupEntry(date: .now, items: [.init(id: "", name: "Quick", minutes: 5), .init(id: "", name: "Giggable", minutes: 10),
+        WarmupEntry(date: .now, items: [.init(id: "", name: "Quick", minutes: 5), .init(id: "", name: "Aggressive", minutes: 10),
                                         .init(id: "", name: "Full", minutes: 21)])
     }
 

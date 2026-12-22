@@ -4,7 +4,7 @@ The original spec is the Claude Doc "Siren" (https://claude.ai/artifact/LvHNaEYJ
 
 ## Built
 
-- **Routines from the recording.** *Vocal Warmups v12* became 14 exercises and three routines: Quick (5 min), Giggable (10 min) and Full (20 min). They live in `contract/seed/library.json`, and every new singer starts with them. The catalog (`contract/seed/catalog.json`) has 12 templates and 5 instruments.
+- **Routines from the recording.** *Vocal Warmups v12* became 14 exercises and four routines: Quick (5 min), Aggressive (10 min), Full (20 min) and Tired voice (5 min). They sit in the pack "Grayson’s Warmups" and live in `contract/seed/library.json`, and every new singer starts with them. The catalog (`contract/seed/catalog.json`) has 12 templates and 5 instruments.
 - **Player.**
   - Each step plays a spoken cue, a short gap, then the exercise laddered through the singer's range, repeated as set, then the step's rest.
   - It keeps playing in the background, survives interruptions and route changes, and shows on the lock screen with remote controls.

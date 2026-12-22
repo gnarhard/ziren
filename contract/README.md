@@ -47,7 +47,7 @@ A routine's `description` is one or two plain sentences, at most 280 characters,
 
 `category` is one of `scale`, `arpeggio`, `lip_trill`, `siren`, `sustain`, `staccato`, `grit`, `other`.
 
-`kind` (routine) is one of `quick`, `giggable`, `full`, `custom`.
+`kind` (routine) is one of `quick`, `giggable`, `full`, `custom`. Singers see `giggable` as "Aggressive".
 
 ## Exercise parts
 

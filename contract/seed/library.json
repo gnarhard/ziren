@@ -22,7 +22,7 @@
       "id": "d2118722-4eaf-5328-8ae4-e584cc2d5c94",
       "updated_at": "2026-12-18T00:00:00.000Z",
       "deleted_at": null,
-      "name": "Vocal Warmups v12",
+      "name": "Grayson’s Warmups",
       "color": "#D9788C",
       "sort": 0
     }
@@ -72,7 +72,7 @@
       "updated_at": "2026-12-18T00:00:00.000Z",
       "deleted_at": null,
       "pack_id": "d2118722-4eaf-5328-8ae4-e584cc2d5c94",
-      "name": "Giggable",
+      "name": "Aggressive",
       "kind": "giggable",
       "target_minutes": 10,
       "widget_pinned": true,
@@ -197,6 +197,52 @@
           "exercise_id": "6a3c4246-1237-5bd5-80ca-570c0c5bf91e",
           "repeat_count": 1,
           "rest_seconds": 0
+        }
+      ]
+    },
+    {
+      "id": "29ee0ce1-aaf6-4c1c-97a4-ee5954d18b6e",
+      "updated_at": "2026-12-18T00:00:00.000Z",
+      "deleted_at": null,
+      "pack_id": "d2118722-4eaf-5328-8ae4-e584cc2d5c94",
+      "name": "Tired voice",
+      "description": "A gentle, mid-range warm-up for the day after a long gig. Hums, lip rolls and easy slides, no belting or high range.",
+      "kind": "quick",
+      "target_minutes": 5,
+      "widget_pinned": false,
+      "sort": 3,
+      "origin": "seed",
+      "steps": [
+        {
+          "exercise_id": "422090f1-0b55-5ae3-8720-84c342231b1e",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "d05db9f8-cdde-5362-a38c-24b7032dc7d2",
+          "repeat_count": 1,
+          "rest_seconds": 0,
+          "ladder_start": 46,
+          "ladder_end": 53
+        },
+        {
+          "exercise_id": "a1091963-756b-50e7-836c-4f30d6c474ff",
+          "repeat_count": 1,
+          "rest_seconds": 0
+        },
+        {
+          "exercise_id": "17e6cb32-3fde-5f98-9a52-b6dd7d680b31",
+          "repeat_count": 1,
+          "rest_seconds": 0,
+          "ladder_start": 46,
+          "ladder_end": 53
+        },
+        {
+          "exercise_id": "a22ff25f-246e-555a-bd8b-5fe069ab1c5d",
+          "repeat_count": 1,
+          "rest_seconds": 0,
+          "ladder_start": 50,
+          "ladder_end": 57
         }
       ]
     }

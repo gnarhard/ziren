@@ -77,7 +77,7 @@ struct ExpansionFixture: Decodable {
 
     @Test func libraryDecodesAndPlays() throws {
         let lib = try library()
-        #expect(lib.routines.count == 3)
+        #expect(lib.routines.count == 4)
         #expect(lib.exercises.count == 14)
         let byID = Dictionary(uniqueKeysWithValues: lib.exercises.map { ($0.id, $0) })
         for e in lib.exercises {
@@ -158,7 +158,7 @@ struct ExpansionFixture: Decodable {
 
     @Test func seedStartsClean() throws {
         let s = try store()
-        #expect(s.routines.count == 3)
+        #expect(s.routines.count == 4)
         #expect(s.dirtyChanges().isEmpty)
     }
 
@@ -219,10 +219,10 @@ struct ExpansionFixture: Decodable {
 
         s.detach(from: user)
         #expect(s.cursor == nil)
-        #expect(s.routines.count == 3 && s.routine(seeded.id)?.name == "Mine")
+        #expect(s.routines.count == 4 && s.routine(seeded.id)?.name == "Mine")
         #expect(s.packs[pack.id]?.isOwned(by: nil) == true)
         let c = s.dirtyChanges()
-        #expect(c.packs.count == 1 && c.routines.count == 3 && c.exercises.count == 14)
+        #expect(c.packs.count == 1 && c.routines.count == 4 && c.exercises.count == 14)
 
         // A new account pulls its seed first; the singer's edit must win.
         var seed = Changes()

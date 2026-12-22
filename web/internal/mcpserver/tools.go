@@ -796,9 +796,9 @@ func (s *Server) updateExercise(ctx context.Context, req *mcp.CallToolRequest, i
 }
 
 type routineIn struct {
-	Name          string   `json:"name,omitempty" jsonschema:"what the singer sees, such as Giggable (10 min)"`
+	Name          string   `json:"name,omitempty" jsonschema:"what the singer sees, such as Aggressive (10 min)"`
 	Description   *string  `json:"description,omitempty" jsonschema:"one or two plain sentences on what the routine is for, at most 280 characters; an empty string clears it"`
-	Kind          string   `json:"kind,omitempty" jsonschema:"quick, giggable, full or custom"`
+	Kind          string   `json:"kind,omitempty" jsonschema:"quick, giggable (shown as Aggressive), full or custom"`
 	PackID        string   `json:"pack_id,omitempty" jsonschema:"the pack it belongs to"`
 	TargetMinutes *float64 `json:"target_minutes,omitempty" jsonschema:"how long it should run"`
 	WidgetPinned  *bool    `json:"widget_pinned,omitempty" jsonschema:"offer it in the home screen widget"`

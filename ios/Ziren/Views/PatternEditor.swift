@@ -331,6 +331,8 @@ struct PatternEditor: View {
                 if marked {
                     Circle().fill(Theme.gold).frame(width: 9, height: 9)
                         .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 1.5))
+                        // Onto the capsule's rounded edge, not the empty corner.
+                        .offset(x: down ? 3 : -3, y: 3)
                 }
             }
         }

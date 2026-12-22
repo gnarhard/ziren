@@ -8,7 +8,7 @@ Done:
 - [x] Privacy manifest, microphone text, export compliance flag.
 - [x] Privacy and support pages, written but not deployed.
 - [x] Discover lists the packs singers share.
-- [x] Three 6.9-inch screenshots in `ios/AppStore/screenshots`.
+- [x] Five 6.9-inch screenshots in `ios/AppStore/screenshots`.
 
 To do, in this order:
 
@@ -32,7 +32,7 @@ To do, in this order:
 
 > Tap once and warm up. Ziren plays your vocal warm-up from start to finish: it says what to sing, plays the piano and moves up and down your range, so your hands stay on the wheel, the mic stand or your coffee.
 >
-> Start with three routines: 5, 10 or 20 minutes. Then make them yours. Set your range, build your own exercises, add a recording or video, and record your own cues.
+> Start with four routines, from 5 to 20 minutes, one of them for a tired voice. Then make them yours. Set your range, build your own exercises, add a recording or video, and record your own cues.
 >
 > Start from a widget, Siri or the Lock Screen. Once a routine is on your phone, it plays with no signal.
 >

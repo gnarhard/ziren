@@ -112,7 +112,7 @@ func TestAppFlow(t *testing.T) {
 	// A new singer starts with the seed library, identical to the app's copy.
 	var pull contract.PullResponse
 	h.do("GET", "/api/v1/sync", tk.AccessToken, nil, &pull)
-	if len(pull.Routines) != 3 || len(pull.Exercises) != 14 || len(pull.Packs) != 1 {
+	if len(pull.Routines) != 4 || len(pull.Exercises) != 14 || len(pull.Packs) != 1 {
 		t.Fatalf("seed: %d routines %d exercises %d packs", len(pull.Routines), len(pull.Exercises), len(pull.Packs))
 	}
 
@@ -275,7 +275,7 @@ func TestClaudeFlow(t *testing.T) {
 	}
 
 	text, isErr := h.tool(claude, "list_routines", map[string]any{})
-	if isErr || !strings.Contains(text, "Giggable") {
+	if isErr || !strings.Contains(text, "Aggressive") {
 		t.Fatalf("list_routines: %s", text)
 	}
 	text, _ = h.tool(claude, "get_vocal_range", map[string]any{})

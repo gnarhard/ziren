@@ -53,8 +53,8 @@ func TestOpenServesFromEmbeddedSeed(t *testing.T) {
 	}
 	json.NewDecoder(res.Body).Decode(&pull)
 	res.Body.Close()
-	if len(pull.Routines) != 3 {
-		t.Fatalf("a new singer should get the 3 seed routines, got %d", len(pull.Routines))
+	if len(pull.Routines) != 4 {
+		t.Fatalf("a new singer should get the 4 seed routines, got %d", len(pull.Routines))
 	}
 }
 
