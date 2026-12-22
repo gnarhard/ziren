@@ -74,7 +74,9 @@ a { color: inherit }
 func sitePage(name, supportEmail string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "public, max-age=3600")
+		// no-transform keeps Cloudflare from scrambling the support address,
+		// which only a script this page doesn't allow could undo.
+		w.Header().Set("Cache-Control", "public, max-age=3600, no-transform")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
 		sitePages.ExecuteTemplate(w, name, supportEmail)
 	}
