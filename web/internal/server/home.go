@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -190,10 +191,15 @@ func homeRoutes(mux *http.ServeMux, base string, seed contract.Seed) {
 			panic(fmt.Sprintf("home page demo: %v", err)) // a broken starter library; the tests catch it
 		}
 	}
+	script, err := assets.ReadFile("assets/home.js")
+	if err != nil {
+		panic(err) // embedded above
+	}
 	var page bytes.Buffer
-	err := homePage.ExecuteTemplate(&page, "home", map[string]any{
+	err = homePage.ExecuteTemplate(&page, "home", map[string]any{
 		"Base": base, "Summary": homeSummary, "Store": appStoreURL,
 		"Data": homeData(base), "Routines": routines, "Most": most, "Demo": demo, "FAQs": homeFAQs,
+		"Version": fmt.Sprintf("%x", sha256.Sum256(script))[:8], // so a phone never runs last hour's script
 	})
 	if err != nil {
 		panic(fmt.Sprintf("home page: %v", err)) // a broken template; the tests catch it

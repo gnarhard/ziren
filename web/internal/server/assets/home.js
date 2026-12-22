@@ -11,14 +11,19 @@ if (box && window.AudioContext) {
   const label = button.getAttribute("aria-label");
   let stop = null;
 
+  // On iPhone and iPad, Safari's speech cuts off the page's piano for good, and
+  // it can't be heard on silent. There the cue is only written.
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+  const speech = apple ? null : window.speechSynthesis;
+
   const say = (text) =>
     new Promise((done) => {
-      if (!window.speechSynthesis) return done();
+      if (!speech) return setTimeout(done, 1800); // time to read it
       const words = new SpeechSynthesisUtterance(text);
       words.lang = "en-US";
       words.onend = words.onerror = done;
       setTimeout(done, 4000); // a browser with no voice never answers
-      speechSynthesis.speak(words);
+      speech.speak(words);
     });
 
   const show = (key) => {
@@ -32,13 +37,15 @@ if (box && window.AudioContext) {
     const audio = new AudioContext();
     audio.resume();
     let over = false;
+    // A call or Siri can pause the sound: carry on after it.
+    audio.onstatechange = () => over || audio.state === "running" || audio.resume().catch(() => {});
     let timer, frame;
     stop = () => {
       over = true;
       stop = null;
       clearInterval(timer);
       cancelAnimationFrame(frame);
-      if (window.speechSynthesis) speechSynthesis.cancel();
+      if (speech) speech.cancel();
       audio.close();
       box.classList.remove("playing");
       button.setAttribute("aria-label", label);

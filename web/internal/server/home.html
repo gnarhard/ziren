@@ -203,6 +203,6 @@ p, li { text-wrap: pretty }
 {{if .Store}}<p><a class="pill" href="{{.Store}}">Get Ziren on the App Store</a></p>{{else}}<p>Ziren is coming soon to the App Store. It is free, with no ads.</p>{{end}}
 <nav><a href="/support">Support</a><a href="/privacy">Privacy policy</a></nav>
 </div></footer>
-<script src="/assets/home.js" defer></script>
+<script src="/assets/home.js?v={{.Version}}" defer></script>
 </html>{{end}}
 {{define "frieze"}}<svg viewBox="0 0 {{.Width}} 100" preserveAspectRatio="none" role="img" aria-label="{{.Label}}">{{range .Figures}}<polygon points="{{.}}"/>{{end}}</svg>{{end}}
