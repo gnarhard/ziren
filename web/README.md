@@ -33,6 +33,10 @@ make web-test
 
 The seed library is compiled in from `../contract/seed` (package `github.com/gnarhard/ziren/contract`), so the binary needs no files beside it.
 
+## Website
+
+`/` is Ziren's home page, next to `/support` and `/privacy`. It lives in `internal/server/home.html`, and `DESIGN.md` says how it should look. The routines, their drawings, and the exercise the hero plays all come from `contract/seed/library.json`. The questions are in `home.go`, once for the page and for search engines. `appStoreURL` there turns "Coming soon" into a link. `scripts/webfont.mjs` makes the web fonts from the app's fonts.
+
 ## Layout
 
 | Package | |

@@ -33,7 +33,7 @@ var preludeChords = map[string][]int{"root": {0}, "fifth": {0, 7}, "triad": {0, 
 // clickMIDI is the pitch the count-in clicks are written at in MIDI files.
 const clickMIDI = 76
 
-var ErrNoKeys = errors.New("the ladder has no keys: check start, end and direction")
+var ErrNoKeys = errors.New("the ladder has no keys: check start, end, and direction")
 
 // Keys lists the root of each key on a ladder, in play order.
 func (l Ladder) Keys() ([]int, error) {

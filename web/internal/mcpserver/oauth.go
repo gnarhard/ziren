@@ -253,7 +253,7 @@ button { margin-top: .75rem; padding: .6rem; min-height: 2.75rem; background: va
 <p>{{.Fatal}}</p>
 <p>Start again from the app that sent you here.</p>
 {{else}}<h1>Let {{if .Client}}“{{.Client}}”{{else}}this app{{end}} build your warm-ups?</h1>
-<p>It will be able to read, make, change and delete your routines and exercises in Ziren. You will go back to <strong>{{.Host}}</strong>.</p>
+<p>It will be able to read, make, change, and delete your routines and exercises in Ziren. You will go back to <strong>{{.Host}}</strong>.</p>
 <p class="muted">In the Ziren app, open Settings and tap Connect Claude to get a code.</p>
 <form method="post" action="/oauth/authorize">
 {{range $name, $value := .Params}}<input type="hidden" name="{{$name}}" value="{{$value}}">

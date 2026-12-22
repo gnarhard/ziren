@@ -44,10 +44,7 @@ func New(c Config) http.Handler {
 	oauth.Routes(mux)
 	mcp := (&mcpserver.Server{Store: c.Store, Seed: c.Seed, Log: c.Log}).Handler()
 	mux.Handle("/mcp", oauth.Protect(mcp))
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.Write([]byte("Ziren: vocal warm-ups. This is the app's server.\n"))
-	})
+	homeRoutes(mux, c.BaseURL, c.Seed)
 	mux.HandleFunc("GET /privacy", sitePage("privacy", c.SupportEmail))
 	mux.HandleFunc("GET /support", sitePage("support", c.SupportEmail))
 	mux.HandleFunc("GET /moderation", moderationForm(c.Store, c.Log))
