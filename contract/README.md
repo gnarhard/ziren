@@ -133,6 +133,12 @@ A routine step can override `tempo_bpm`, `ladder.start` and `ladder.end`; overri
 - The app pushes only records it marked dirty. Seeded records start clean, so reinstalling never overwrites server edits.
 - Pull, then push, then pull again if the push returned anything rejected.
 
+## Deleting the account
+
+`DELETE /api/v1/me` erases the singer: records, sign-ins on every device, Claude's connections, connect codes and files. It can't be undone, and signing in again makes a new singer with a new user ID.
+
+The phone keeps its warm-ups. After a 204 the app forgets its tokens, cursor, display name and list of uploaded files, takes its packs' `owner_id` off, and marks every record dirty, so signing in later backs the whole library up again. Other devices find out when their token is refused; they sign out and keep what they have.
+
 ## Audio
 
 Cue recordings and exercise audio are AAC in `.m4a`; exercise video is H.264 in `.mp4`. All are addressed by lowercase hex SHA-256. Audio uploads are at most 25 MB, video at most 200 MB. `POST /api/v1/blobs` returns a presigned PUT URL for Cloudflare R2 (or `exists: true` if the server already has it); `GET /api/v1/blobs/{sha256}` returns a presigned GET URL. A cue points at its audio with `audio_sha256`. Generated speech never leaves the phone.

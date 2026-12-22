@@ -69,6 +69,12 @@ CREATE TABLE IF NOT EXISTS blobs (
 	content_type TEXT NOT NULL,
 	created_at   INTEGER NOT NULL,
 	PRIMARY KEY (user_id, sha256)
+);
+
+-- Files in R2 whose singer deleted their account, until they are gone.
+CREATE TABLE IF NOT EXISTS doomed_files (
+	key   TEXT PRIMARY KEY,
+	since INTEGER NOT NULL
 );`
 
 // Store is the database.
@@ -206,9 +212,21 @@ func (s *Store) UserExists(ctx context.Context, id string) (bool, error) {
 // PurgeDeleted removes records deleted more than 30 days ago.
 func (s *Store) PurgeDeleted(ctx context.Context) (int64, error) {
 	cutoff := s.Now().Add(-30 * 24 * time.Hour).UTC().Format("2006-01-02T15:04:05.000Z")
-	res, err := s.db.ExecContext(ctx, `DELETE FROM records WHERE deleted_at IS NOT NULL AND deleted_at < ?`, cutoff)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
+	defer tx.Rollback()
+	if err := keepSeq(ctx, tx); err != nil {
+		return 0, err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM records WHERE deleted_at IS NOT NULL AND deleted_at < ?`, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	return n, tx.Commit()
 }

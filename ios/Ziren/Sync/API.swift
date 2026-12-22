@@ -104,6 +104,12 @@ final class API {
         try await send("PATCH", "/api/v1/me", body: ["display_name": name])
     }
 
+    /// Erases the singer on the server, then forgets the tokens, which no longer work.
+    func deleteAccount() async throws {
+        let _: Empty? = try await send("DELETE", "/api/v1/me")
+        setTokens(nil)
+    }
+
     struct ConnectCode: Decodable {
         var code: String
         var expiresAt: Date

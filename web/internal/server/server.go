@@ -27,6 +27,9 @@ type Config struct {
 	// IPHeaders name the headers that carry the visitor's address, first
 	// match wins. Empty means Fly-Client-IP.
 	IPHeaders []string
+	// SupportEmail is the contact on /privacy and /support. Empty points to
+	// the App Store page instead.
+	SupportEmail string
 }
 
 // New returns the whole HTTP handler.
@@ -44,6 +47,8 @@ func New(c Config) http.Handler {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Write([]byte("Ziren: vocal warm-ups. This is the app's server.\n"))
 	})
+	mux.HandleFunc("GET /privacy", sitePage("privacy", c.SupportEmail))
+	mux.HandleFunc("GET /support", sitePage("support", c.SupportEmail))
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		api.Error(w, http.StatusNotFound, "not_found", "There is nothing here.")
 	})

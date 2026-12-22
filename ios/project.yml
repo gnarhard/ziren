@@ -65,7 +65,7 @@ targets:
           - IBMPlexMono-SemiBold.ttf
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
-        NSMicrophoneUsageDescription: Ziren records your own spoken cues so you hear your voice before each exercise.
+        NSMicrophoneUsageDescription: Ziren listens while you sing to find your vocal range, and records your own spoken cues to play before exercises.
         ZirenServerURL: $(ZIREN_SERVER_URL)
         CFBundleURLTypes:
           - CFBundleURLName: com.gnarhard.ziren

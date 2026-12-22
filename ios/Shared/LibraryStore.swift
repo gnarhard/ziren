@@ -237,6 +237,23 @@ final class LibraryStore {
         persist()
     }
 
+    /// After the singer deleted their account: keep the warm-ups, forget the
+    /// server. Everything is dirty, so signing in again backs it all up.
+    func detach(from user: String?) {
+        cursor = nil
+        for (id, p) in packs where p.isOwned(by: user) {
+            packs[id]?.ownerID = nil
+            packs[id]?.ownerName = nil
+        }
+        // Stamps stay: a new account's seed is older than any edit made here.
+        dirty = Set(packs.keys.map { "pack:\($0)" } + routinesByID.keys.map { "routine:\($0)" }
+            + exercisesByID.keys.map { "exercise:\($0)" })
+        if settings.updatedAt != .distantPast {
+            dirty.insert("settings:\(settings.id)")
+        }
+        persist()
+    }
+
     /// After signing out, or into a different account: forget the cursor and
     /// start from the seed again.
     func reset() {

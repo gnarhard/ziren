@@ -203,6 +203,35 @@ struct ExpansionFixture: Decodable {
         #expect(s.dirtyChanges().routines.first?.name == "Two")
     }
 
+    @Test func deletingTheAccountKeepsTheLibrary() throws {
+        let s = try store()
+        let user = "11111111-1111-4111-8111-111111111111"
+        var pack = try #require(s.livePacks.first)
+        pack.ownerID = user
+        var pulled = Changes()
+        pulled.packs = [pack]
+        s.applyPulled(pulled, cursor: "9")
+        let seeded = try #require(s.routines.first)
+        var mine = seeded
+        mine.name = "Mine"
+        s.save(mine)
+        s.markPushed(s.dirtyChanges())
+
+        s.detach(from: user)
+        #expect(s.cursor == nil)
+        #expect(s.routines.count == 3 && s.routine(seeded.id)?.name == "Mine")
+        #expect(s.packs[pack.id]?.isOwned(by: nil) == true)
+        let c = s.dirtyChanges()
+        #expect(c.packs.count == 1 && c.routines.count == 3 && c.exercises.count == 14)
+
+        // A new account pulls its seed first; the singer's edit must win.
+        var seed = Changes()
+        seed.routines = [seeded]
+        s.applyPulled(seed, cursor: "20")
+        #expect(s.routine(seeded.id)?.name == "Mine")
+        #expect(s.dirtyChanges().routines.contains { $0.name == "Mine" })
+    }
+
     @Test func deleteIsATombstone() throws {
         let s = try store()
         let r = try #require(s.routines.first)

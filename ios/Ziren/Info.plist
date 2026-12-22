@@ -39,7 +39,7 @@
 		<true/>
 	</dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Ziren records your own spoken cues so you hear your voice before each exercise.</string>
+	<string>Ziren listens while you sing to find your vocal range, and records your own spoken cues to play before exercises.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>CormorantGaramond-SemiBold.ttf</string>

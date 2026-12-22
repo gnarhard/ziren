@@ -25,6 +25,7 @@ make web-test
 | `APPLE_AUDIENCES` | `com.gnarhard.ziren` | Bundle IDs Sign in with Apple tokens may be for, comma-separated |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | | Cloudflare R2 for recorded cues. Without them, `/api/v1/blobs` answers 503 and everything else works |
 | `R2_BUCKET` | `ziren-audio` | |
+| `SUPPORT_EMAIL` | | Contact shown on `/privacy` and `/support`. Without it they point to the App Store page |
 | `R2_ENDPOINT` | | Override for tests or another S3-compatible store |
 
 The seed library is compiled in from `../contract/seed` (package `github.com/gnarhard/ziren/contract`), so the binary needs no files beside it.
@@ -33,7 +34,7 @@ The seed library is compiled in from `../contract/seed` (package `github.com/gna
 
 | Package | |
 |---|---|
-| `ziren` | The public API: `Open(ctx, Options)`, `Handler()`, `Close()`. Runs the daily purge of records deleted 30+ days ago |
+| `ziren` | The public API: `Open(ctx, Options)`, `Handler()`, `Close()`. Runs the daily purge of records deleted 30+ days ago and of deleted accounts' files |
 | `cmd/ziren` | Config from the environment, for development |
 | `internal/contract` | Record types, validation, pattern expansion, duration estimates, seed loading. Tested against `../contract/fixtures` |
 | `internal/store` | SQLite: records keyed `(user_id, type, id)`, the change sequence, tokens, connect codes, blob index |

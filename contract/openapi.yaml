@@ -136,6 +136,16 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
 
+    delete:
+      summary: Delete the singer's account for good.
+      description: |
+        Erases their records, sign-ins (every device's and Claude's), connect
+        codes and files. It can't be undone. Signing in with Apple again makes
+        a new singer with a new user ID.
+      responses:
+        "204": { description: Deleted. Every token the singer had stops working. }
+        "401": { $ref: "#/components/responses/Error" }
+
   /api/v1/sync:
     get:
       summary: Records changed after the cursor, deletes included, oldest first.

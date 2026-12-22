@@ -59,6 +59,7 @@ func (a *API) Routes(mux *http.ServeMux) {
 	mux.Handle("DELETE /api/v1/connections", a.signedIn(a.disconnect))
 	mux.Handle("GET /api/v1/me", a.signedIn(a.me))
 	mux.Handle("PATCH /api/v1/me", a.signedIn(a.updateMe))
+	mux.Handle("DELETE /api/v1/me", a.signedIn(a.deleteMe))
 	mux.Handle("GET /api/v1/sync", a.signedIn(a.pull))
 	mux.Handle("POST /api/v1/sync", a.signedIn(a.push))
 	mux.Handle("POST /api/v1/blobs", a.signedIn(a.newBlob))

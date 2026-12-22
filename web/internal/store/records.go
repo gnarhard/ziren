@@ -219,9 +219,22 @@ func (s *Store) stampedPack(ctx context.Context, tx *sql.Tx, user string, body [
 }
 
 func lastSeq(ctx context.Context, tx *sql.Tx) (int64, error) {
-	var n sql.NullInt64
-	err := tx.QueryRowContext(ctx, `SELECT max(seq) FROM records`).Scan(&n)
-	return n.Int64, err
+	var n int64
+	err := tx.QueryRowContext(ctx, `SELECT max(coalesce((SELECT max(seq) FROM records), 0),
+		coalesce((SELECT value FROM meta WHERE name = 'seq'), 0))`).Scan(&n)
+	return n, err
+}
+
+// keepSeq saves the change sequence before rows are erased. Without it the
+// numbers of erased rows would be used again, and a phone whose cursor is
+// already past them would never pull those changes.
+func keepSeq(ctx context.Context, tx *sql.Tx) error {
+	n, err := lastSeq(ctx, tx)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO meta VALUES ('seq', ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value`, n)
+	return err
 }
 
 func write(ctx context.Context, tx *sql.Tx, user string, it item, seq int64) error {

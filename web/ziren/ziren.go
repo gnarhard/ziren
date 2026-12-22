@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gnarhard/ziren/contract"
+	"github.com/gnarhard/ziren/web/internal/api"
 	"github.com/gnarhard/ziren/web/internal/auth"
 	seedfiles "github.com/gnarhard/ziren/web/internal/contract"
 	"github.com/gnarhard/ziren/web/internal/r2"
@@ -36,6 +37,9 @@ type Options struct {
 	// IPHeaders name the headers that carry the visitor's address, set by
 	// the proxies in front, first match wins. Empty means Fly-Client-IP.
 	IPHeaders []string
+	// SupportEmail is the contact address on /privacy and /support, the pages
+	// the App Store listing links to. Empty points to the App Store page.
+	SupportEmail string
 	// DevLogin adds POST /api/v1/auth/dev, which signs anyone in as a test
 	// singer. Never in production.
 	DevLogin bool
@@ -51,7 +55,7 @@ type Server struct {
 }
 
 // Open opens the database and starts the daily purge of records deleted
-// more than 30 days ago. Close stops both.
+// more than 30 days ago and of deleted accounts' files. Close stops both.
 func Open(ctx context.Context, o Options) (*Server, error) {
 	if o.BaseURL == "" || o.DatabasePath == "" {
 		return nil, errors.New("ziren: BaseURL and DatabasePath are required")
@@ -89,18 +93,19 @@ func Open(ctx context.Context, o Options) (*Server, error) {
 		audiences = []string{"com.gnarhard.ziren"}
 	}
 	h := server.New(server.Config{
-		BaseURL:   strings.TrimRight(o.BaseURL, "/"),
-		Store:     db,
-		Apple:     auth.NewApple(audiences...),
-		Bucket:    bucket,
-		Seed:      seed,
-		Log:       log,
-		DevLogin:  o.DevLogin,
-		IPHeaders: o.IPHeaders,
+		BaseURL:      strings.TrimRight(o.BaseURL, "/"),
+		Store:        db,
+		Apple:        auth.NewApple(audiences...),
+		Bucket:       bucket,
+		Seed:         seed,
+		Log:          log,
+		DevLogin:     o.DevLogin,
+		IPHeaders:    o.IPHeaders,
+		SupportEmail: o.SupportEmail,
 	})
 	pctx, stop := context.WithCancel(context.WithoutCancel(ctx))
 	s := &Server{handler: h, db: db, stop: stop, done: make(chan struct{})}
-	go s.purge(pctx, log)
+	go s.purge(pctx, bucket, log)
 	return s, nil
 }
 
@@ -116,7 +121,7 @@ func (s *Server) Close() error {
 	return s.db.Close()
 }
 
-func (s *Server) purge(ctx context.Context, log *slog.Logger) {
+func (s *Server) purge(ctx context.Context, bucket *r2.Bucket, log *slog.Logger) {
 	defer close(s.done)
 	t := time.NewTicker(24 * time.Hour)
 	defer t.Stop()
@@ -126,6 +131,7 @@ func (s *Server) purge(ctx context.Context, log *slog.Logger) {
 		} else if n > 0 {
 			log.Info("ziren: purged deleted records", "count", n)
 		}
+		api.SweepFiles(ctx, s.db, bucket, log)
 		select {
 		case <-ctx.Done():
 			return

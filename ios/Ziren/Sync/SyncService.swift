@@ -56,6 +56,26 @@ final class SyncService {
         }
     }
 
+    /// Erases the singer's account on the server. The warm-ups stay on this
+    /// phone, ready to back up again if they ever sign in again.
+    func deleteAccount() async throws {
+        pending?.cancel()
+        // Let a running sync finish, then hold the next one off, so neither
+        // writes the old account's cursor back.
+        while isSyncing { try await Task.sleep(for: .milliseconds(100)) }
+        isSyncing = true
+        defer { isSyncing = false }
+        let user = userID
+        try await api.deleteAccount()
+        store.detach(from: user)
+        displayName = nil
+        lastSynced = nil
+        lastError = nil
+        for key in [Self.userKey, Self.uploadedKey, Self.nameKey, Self.namePendingKey] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+    }
+
     /// Sync a couple of seconds from now, so a burst of edits goes up once.
     func soon() {
         pending?.cancel()
@@ -135,6 +155,7 @@ final class SyncService {
     /// at them. Every exercise is checked, not just changed ones, so a file
     /// whose upload failed is tried again on the next sync.
     private func uploadBlobs(media: Bool) async {
+        let user = api.tokens?.userID
         var uploaded = Set(UserDefaults.standard.stringArray(forKey: Self.uploadedKey) ?? [])
         var files: [(sha: String, file: URL, type: String)] = []
         for e in store.exercises {
@@ -149,6 +170,8 @@ final class SyncService {
                 print("sync: upload failed: \(error)")
             }
         }
+        // The account may have been deleted or changed while files went up.
+        guard api.tokens?.userID == user else { return }
         UserDefaults.standard.set(Array(uploaded), forKey: Self.uploadedKey)
     }
 

@@ -9,16 +9,20 @@ struct SettingsView: View {
     @State private var name = ""
     @FocusState private var nameFocused: Bool
     @State private var signInError: String?
+    @State private var askingDeleteAccount = false
+    @State private var deletingAccount = false
+    @State private var deleteError: String?
     @State private var tone = TonePlayer()
     #if DEBUG
     @AppStorage("serverURL") private var serverURL = ""
     @State private var openSounds = UserDefaults.standard.bool(forKey: "ZirenOpenSounds")
-    /// -ZirenOpenSettings voice|connect|credits, for screenshots.
+    /// -ZirenOpenSettings voice|connect|credits|account, for screenshots.
     @State private var openScreen = UserDefaults.standard.string(forKey: "ZirenOpenSettings")
     #endif
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { scroll in
             Form {
                 Section {
                     RangeNoteRow(title: "Lowest note", end: .low, midi: setting(\.vocalLow),
@@ -91,6 +95,8 @@ struct SettingsView: View {
                             .opacity(sync.isSyncing ? 0.45 : 1)
                         Button(role: .destructive) { Task { await api.signOut() } } label: { rowAction("Sign out", Theme.coral) }
                             .buttonStyle(.plain)
+                            .disabled(deletingAccount)
+                        deleteAccountRow.id("account")
                     } else {
                         SignInWithAppleButton(.signIn) { req in
                             nonce = API.makeNonce()
@@ -138,6 +144,16 @@ struct SettingsView: View {
             .figureList()
             .scrollDismissesKeyboard(.interactively)
             .font(Theme.body(16))
+            #if DEBUG
+            .task {
+                guard openScreen == "account" else { return }
+                openScreen = nil
+                askingDeleteAccount = true
+                try? await Task.sleep(for: .seconds(2)) // past the dev sign-in
+                scroll.scrollTo("account", anchor: .center)
+            }
+            #endif
+            }
             .safeAreaInset(edge: .top, spacing: 0) {
                 Text("Settings").font(Theme.title(34)).foregroundStyle(Theme.onGround).accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -147,7 +163,7 @@ struct SettingsView: View {
             .toolbar(.hidden, for: .navigationBar)
             #if DEBUG
             .navigationDestination(isPresented: $openSounds) { SoundsView() }
-            .navigationDestination(isPresented: Binding(get: { openScreen != nil }, set: { if !$0 { openScreen = nil } })) {
+            .navigationDestination(isPresented: Binding(get: { openScreen != nil && openScreen != "account" }, set: { if !$0 { openScreen = nil } })) {
                 switch openScreen {
                 case "voice": VoicePickerView()
                 case "connect": ConnectClaudeView()
@@ -159,6 +175,36 @@ struct SettingsView: View {
         .onAppear { name = sync.displayName ?? "" }
         .onChange(of: sync.displayName) { _, n in if !nameFocused { name = n ?? "" } }
         .onDisappear { tone.stop() }
+    }
+
+    /// Deleting the account asks in the row itself. The warm-ups on the phone stay.
+    @ViewBuilder private var deleteAccountRow: some View {
+        if askingDeleteAccount {
+            DeleteQuestion(question: "Delete account?", detail: "Erases it from the server for good. Warm-ups on this phone stay.",
+                           cancel: { askingDeleteAccount = false; deleteError = nil }, delete: deleteAccount)
+                .disabled(deletingAccount)
+                .opacity(deletingAccount ? 0.45 : 1)
+                .padding(.vertical, 4)
+        } else {
+            Button(role: .destructive) { askingDeleteAccount = true } label: { rowAction("Delete account", Theme.coral) }
+                .buttonStyle(.plain)
+        }
+        if let deleteError { problem(deleteError) }
+    }
+
+    private func deleteAccount() {
+        guard !deletingAccount else { return }
+        deletingAccount = true
+        deleteError = nil
+        Task {
+            do {
+                try await sync.deleteAccount()
+                askingDeleteAccount = false
+            } catch {
+                deleteError = "Your account wasn't deleted. \(error.localizedDescription)"
+            }
+            deletingAccount = false
+        }
     }
 
     /// The speech rate as a multiple of the normal rate (0.5): 0.6× to 1.3×.

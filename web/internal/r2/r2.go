@@ -144,6 +144,33 @@ func (b *Bucket) Exists(ctx context.Context, key string) (bool, error) {
 	return false, fmt.Errorf("R2 answered %d", resp.StatusCode)
 }
 
+// Delete removes an object, with a presigned DELETE. An object that isn't
+// there is fine.
+func (b *Bucket) Delete(ctx context.Context, key string) error {
+	u, err := b.Presign(http.MethodDelete, key, time.Minute, "", 0)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u, nil)
+	if err != nil {
+		return err
+	}
+	c := b.Client
+	if c == nil {
+		c = &http.Client{Timeout: 10 * time.Second}
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusOK, http.StatusNoContent, http.StatusNotFound:
+		return nil
+	}
+	return fmt.Errorf("R2 answered %d", resp.StatusCode)
+}
+
 func mac(key []byte, data string) []byte {
 	h := hmac.New(sha256.New, key)
 	h.Write([]byte(data))
