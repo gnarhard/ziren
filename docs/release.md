@@ -8,7 +8,7 @@ Done:
 - [x] Privacy manifest, microphone text, export compliance flag.
 - [x] Privacy and support pages, written but not deployed.
 - [x] Discover lists the packs singers share.
-- [x] Five 6.9-inch screenshots in `ios/AppStore/screenshots`.
+- [x] Four 6.9-inch screenshots in `ios/AppStore/screenshots`.
 
 To do, in this order:
 

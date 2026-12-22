@@ -135,7 +135,7 @@ struct PlayerView: View {
                     }
                 }
                 if player.isHolding { holdBar } else { transport }
-                Button("Stop warm-up", role: .destructive) {
+                Button("Stop routine", role: .destructive) {
                     player.stop()
                     dismiss()
                 }

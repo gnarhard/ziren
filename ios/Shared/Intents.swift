@@ -87,7 +87,7 @@ struct StartRoutineIntent: AudioPlaybackIntent {
 
 /// Stops whatever is playing.
 struct StopWarmupIntent: AudioPlaybackIntent {
-    static let title: LocalizedStringResource = "Stop Warm-up"
+    static let title: LocalizedStringResource = "Stop Routine"
 
     init() {}
 
