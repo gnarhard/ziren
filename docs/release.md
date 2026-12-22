@@ -10,13 +10,12 @@ Done:
 - [x] The server is deployed: account deletion, Discover, and emails about reported packs.
 - [x] Discover lists the packs singers share.
 - [x] Discover has what App Review guideline 1.2 asks for: a word filter, Report pack, Block singer, and a contact on `/support`.
-- [x] Build 14 is uploaded to TestFlight.
+- [x] Build 15 is on TestFlight and attached to version 1.0.
+- [x] Deleting an account also ends its link with Apple. Anyone signed in from a build before 15 has to sign out and in once.
 - [x] App Store Connect is filled in: listing, framed screenshots (6.9, 6.5 and 6.3 inch), privacy answers, age rating, content rights, review contact and notes. Free, in every country except mainland China, which wants two extra filings. Not offered on Mac or Vision Pro. The privacy answers are published.
 
 To do, in this order:
 
-- [ ] Give the server the Sign in with Apple key and deploy it. The code that revokes the Apple token when an account is deleted is done.
-- [ ] Upload build 15, which sends the code the server needs, and attach it to version 1.0. Anyone signed in from an older build has to sign out and in once.
 - [ ] Try build 15 from TestFlight on a phone, signed out and signed in.
 - [ ] In App Store Connect, open version 1.0 and press Add for Review, then submit.
 
