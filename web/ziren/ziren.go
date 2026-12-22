@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gnarhard/ziren/contract"
@@ -40,10 +41,11 @@ type Options struct {
 	// SupportEmail is the contact address on /privacy and /support, the pages
 	// the App Store listing links to. Empty points to the App Store page.
 	SupportEmail string
-	// ModerationKey is the password for /moderation, where reported packs are
-	// kept or taken out of Discover. At least 20 characters; empty turns the
-	// page off.
-	ModerationKey string
+	// Alert sends the owner a plain-text message when shared packs are
+	// reported. It has links that act on the packs, so send it only to the
+	// owner and don't log it. If it fails, it is called again later. Nil
+	// means nobody hears about reports.
+	Alert func(ctx context.Context, subject, text string) error
 	// DevLogin adds POST /api/v1/auth/dev, which signs anyone in as a test
 	// singer. Never in production.
 	DevLogin bool
@@ -59,13 +61,11 @@ type Server struct {
 }
 
 // Open opens the database and starts the daily purge of records deleted
-// more than 30 days ago and of deleted accounts' files. Close stops both.
+// more than 30 days ago and of deleted accounts' files, and the alerts about
+// reported packs. Close stops them.
 func Open(ctx context.Context, o Options) (*Server, error) {
 	if o.BaseURL == "" || o.DatabasePath == "" {
 		return nil, errors.New("ziren: BaseURL and DatabasePath are required")
-	}
-	if k := o.ModerationKey; k != "" && len(k) < 20 {
-		return nil, errors.New("ziren: ModerationKey must be at least 20 characters")
 	}
 	log := o.Log
 	if log == nil {
@@ -92,8 +92,8 @@ func Open(ctx context.Context, o Options) (*Server, error) {
 	if !bucket.Configured() {
 		log.Warn("ziren: R2 is not set up, so recorded cues will not sync")
 	}
-	if o.ModerationKey == "" {
-		log.Warn("ziren: no moderation key, so nobody can act on reported packs")
+	if o.Alert == nil {
+		log.Warn("ziren: no Alert, so nobody hears about reported packs")
 	}
 	if o.DevLogin {
 		log.Warn("ziren: dev login is on, so anyone can sign in as the test singer")
@@ -103,20 +103,29 @@ func Open(ctx context.Context, o Options) (*Server, error) {
 		audiences = []string{"com.gnarhard.ziren"}
 	}
 	h := server.New(server.Config{
-		BaseURL:       strings.TrimRight(o.BaseURL, "/"),
-		Store:         db,
-		Apple:         auth.NewApple(audiences...),
-		Bucket:        bucket,
-		Seed:          seed,
-		Log:           log,
-		DevLogin:      o.DevLogin,
-		IPHeaders:     o.IPHeaders,
-		SupportEmail:  o.SupportEmail,
-		ModerationKey: o.ModerationKey,
+		BaseURL:      strings.TrimRight(o.BaseURL, "/"),
+		Store:        db,
+		Apple:        auth.NewApple(audiences...),
+		Bucket:       bucket,
+		Seed:         seed,
+		Log:          log,
+		DevLogin:     o.DevLogin,
+		IPHeaders:    o.IPHeaders,
+		SupportEmail: o.SupportEmail,
 	})
 	pctx, stop := context.WithCancel(context.WithoutCancel(ctx))
 	s := &Server{handler: h, db: db, stop: stop, done: make(chan struct{})}
-	go s.purge(pctx, bucket, log)
+	var jobs sync.WaitGroup
+	jobs.Go(func() { s.purge(pctx, bucket, log) })
+	if o.Alert != nil {
+		jobs.Go(func() {
+			server.SendAlerts(pctx, db, strings.TrimRight(o.BaseURL, "/"), o.Alert, log)
+		})
+	}
+	go func() {
+		jobs.Wait()
+		close(s.done)
+	}()
 	return s, nil
 }
 
@@ -124,8 +133,8 @@ func Open(ctx context.Context, o Options) (*Server, error) {
 // hostname: the OAuth metadata lives under /.well-known.
 func (s *Server) Handler() http.Handler { return s.handler }
 
-// Close stops the purge and closes the database. Shut the HTTP server down
-// first.
+// Close stops the background work and closes the database. Shut the HTTP
+// server down first.
 func (s *Server) Close() error {
 	s.stop()
 	<-s.done
@@ -133,7 +142,6 @@ func (s *Server) Close() error {
 }
 
 func (s *Server) purge(ctx context.Context, bucket *r2.Bucket, log *slog.Logger) {
-	defer close(s.done)
 	t := time.NewTicker(24 * time.Hour)
 	defer t.Stop()
 	for {

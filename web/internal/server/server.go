@@ -30,8 +30,6 @@ type Config struct {
 	// SupportEmail is the contact on /privacy and /support. Empty points to
 	// the App Store page instead.
 	SupportEmail string
-	// ModerationKey is the password for /moderation. Empty turns the page off.
-	ModerationKey string
 }
 
 // New returns the whole HTTP handler.
@@ -51,9 +49,8 @@ func New(c Config) http.Handler {
 	})
 	mux.HandleFunc("GET /privacy", sitePage("privacy", c.SupportEmail))
 	mux.HandleFunc("GET /support", sitePage("support", c.SupportEmail))
-	if c.ModerationKey != "" {
-		mux.Handle("/moderation", moderation(c.Store, c.ModerationKey, c.Log))
-	}
+	mux.HandleFunc("GET /moderation", moderationForm(c.Store, c.Log))
+	mux.HandleFunc("POST /moderation", moderate(c.Store, c.Log))
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		api.Error(w, http.StatusNotFound, "not_found", "There is nothing here.")
 	})

@@ -2,7 +2,10 @@ package store
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -51,71 +54,142 @@ type ReportCount struct {
 	Last   time.Time
 }
 
-// Moderated is a pack that was reported or taken down or, when PackID is "",
-// a singer whose packs are all kept out of Discover.
+// Moderated is a reported pack as the moderator sees it.
 type Moderated struct {
 	UserID, PackID string
-	Pack           contract.DiscoverPack // as Discover shows it, with only the owner's name for a singer
-	Shared, Hidden bool
+	Pack           contract.DiscoverPack // no name once the pack is deleted
+	Shared         bool
+	Hidden         bool // this pack was taken down
+	SingerHidden   bool // everything by its singer was
 	Reports        []ReportCount
 }
 
-// Moderation lists what a moderator can act on, latest report first. It reads
-// across singers, so only the moderation page may call it.
-func (s *Store) Moderation(ctx context.Context) ([]Moderated, error) {
+// Moderated reads one pack for the moderator, shared or not. ErrNotFound
+// means its singer deleted their account.
+func (s *Store) Moderated(ctx context.Context, user, pack string) (Moderated, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Moderated{}, err
+	}
+	defer tx.Rollback()
+	return moderated(ctx, tx, user, pack)
+}
+
+func moderated(ctx context.Context, tx *sql.Tx, user, pack string) (Moderated, error) {
+	m := Moderated{UserID: user, PackID: pack}
+	var name sql.NullString
+	var body []byte
+	err := tx.QueryRowContext(ctx, `SELECT u.display_name, p.body,
+			EXISTS (SELECT 1 FROM hidden h WHERE h.user_id = u.id AND h.pack_id = ?2),
+			EXISTS (SELECT 1 FROM hidden h WHERE h.user_id = u.id AND h.pack_id = '')
+		FROM users u LEFT JOIN records p ON p.user_id = u.id AND p.type = 'pack' AND p.id = ?2 AND p.deleted_at IS NULL
+		WHERE u.id = ?1`, user, pack).Scan(&name, &body, &m.Hidden, &m.SingerHidden)
+	if errors.Is(err, sql.ErrNoRows) {
+		return m, ErrNotFound
+	}
+	if err != nil {
+		return m, err
+	}
+	if name.String != "" {
+		m.Pack.OwnerName = &name.String
+	}
+	if body != nil {
+		var p contract.Pack
+		if err := json.Unmarshal(body, &p); err != nil {
+			return m, err
+		}
+		m.Pack.Name, m.Shared = p.Name, p.Shared
+		if err := fillPack(ctx, tx, user, pack, &m.Pack); err != nil {
+			return m, err
+		}
+	}
+	m.Reports, err = reportCounts(ctx, tx, user, pack)
+	return m, err
+}
+
+const (
+	alertAgain = 24 * time.Hour // how long a pack stays quiet after an alert
+	alertBatch = 20
+)
+
+// DueAlerts lists reported packs the moderator hasn't been told about, oldest
+// first and at most 20. A pack told about comes back only for new reports,
+// and not within a day. Call Alerted once the alert is sent.
+func (s *Store) DueAlerts(ctx context.Context) ([]Moderated, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-	rows, err := tx.QueryContext(ctx, `SELECT k.user_id, k.pack_id, u.display_name, p.body,
-			EXISTS (SELECT 1 FROM hidden h WHERE h.user_id = k.user_id AND h.pack_id = k.pack_id)
-		FROM (SELECT user_id, pack_id, max(last_at) AS at FROM reports GROUP BY user_id, pack_id
-			UNION ALL SELECT user_id, pack_id, 0 FROM hidden h WHERE NOT EXISTS
-				(SELECT 1 FROM reports r WHERE r.user_id = h.user_id AND r.pack_id = h.pack_id)) k
-		JOIN users u ON u.id = k.user_id
-		LEFT JOIN records p ON p.user_id = k.user_id AND p.type = 'pack' AND p.id = k.pack_id AND p.deleted_at IS NULL
-		ORDER BY k.at DESC, k.user_id, k.pack_id`)
+	rows, err := tx.QueryContext(ctx, `SELECT r.user_id, r.pack_id FROM reports r
+		LEFT JOIN alerts a ON a.user_id = r.user_id AND a.pack_id = r.pack_id
+		GROUP BY r.user_id, r.pack_id
+		HAVING max(r.last_at) >= coalesce(max(a.sent_at), 0) AND coalesce(max(a.sent_at), 0) <= ?
+		ORDER BY min(r.last_at), r.user_id, r.pack_id LIMIT ?`, s.Now().Add(-alertAgain).Unix(), alertBatch)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []Moderated
+	var due [][2]string
 	for rows.Next() {
-		var m Moderated
-		var name sql.NullString
-		var body []byte
-		if err := rows.Scan(&m.UserID, &m.PackID, &name, &body, &m.Hidden); err != nil {
+		var k [2]string
+		if err := rows.Scan(&k[0], &k[1]); err != nil {
 			return nil, err
 		}
-		if body != nil {
-			var p contract.Pack
-			if err := json.Unmarshal(body, &p); err != nil {
-				return nil, err
-			}
-			m.Pack.Name, m.Shared = p.Name, p.Shared
-		}
-		if name.String != "" {
-			m.Pack.OwnerName = &name.String
-		}
-		out = append(out, m)
+		due = append(due, k)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	for i := range out {
-		m := &out[i]
-		if m.PackID == "" {
-			continue
-		}
-		if err := fillPack(ctx, tx, m.UserID, m.PackID, &m.Pack); err != nil {
+	var out []Moderated
+	for _, k := range due {
+		m, err := moderated(ctx, tx, k[0], k[1])
+		if err != nil {
 			return nil, err
 		}
-		if m.Reports, err = reportCounts(ctx, tx, m.UserID, m.PackID); err != nil {
-			return nil, err
-		}
+		out = append(out, m)
 	}
 	return out, nil
+}
+
+// Alerted remembers that the moderator was told about these packs, as they
+// were at the given time.
+func (s *Store) Alerted(ctx context.Context, packs []Moderated, at time.Time) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, m := range packs {
+		// The singer may have deleted their account meanwhile.
+		if _, err := tx.ExecContext(ctx, `INSERT INTO alerts (user_id, pack_id, sent_at) SELECT id, ?2, ?3 FROM users WHERE id = ?1
+			ON CONFLICT (user_id, pack_id) DO UPDATE SET sent_at = excluded.sent_at`, m.UserID, m.PackID, at.Unix()); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// ModerationToken lets whoever holds it act on one pack: it is the secret in
+// the link the moderator is sent. Never log it.
+func (s *Store) ModerationToken(user, pack string) string {
+	return base64.RawURLEncoding.EncodeToString(append(s.moderationMAC(user, pack), user+"\x00"+pack...))
+}
+
+// OpenModerationToken returns what a token is for, if this server made it.
+func (s *Store) OpenModerationToken(token string) (user, pack string, ok bool) {
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil || len(raw) < sha256.Size {
+		return "", "", false
+	}
+	user, pack, ok = strings.Cut(string(raw[sha256.Size:]), "\x00")
+	return user, pack, ok && hmac.Equal(raw[:sha256.Size], s.moderationMAC(user, pack))
+}
+
+func (s *Store) moderationMAC(user, pack string) []byte {
+	mac := hmac.New(sha256.New, s.key)
+	mac.Write([]byte("moderation\x00" + user + "\x00" + pack))
+	return mac.Sum(nil)
 }
 
 func reportCounts(ctx context.Context, tx *sql.Tx, user, pack string) ([]ReportCount, error) {
@@ -159,11 +233,20 @@ func (s *Store) HideFromDiscover(ctx context.Context, user, pack string) error {
 	return tx.Commit()
 }
 
-// AllowInDiscover settles a pack's reports and undoes HideFromDiscover.
+// AllowInDiscover settles a pack's reports and undoes HideFromDiscover, for
+// the pack and for its singer.
 func (s *Store) AllowInDiscover(ctx context.Context, user, pack string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM hidden WHERE user_id = ? AND pack_id = ?`, user, pack)
-	_, err2 := s.db.ExecContext(ctx, `DELETE FROM reports WHERE user_id = ? AND pack_id = ?`, user, pack)
-	return errors.Join(err, err2)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	_, err = tx.ExecContext(ctx, `DELETE FROM hidden WHERE user_id = ? AND pack_id IN ('', ?)`, user, pack)
+	_, err2 := tx.ExecContext(ctx, `DELETE FROM reports WHERE user_id = ? AND pack_id = ?`, user, pack)
+	if err := errors.Join(err, err2); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // unfit are words that keep a pack out of Discover: slurs and the crudest

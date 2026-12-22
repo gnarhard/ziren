@@ -94,6 +94,14 @@ CREATE TABLE IF NOT EXISTS hidden (
 	user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
 	pack_id TEXT NOT NULL,
 	PRIMARY KEY (user_id, pack_id)
+);
+
+-- When the moderator was last told that a pack was reported.
+CREATE TABLE IF NOT EXISTS alerts (
+	user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+	pack_id TEXT NOT NULL,
+	sent_at INTEGER NOT NULL,
+	PRIMARY KEY (user_id, pack_id)
 );`
 
 // Store is the database.

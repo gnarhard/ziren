@@ -273,7 +273,7 @@ func (a *API) report(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	a.Log.Warn("a shared pack was reported; see /moderation", "listing", id, "reason", in.Reason)
+	a.Log.Warn("a shared pack was reported", "listing", id, "reason", in.Reason)
 	w.WriteHeader(http.StatusNoContent)
 }
 

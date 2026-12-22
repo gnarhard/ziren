@@ -52,7 +52,6 @@ func run(log *slog.Logger) error {
 		R2SecretAccessKey: os.Getenv("R2_SECRET_ACCESS_KEY"),
 		R2Endpoint:        os.Getenv("R2_ENDPOINT"),
 		SupportEmail:      os.Getenv("SUPPORT_EMAIL"),
-		ModerationKey:     os.Getenv("MODERATION_KEY"),
 		DevLogin:          os.Getenv("ZIREN_DEV_LOGIN") == "1",
 		Log:               log,
 	})

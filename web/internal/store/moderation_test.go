@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"testing"
 	"time"
@@ -60,13 +61,10 @@ func TestReportAndTakeDown(t *testing.T) {
 	if len(listed(t, s)) != 2 {
 		t.Error("a report alone hid a pack")
 	}
-	m, err := s.Moderation(ctx)
-	if err != nil || len(m) != 1 {
-		t.Fatalf("%v %v", m, err)
-	}
-	if m[0].UserID != b || m[0].PackID != p.ID || !m[0].Shared || m[0].Hidden || len(m[0].Pack.Routines) != 4 ||
-		len(m[0].Reports) != 2 || m[0].Reports[0].Reason != "offensive" || m[0].Reports[0].Count != 2 {
-		t.Errorf("%+v", m[0])
+	m, err := s.Moderated(ctx, b, p.ID)
+	if err != nil || !m.Shared || m.Hidden || m.SingerHidden || len(m.Pack.Routines) != 4 ||
+		len(m.Reports) != 2 || m.Reports[0].Reason != "offensive" || m.Reports[0].Count != 2 {
+		t.Errorf("%+v %v", m, err)
 	}
 
 	// Taken down, b's copy goes; a's copy of the same seed pack stays.
@@ -79,11 +77,11 @@ func TestReportAndTakeDown(t *testing.T) {
 	if err := s.Report(ctx, all[0].ID, "spam"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("reporting a pack that was taken down: %v", err)
 	}
-	if m, _ = s.Moderation(ctx); len(m) != 1 || !m[0].Hidden || len(m[0].Reports) != 0 {
+	if m, _ = s.Moderated(ctx, b, p.ID); !m.Hidden || len(m.Reports) != 0 {
 		t.Errorf("%+v", m)
 	}
 	s.AllowInDiscover(ctx, b, p.ID)
-	if m, _ = s.Moderation(ctx); len(m) != 0 || len(listed(t, s)) != 2 {
+	if len(listed(t, s)) != 2 {
 		t.Error("allowing the pack again didn't undo the take-down")
 	}
 
@@ -96,18 +94,69 @@ func TestReportAndTakeDown(t *testing.T) {
 	if got := listed(t, s); len(got) != 1 || got[0].ID != all[0].ID {
 		t.Errorf("after stopping a singer: %d packs", len(got))
 	}
-	if m, _ = s.Moderation(ctx); len(m) != 1 || m[0].PackID != "" || !m[0].Hidden {
-		t.Errorf("%+v", m)
+	s.AllowInDiscover(ctx, a, p.ID)
+	if len(listed(t, s)) != 2 {
+		t.Error("allowing one of their packs didn't undo stopping the singer")
 	}
 	// Their account can still be deleted, and takes the rows with it.
+	s.HideFromDiscover(ctx, a, "")
 	if err := s.DeleteUser(ctx, a, func(string, string) string { return "x" }); err != nil {
 		t.Fatal(err)
 	}
-	if m, _ = s.Moderation(ctx); len(m) != 0 {
-		t.Errorf("%+v", m)
+	if _, err = s.Moderated(ctx, a, p.ID); !errors.Is(err, ErrNotFound) {
+		t.Error(err)
 	}
 	if err := s.HideFromDiscover(ctx, a, ""); !errors.Is(err, ErrNotFound) {
 		t.Errorf("hiding a deleted singer: %v", err)
+	}
+}
+
+func TestDueAlerts(t *testing.T) {
+	s, _, b, p := sharing(t)
+	ctx := context.Background()
+	now := time.Now()
+	s.Now = func() time.Time { return now }
+	id := listed(t, s)[0].ID
+	due := func(want int, when string) []Moderated {
+		t.Helper()
+		got, err := s.DueAlerts(ctx)
+		if err != nil || len(got) != want {
+			t.Fatalf("%s: %d due, %v; want %d", when, len(got), err, want)
+		}
+		return got
+	}
+	due(0, "before any report")
+	s.Report(ctx, id, "spam")
+	due(1, "after a report")
+	got := due(1, "when the alert wasn't sent")
+	if got[0].UserID != b || got[0].PackID != p.ID {
+		t.Errorf("%+v", got[0])
+	}
+	now = now.Add(time.Second)
+	if err := s.Alerted(ctx, got, now); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(time.Hour)
+	s.Report(ctx, id, "offensive")
+	due(0, "an hour after the alert")
+	now = now.Add(24 * time.Hour)
+	s.Alerted(ctx, due(1, "a day after, with a new report"), now.Add(time.Second))
+	now = now.Add(48 * time.Hour)
+	due(0, "later, with nothing new")
+}
+
+func TestModerationToken(t *testing.T) {
+	s, a, b, p := sharing(t)
+	token := s.ModerationToken(b, p.ID)
+	if u, k, ok := s.OpenModerationToken(token); !ok || u != b || k != p.ID {
+		t.Errorf("%q %q %v", u, k, ok)
+	}
+	raw, _ := base64.RawURLEncoding.DecodeString(token)
+	forged := base64.RawURLEncoding.EncodeToString(append(raw[:32:32], a+"\x00"+p.ID...))
+	for _, bad := range []string{"", "x", "!!", token[:len(token)-4], forged} {
+		if _, _, ok := s.OpenModerationToken(bad); ok {
+			t.Errorf("opened %q", bad)
+		}
 	}
 }
 

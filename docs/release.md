@@ -13,7 +13,6 @@ Done:
 
 To do, in this order:
 
-- [ ] Set two Fly secrets and pass them in the gnarhard server: `SUPPORT_EMAIL` as `ziren.Options.SupportEmail` (the address is picked; don't commit it, this repo is public) and `MODERATION_KEY` as `ziren.Options.ModerationKey` (20 random characters or more).
 - [ ] Revoke the Apple token when an account is deleted. Apple asks this of apps with Sign in with Apple. It needs a Sign in with Apple key from the developer account.
 - [ ] Deploy the server. Until then, account deletion, Discover, `/privacy` and `/support` don't work in production.
 - [ ] Upload a build (`make ios-release`) and try it on a phone, signed out and signed in.
@@ -21,7 +20,7 @@ To do, in this order:
 
 ## Moderating Discover
 
-Open `https://ziren.gnarhard.com/moderation` and type the moderation key as the password. It lists reported packs, with buttons to keep one, take it down, or take down everything by its singer. Nothing tells you about a new report yet: the server only logs `a shared pack was reported`. Look every day, since Apple expects an answer within 24 hours.
+When packs are reported, the server emails the owner what each one says and a private link to keep it, take it down, or take down everything by its singer. The same link undoes it. Emails go out at most every 15 minutes, and about the same pack at most once a day. Apple expects an answer within 24 hours. Don't forward these emails: whoever has a link can use it.
 
 ## Listing (draft)
 

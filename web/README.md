@@ -26,8 +26,9 @@ make web-test
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | | Cloudflare R2 for recorded cues. Without them, `/api/v1/blobs` answers 503 and everything else works |
 | `R2_BUCKET` | `ziren-audio` | |
 | `SUPPORT_EMAIL` | | Contact shown on `/privacy` and `/support`. Without it they point to the App Store page |
-| `MODERATION_KEY` | | Password for `/moderation`, at least 20 characters. Any user name works. Without it the page is off and nobody can act on reports |
 | `R2_ENDPOINT` | | Override for tests or another S3-compatible store |
+
+`cmd/ziren` sends no alerts when a pack is reported. A server that mounts package `ziren` sets `Options.Alert` to get them.
 
 The seed library is compiled in from `../contract/seed` (package `github.com/gnarhard/ziren/contract`), so the binary needs no files beside it.
 

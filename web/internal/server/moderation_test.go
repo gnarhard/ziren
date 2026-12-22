@@ -2,11 +2,12 @@ package server
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
-	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -32,22 +33,12 @@ func TestModeration(t *testing.T) {
 	if err := db.Put(ctx, user, contract.Changes{Packs: []contract.Pack{p}}); err != nil {
 		t.Fatal(err)
 	}
-	const key = "a-long-moderation-key"
-	cfg := Config{BaseURL: "https://z.example", Store: db, Apple: fakeApple{}, Seed: seed,
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), ModerationKey: key}
-	h := New(cfg)
-	call := func(h http.Handler, method, path, pass, body, site string) *httptest.ResponseRecorder {
+	h := New(Config{BaseURL: "https://z.example", Store: db, Apple: fakeApple{}, Seed: seed,
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	call := func(method, path, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, "https://z.example"+path, strings.NewReader(body))
-		if strings.HasPrefix(body, "{") {
-			r.Header.Set("Content-Type", "application/json")
-		} else {
+		if !strings.HasPrefix(body, "{") {
 			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		}
-		if pass != "" {
-			r.SetBasicAuth("me", pass)
-		}
-		if site != "" {
-			r.Header.Set("Sec-Fetch-Site", site)
 		}
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
@@ -63,39 +54,57 @@ func TestModeration(t *testing.T) {
 		{reports, `{"reason":"boring"}`, 400},
 		{"/api/v1/discover/nope/reports", `{"reason":"spam"}`, 404},
 	} {
-		if w := call(h, "POST", c.path, "", c.body, ""); w.Code != c.want {
+		if w := call("POST", c.path, c.body); w.Code != c.want {
 			t.Errorf("%s %s: %d %s, want %d", c.path, c.body, w.Code, w.Body, c.want)
 		}
 	}
 
-	hide := url.Values{"user": {user}, "pack": {p.ID}, "do": {"hide"}}.Encode()
-	for _, pass := range []string{"", "wrong"} {
-		if w := call(h, "GET", "/moderation", pass, "", ""); w.Code != 401 || strings.Contains(w.Body.String(), "Bold") {
-			t.Errorf("password %q: %d", pass, w.Code)
-		}
-		if w := call(h, "POST", "/moderation", pass, hide, "same-origin"); w.Code != 401 {
-			t.Errorf("post with password %q: %d", pass, w.Code)
-		}
+	// A failed alert is sent again; a sent one isn't.
+	var subject, text string
+	fail := func(context.Context, string, string) error { return errors.New("mail is down") }
+	keep := func(_ context.Context, s, t string) error { subject, text = s, t; return nil }
+	if tried, err := sendAlert(ctx, db, "https://z.example", fail); !tried || err == nil {
+		t.Errorf("failing alert: %v %v", tried, err)
 	}
-	if w := call(h, "GET", "/moderation", key, "", ""); w.Code != 200 || !strings.Contains(w.Body.String(), "1 × spam") ||
-		!strings.Contains(w.Body.String(), "&lt;b&gt;Bold") || !strings.Contains(w.Body.String(), "Take down") {
-		t.Errorf("%d %s", w.Code, w.Body)
+	if tried, err := sendAlert(ctx, db, "https://z.example", keep); !tried || err != nil {
+		t.Fatalf("alert: %v %v", tried, err)
 	}
-	if w := call(h, "POST", "/moderation", key, hide, "cross-site"); w.Code != 403 {
-		t.Errorf("post from another site: %d", w.Code)
+	if tried, _ := sendAlert(ctx, db, "https://z.example", keep); tried {
+		t.Error("the same report was alerted twice")
 	}
-	if got, _ := db.Discover(ctx); len(got) != 1 {
-		t.Fatal("a refused post took the pack down")
+	if subject != "Ziren: a shared pack was reported" || !strings.Contains(text, "Reported as spam: 1") || !strings.Contains(text, "<b>Bold</b>") {
+		t.Errorf("%s\n%s", subject, text)
 	}
-	if w := call(h, "POST", "/moderation", key, hide, "same-origin"); w.Code != 303 {
-		t.Errorf("take down: %d %s", w.Code, w.Body)
-	}
-	if got, _ := db.Discover(ctx); len(got) != 0 {
-		t.Error("the pack is still listed")
+	link := regexp.MustCompile(`https://z\.example(/moderation\?t=(\S+))`).FindStringSubmatch(text)
+	if link == nil {
+		t.Fatal("no link in the alert")
 	}
 
-	cfg.ModerationKey = ""
-	if w := call(New(cfg), "GET", "/moderation", "", "", ""); w.Code != 404 {
-		t.Errorf("with no key set: %d", w.Code)
+	// Opening the link changes nothing; its buttons do.
+	if w := call("GET", link[1], ""); w.Code != 200 || !strings.Contains(w.Body.String(), "1 × spam") ||
+		!strings.Contains(w.Body.String(), "&lt;b&gt;Bold") || !strings.Contains(w.Body.String(), "Take this pack down") {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+	press := func(token, do string) int {
+		return call("POST", "/moderation", url.Values{"t": {token}, "do": {do}}.Encode()).Code
+	}
+	count := func() int { got, _ := db.Discover(ctx); return len(got) }
+	if w := call("GET", "/moderation?t=forged", ""); w.Code != 404 || press("forged", "hide") != 404 || press(link[2], "x") != 400 || count() != 1 {
+		t.Errorf("a bad link or button worked: %d, %d listed", w.Code, count())
+	}
+	for _, c := range []struct {
+		do     string
+		listed int
+		says   string
+	}{
+		{"hide", 0, "This pack is kept out"}, {"allow", 1, "No open reports"},
+		{"hide-singer", 0, "Everything by this singer is kept out"}, {"allow", 1, "This pack is allowed"},
+	} {
+		if code := press(link[2], c.do); code != 303 || count() != c.listed {
+			t.Errorf("%s: %d, %d listed", c.do, code, count())
+		}
+		if w := call("GET", link[1], ""); !strings.Contains(w.Body.String(), c.says) {
+			t.Errorf("after %s the page doesn't say %q", c.do, c.says)
+		}
 	}
 }
