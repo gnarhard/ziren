@@ -11,13 +11,12 @@ Done:
 - [x] Discover lists the packs singers share.
 - [x] Discover has what App Review guideline 1.2 asks for: a word filter, Report pack, Block singer, and a contact on `/support`.
 - [x] Build 14 is uploaded to TestFlight.
-- [x] App Store Connect is filled in: listing, framed screenshots (6.9, 6.5 and 6.3 inch), privacy answers, age rating, content rights, review contact and notes. Free, in every country except mainland China, which wants two extra filings.
+- [x] App Store Connect is filled in: listing, framed screenshots (6.9, 6.5 and 6.3 inch), privacy answers, age rating, content rights, review contact and notes. Free, in every country except mainland China, which wants two extra filings. Not offered on Mac or Vision Pro. The privacy answers are published.
 
 To do, in this order:
 
 - [ ] Revoke the Apple token when an account is deleted. Apple asks this of apps with Sign in with Apple. It needs a Sign in with Apple key from the developer account.
 - [ ] Try build 14 from TestFlight on a phone, signed out and signed in.
-- [ ] Press Publish on App Privacy in App Store Connect. The answers are saved, but publishing states that they are accurate.
 - [ ] In App Store Connect, open version 1.0 and press Add for Review, then submit.
 
 ## Moderating Discover
