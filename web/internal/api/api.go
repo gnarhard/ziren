@@ -54,6 +54,7 @@ func (a *API) Routes(mux *http.ServeMux) {
 		mux.HandleFunc("POST /api/v1/auth/dev", a.signInDev)
 	}
 	mux.HandleFunc("GET /api/v1/catalog", a.catalog)
+	mux.HandleFunc("GET /api/v1/discover", a.discover)
 	mux.HandleFunc("GET /api/v1/sound-banks/{id}", a.soundBank)
 	mux.Handle("POST /api/v1/connect-codes", a.signedIn(a.connectCode))
 	mux.Handle("DELETE /api/v1/connections", a.signedIn(a.disconnect))
@@ -235,6 +236,16 @@ func (a *API) catalog(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	w.Write(a.Seed.Catalog.Raw())
+}
+
+// discover lists the shared packs, the same for everyone.
+func (a *API) discover(w http.ResponseWriter, r *http.Request) {
+	packs, err := a.Store.Discover(r.Context())
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, contract.DiscoverResponse{Packs: packs})
 }
 
 func (a *API) connectCode(w http.ResponseWriter, r *http.Request) {

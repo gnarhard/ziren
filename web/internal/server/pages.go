@@ -35,6 +35,8 @@ a { color: inherit }
 <li>Your packs, routines, exercises and settings, including your vocal range.</li>
 <li>Cues you record, and audio or video you add to an exercise.</li>
 </ul>
+<h2>Packs you share</h2>
+<p>If you turn on Share in Discover for a pack, anyone can see it: its name, its routines and exercises with their text, and the name you typed in Settings. Your recordings, videos and vocal range are not shared. Turn it off and the pack leaves Discover the next time the app syncs.</p>
 <h2>The microphone</h2>
 <p>Ziren listens only when you record a cue or sing to find your range. What you sing to find your range is worked out on the phone and is never saved or sent. A cue you record is saved on the phone, and backed up if you are signed in.</p>
 <h2>Claude</h2>

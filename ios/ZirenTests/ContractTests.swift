@@ -311,3 +311,13 @@ struct ExpansionFixture: Decodable {
         #expect(VoiceInfo.best(voices.filter { $0.language == "fr-FR" }, preferring: "en-US")?.name == "Thomas")
     }
 }
+
+@Suite struct DiscoverTests {
+    @Test func readsTheList() throws {
+        let r = try Wire.decoder().decode(DiscoverResponse.self, from: Data(contentsOf: contractURL("fixtures/discover/list.json")))
+        #expect(r.packs.map(\.name) == ["Rock gig", "Vocal Warmups v12"])
+        #expect(r.packs[0].ownerName == "Bea" && r.packs[1].ownerName == nil)
+        #expect(r.packs[0].routines[0].steps[0].exerciseID == r.packs[0].exercises[0].id)
+        #expect(r.packs[0].exercises[0].media?.isVideo == true)
+    }
+}

@@ -11,6 +11,7 @@ Everything the Go server (`web/`) and the iOS app (`ios/`) must agree on lives h
 | `seed/library.json` | The starting routines and exercises, transcribed from "vocal warmups v12" |
 | `fixtures/expansion/*.json` | Golden cases for pattern expansion: a pattern in, exact note events out |
 | `fixtures/sync/*.json` | Golden sync scenarios: pushes and pulls in order, with what each must return |
+| `fixtures/discover/*.json` | A Discover answer, as the app reads it |
 | `fixtures/sound_banks/*.json` | A sound bank download answer, as the app reads it |
 
 Both test suites read these files directly: `web/` from `../contract`, `ios/` as bundled test resources. If a fixture changes, both suites must still pass.
@@ -38,7 +39,7 @@ Deviation from the original spec, on purpose: Pattern, Cue and RoutineStep are n
 
 A pack's `owner_id` and `owner_name` are set by the server on every pull: the singer's own user ID and the display name from `PATCH /api/v1/me` (null until they set one). The server ignores them on push. For now every pack belongs to the singer who holds it.
 
-A pack's `shared` (default false) says its owner offers it in Discover. It is the owner's to set and syncs like any other field. Packs are free: a pack has no price. Discover doesn't list packs yet.
+A pack's `shared` (default false) says its owner offers it in Discover. It is the owner's to set and syncs like any other field. Packs are free: a pack has no price. See Discover below.
 
 A routine's `description` is one or two plain sentences, at most 280 characters, or null when empty.
 
@@ -132,6 +133,12 @@ A routine step can override `tempo_bpm`, `ladder.start` and `ladder.end`; overri
 - **Conflicts:** a pushed record replaces the stored one if its `updated_at` is the same or newer. An older one is refused and listed in `rejected` with the server's copy, which the app then takes. This is last-write-wins per record, with a guard against an offline phone clobbering a newer edit from Claude.
 - The app pushes only records it marked dirty. Seeded records start clean, so reinstalling never overwrites server edits.
 - Pull, then push, then pull again if the push returned anything rejected.
+
+## Discover
+
+`GET /api/v1/discover` lists every shared pack that has a routine, newest `updated_at` first, at most 100, each with its routines and the exercises they play. It needs no sign-in and answers everyone the same: the singer's own packs are in the list like any other, and nothing marks them. The app shows it that way too.
+
+An entry's `id` is the server's own, not the pack's record ID, since two singers can hold the same seed pack. It never carries a user ID, a recording's or file's hash, or a file's name. The order and IDs don't depend on who asks.
 
 ## Deleting the account
 

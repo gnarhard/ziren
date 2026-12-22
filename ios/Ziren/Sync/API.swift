@@ -110,6 +110,12 @@ final class API {
         setTokens(nil)
     }
 
+    /// Every shared pack, the same list for everyone. Needs no sign-in.
+    func discover() async throws -> [DiscoverPack] {
+        let r: DiscoverResponse = try await send("GET", "/api/v1/discover", auth: false)
+        return r.packs
+    }
+
     struct ConnectCode: Decodable {
         var code: String
         var expiresAt: Date

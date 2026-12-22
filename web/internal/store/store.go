@@ -1,8 +1,8 @@
 // Package store keeps everything the server knows in one SQLite database:
 // singers, their synced records, sign-ins and audio blob bookkeeping.
 //
-// Every query that touches a singer's data takes their user ID. There is no
-// method that reads records across singers.
+// Every query that touches a singer's data takes their user ID. Only Discover
+// reads across singers, and only the packs they chose to share.
 package store
 
 import (

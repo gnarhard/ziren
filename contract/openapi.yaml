@@ -115,6 +115,38 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
 
+  /api/v1/discover:
+    get:
+      summary: Every shared pack, newest first, at most 100. The same answer for everyone. No sign-in.
+      security: []
+      responses:
+        "200":
+          description: The shared packs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [packs]
+                properties:
+                  packs:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, updated_at, routines, exercises]
+                      properties:
+                        id: { type: string, description: The listing's own ID, not the pack record's. }
+                        name: { type: string }
+                        color: { type: string }
+                        owner_name: { type: [string, "null"], description: The name the owner gave themselves. }
+                        updated_at: { $ref: "schema/records.schema.json#/$defs/timestamp" }
+                        routines:
+                          type: array
+                          items: { $ref: "schema/records.schema.json#/$defs/routine" }
+                        exercises:
+                          type: array
+                          description: The exercises the routines play. Media has its kind and length but an all-zero sha256; the file can't be fetched.
+                          items: { $ref: "schema/records.schema.json#/$defs/exercise" }
+
   /api/v1/me:
     get:
       summary: Who is signed in, and the name they go by.

@@ -1,0 +1,47 @@
+# Ziren 1.0: App Store release
+
+## Before submitting
+
+Done:
+
+- [x] Delete the account in the app (Settings → Delete account).
+- [x] Privacy manifest, microphone text, export compliance flag.
+- [x] Privacy and support pages, written but not deployed.
+- [x] Discover lists the packs singers share.
+- [x] Three 6.9-inch screenshots in `ios/AppStore/screenshots`.
+
+To do, in this order:
+
+- [ ] Pick a support email. Set `SUPPORT_EMAIL` as a Fly secret and pass it as `ziren.Options.SupportEmail` in the gnarhard server. Never commit it: this repo is public.
+- [ ] Decide how shared packs are moderated. App Review guideline 1.2 asks apps that show other people's content for a filter, a way to report it, a way to block its author, and a contact. Discover has none of these yet. Build them, or leave Discover out of 1.0.
+- [ ] Revoke the Apple token when an account is deleted. Apple asks this of apps with Sign in with Apple. It needs a Sign in with Apple key from the developer account.
+- [ ] Deploy the server. Until then, account deletion, Discover, `/privacy` and `/support` don't work in production.
+- [ ] Upload a build (`make ios-release`) and try it on a phone, signed out and signed in.
+- [ ] Fill in App Store Connect: listing, privacy answers, age rating, review notes.
+
+## Listing (draft)
+
+- **Name:** Ziren
+- **Subtitle:** Hands-free vocal warm-ups
+- **Category:** Music
+- **Keywords:** vocal,warm up,singing,singer,voice,scales,lip trill,exercises,range,choir,practice,piano
+- **Privacy URL:** `https://ziren.gnarhard.com/privacy`
+- **Support URL:** `https://ziren.gnarhard.com/support`
+
+**Description**
+
+> Tap once and warm up. Ziren plays your vocal warm-up from start to finish: it says what to sing, plays the piano and moves up and down your range, so your hands stay on the wheel, the mic stand or your coffee.
+>
+> Start with three routines: 5, 10 or 20 minutes. Then make them yours. Set your range, build your own exercises, add a recording or video, and record your own cues.
+>
+> Start from a widget, Siri or the Lock Screen. Once a routine is on your phone, it plays with no signal.
+>
+> Signing in is optional. It backs up your warm-ups, keeps your devices in step and lets Claude build routines for you.
+
+## Privacy answers
+
+Match `ios/Ziren/Resources/PrivacyInfo.xcprivacy`: user ID, name, audio, photos or videos, and other user content. All are linked to the singer and used only to run the app. No tracking.
+
+## Review notes (draft)
+
+> Ziren works fully without an account. To hear it, open Routines and tap Play. Sign in with Apple is in Settings and only adds sync. Delete account is in the same place. The microphone is used only to record a cue and to find your vocal range.

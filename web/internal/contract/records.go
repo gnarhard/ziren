@@ -200,6 +200,21 @@ type PullResponse struct {
 	HasMore bool   `json:"has_more"`
 }
 
+// DiscoverPack is a shared pack as everyone sees it in Discover.
+type DiscoverPack struct {
+	ID        string     `json:"id"` // the listing's own, not the pack record's
+	Name      string     `json:"name"`
+	Color     string     `json:"color,omitempty"`
+	OwnerName *string    `json:"owner_name,omitempty"`
+	UpdatedAt Time       `json:"updated_at"`
+	Routines  []Routine  `json:"routines"`
+	Exercises []Exercise `json:"exercises"`
+}
+
+type DiscoverResponse struct {
+	Packs []DiscoverPack `json:"packs"`
+}
+
 type Rejected struct {
 	Type    string          `json:"type"`
 	ID      string          `json:"id"`

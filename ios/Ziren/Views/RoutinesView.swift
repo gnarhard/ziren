@@ -143,7 +143,12 @@ struct HeroCard: View {
                 Button {
                     Task { try? await player.start(routine) }
                 } label: {
-                    Label("Play", systemImage: "play.fill").lineLimit(1).fixedSize()
+                    // Not a Label: in a list row it drops its title.
+                    HStack(spacing: 8) {
+                        Image(systemName: "play.fill")
+                        Text("Play")
+                    }
+                    .lineLimit(1).fixedSize()
                 }
                 .buttonStyle(GoldButtonStyle())
                 .accessibilityLabel("Play \(routine.name)")

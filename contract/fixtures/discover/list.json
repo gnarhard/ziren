@@ -1,0 +1,41 @@
+{
+  "packs": [
+    {
+      "id": "5f0c1d2e3b4a59687766554433221100",
+      "name": "Rock gig",
+      "color": "#B4553E",
+      "owner_name": "Bea",
+      "updated_at": "2026-12-20T18:00:00.000Z",
+      "routines": [
+        {
+          "id": "aaaaaaaa-0000-4000-8000-000000000001",
+          "updated_at": "2026-12-20T17:00:00.000Z",
+          "name": "Green room",
+          "description": "Five easy minutes.",
+          "kind": "quick",
+          "widget_pinned": false,
+          "sort": 0,
+          "steps": [{"exercise_id": "bbbbbbbb-0000-4000-8000-000000000001", "repeat_count": 1}]
+        }
+      ],
+      "exercises": [
+        {
+          "id": "bbbbbbbb-0000-4000-8000-000000000001",
+          "updated_at": "2026-12-20T17:00:00.000Z",
+          "name": "Jaw release",
+          "category": "other",
+          "instrument_id": "piano",
+          "media": {"sha256": "0000000000000000000000000000000000000000000000000000000000000000", "kind": "video", "content_type": "video/mp4", "size_bytes": 1048576, "duration_ms": 42000},
+          "cue": {"text": "Let the jaw hang."}
+        }
+      ]
+    },
+    {
+      "id": "00112233445566778899aabbccddeeff",
+      "name": "Vocal Warmups v12",
+      "updated_at": "2026-12-19T18:00:00.000Z",
+      "routines": [],
+      "exercises": []
+    }
+  ]
+}

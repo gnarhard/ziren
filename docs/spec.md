@@ -22,6 +22,7 @@ The original spec is the Claude Doc "Siren" (https://claude.ai/artifact/LvHNaEYJ
   - Siri phrases through `AppShortcutsProvider`.
   - Widgets in small, medium, large and two Lock Screen sizes, with interactive play buttons.
   - The `ziren://play/<id>` URL.
+- **Discover.** One public list of every shared pack, newest first and the same for everyone: your own packs are in it unmarked. A pack opens to its routines and their exercises. It is for looking; saving a pack to your library is not built.
 - **Sync.** Every device gets the same library. The singer signs in with Apple, and the app works fully while signed out. Settings → Delete account erases the singer from the server and keeps the warm-ups on the phone.
 - **Claude.** An MCP server with tools to read and write the library, a `build_warmup` prompt, and guardrails.
 
@@ -40,5 +41,6 @@ The original spec is the Claude Doc "Siren" (https://claude.ai/artifact/LvHNaEYJ
 
 ## Not done yet
 
-- Apple: registering the bundle IDs and the App Group, and a signed device build. Only simulator builds have run.
+- The App Store release. `docs/release.md` has the checklist.
+- Discover: saving a shared pack, and reporting one.
 - CarPlay templates. Starting by voice works through the intent; there is no CarPlay UI.

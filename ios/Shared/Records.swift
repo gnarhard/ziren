@@ -356,6 +356,26 @@ nonisolated struct Changes: Codable, Sendable, Equatable {
     }
 }
 
+/// A shared pack as everyone sees it in Discover, with all it plays.
+nonisolated struct DiscoverPack: Decodable, Sendable, Identifiable, Equatable {
+    /// The listing's own ID, not the pack record's.
+    var id: String
+    var name: String
+    var color: String?
+    var ownerName: String?
+    var updatedAt: Date
+    var routines: [Routine]
+    var exercises: [Exercise]
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, color, routines, exercises, ownerName = "owner_name", updatedAt = "updated_at"
+    }
+}
+
+nonisolated struct DiscoverResponse: Decodable, Sendable {
+    var packs: [DiscoverPack]
+}
+
 nonisolated struct PullResponse: Decodable, Sendable {
     var changes: Changes
     var cursor: String
