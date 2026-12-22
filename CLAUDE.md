@@ -25,7 +25,7 @@ ios/        SwiftUI app, widgets and App Intents (XcodeGen project)
 
 - **Plays with no signal.** Nothing the player needs at play time may come from the network. Audio, sounds and routines are on the device before a routine can start.
 - **One tap, then hands off.** Starting a routine from a widget, Siri or the Action button needs no further touch. Don't add confirmation steps to playback.
-- **Every singer's data is theirs.** Every server row carries `user_id` and every query filters by it. The one exception is Discover, which lists the packs singers chose to share. Shared things (templates, instruments) live in `contract/seed/catalog.json`, not in user tables.
+- **Every singer's data is theirs.** Every server row carries `user_id` and every query filters by it. The one exception is Discover, which lists the packs singers chose to share, with the moderation page that acts on reports of them. Shared things (templates, instruments) live in `contract/seed/catalog.json`, not in user tables.
 - **Claude can't make sound files.** The MCP server sets cue text, never audio. Speech is generated on the phone.
 - **Grit comes last.** Aggressive and grit exercises are never the first step of a routine. Claude's tools refuse it; the app warns the singer but lets them do it, since it's their voice.
 

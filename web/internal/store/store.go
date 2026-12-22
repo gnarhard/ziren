@@ -2,7 +2,8 @@
 // singers, their synced records, sign-ins and audio blob bookkeeping.
 //
 // Every query that touches a singer's data takes their user ID. Only Discover
-// reads across singers, and only the packs they chose to share.
+// and its moderation read across singers, and only the packs they chose to
+// share.
 package store
 
 import (
@@ -75,6 +76,24 @@ CREATE TABLE IF NOT EXISTS blobs (
 CREATE TABLE IF NOT EXISTS doomed_files (
 	key   TEXT PRIMARY KEY,
 	since INTEGER NOT NULL
+);
+
+-- Reports of shared packs, counted by reason. user_id is the pack's owner;
+-- who reported it is never stored.
+CREATE TABLE IF NOT EXISTS reports (
+	user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+	pack_id TEXT NOT NULL,
+	reason  TEXT NOT NULL,
+	count   INTEGER NOT NULL,
+	last_at INTEGER NOT NULL,
+	PRIMARY KEY (user_id, pack_id, reason)
+);
+
+-- Packs a moderator took out of Discover. pack_id '' is all the singer's.
+CREATE TABLE IF NOT EXISTS hidden (
+	user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+	pack_id TEXT NOT NULL,
+	PRIMARY KEY (user_id, pack_id)
 );`
 
 // Store is the database.

@@ -36,7 +36,9 @@ a { color: inherit }
 <li>Cues you record, and audio or video you add to an exercise.</li>
 </ul>
 <h2>Packs you share</h2>
-<p>If you turn on Share in Discover for a pack, anyone can see it: its name, its routines and exercises with their text, and the name you typed in Settings. Your recordings, videos and vocal range are not shared. Turn it off and the pack leaves Discover the next time the app syncs.</p>
+<p>If you turn on Share in Discover for a pack, anyone can see it: its name, its routines and exercises with their text, and the name you typed in Settings. It also carries a code that is the same on all your packs, so someone can block you; the code doesn't say who you are. Your recordings, videos and vocal range are not shared. Turn it off and the pack leaves Discover the next time the app syncs.</p>
+<h2>Reporting and blocking</h2>
+<p>When you report a shared pack, we store the pack, the reason, how many times it was reported and when. We don't store who reported it. The singers you block are remembered only on your phone. Blocking one also reports the pack you were looking at.</p>
 <h2>The microphone</h2>
 <p>Ziren listens only when you record a cue or sing to find your range. What you sing to find your range is worked out on the phone and is never saved or sent. A cue you record is saved on the phone, and backed up if you are signed in.</p>
 <h2>Claude</h2>
@@ -60,6 +62,10 @@ a { color: inherit }
 <p>Say “Hey Siri, warm up with Ziren”, or add the Ziren widget to your Home Screen or Lock Screen.</p>
 <h2>Connect Claude</h2>
 <p>Sign in, then open Settings, Connect Claude and follow the steps there.</p>
+<h2 id="discover">Rules for Discover</h2>
+<p>Share only packs you made or may share. No hate, harassment, sexual content, spam, or exercises meant to hurt a voice. We take down packs that break these rules, and stop singers who keep breaking them from sharing. Packs with certain offensive words are never listed.</p>
+<h2>Report a pack or block a singer</h2>
+<p>Open the pack in Discover and scroll down to Report pack or Block singer. To unblock someone, open Settings and look for Blocked singers. If your own pack was taken down and you think that was a mistake, write to us.</p>
 <h2>Delete my account</h2>
 <p>Open Settings and tap Delete account.</p>
 <p><a href="/privacy">Privacy policy</a></p>

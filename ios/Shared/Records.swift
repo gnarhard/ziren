@@ -360,6 +360,8 @@ nonisolated struct Changes: Codable, Sendable, Equatable {
 nonisolated struct DiscoverPack: Decodable, Sendable, Identifiable, Equatable {
     /// The listing's own ID, not the pack record's.
     var id: String
+    /// The server's opaque name for the singer, the same on all their packs.
+    var ownerKey: String
     var name: String
     var color: String?
     var ownerName: String?
@@ -368,7 +370,7 @@ nonisolated struct DiscoverPack: Decodable, Sendable, Identifiable, Equatable {
     var exercises: [Exercise]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, color, routines, exercises, ownerName = "owner_name", updatedAt = "updated_at"
+        case id, name, color, routines, exercises, ownerKey = "owner_key", ownerName = "owner_name", updatedAt = "updated_at"
     }
 }
 

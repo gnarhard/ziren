@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(API.self) private var api
     @Environment(SyncService.self) private var sync
+    private let blocked = BlockedSingers.shared
     @State private var voiceName = "Automatic"
     @State private var nonce = API.makeNonce()
     @State private var name = ""
@@ -17,7 +18,7 @@ struct SettingsView: View {
     #if DEBUG
     @AppStorage("serverURL") private var serverURL = ""
     @State private var openSounds = UserDefaults.standard.bool(forKey: "ZirenOpenSounds")
-    /// -ZirenOpenSettings voice|connect|credits|account, for screenshots.
+    /// -ZirenOpenSettings voice|connect|credits|account|blocked, for screenshots.
     @State private var openScreen = UserDefaults.standard.string(forKey: "ZirenOpenSettings")
     #endif
 
@@ -125,6 +126,23 @@ struct SettingsView: View {
                     GroundFooter("Signing in backs up your warm-ups, keeps your devices in step, and lets Claude build routines for you. Ziren works fully without it.")
                 }
                 .listRowBackground(Theme.surface)
+                if !blocked.singers.isEmpty {
+                    Section {
+                        ForEach(blocked.singers) { s in
+                            HStack {
+                                Text(s.name ?? "A singer with no name").lineLimit(1)
+                                Spacer(minLength: 8)
+                                Button("Unblock") { blocked.unblock(s.id) }.buttonStyle(QuietButtonStyle())
+                                    .accessibilityLabel("Unblock \(s.name ?? "a singer with no name")")
+                            }
+                        }
+                    } header: {
+                        Eyebrow(text: "Blocked singers")
+                    } footer: {
+                        GroundFooter("Their packs don't show in Discover on this phone.")
+                    }
+                    .listRowBackground(Theme.surface)
+                }
                 #if DEBUG
                 Section {
                     TextField("Server URL (blank for default)", text: $serverURL,
@@ -148,6 +166,11 @@ struct SettingsView: View {
             .font(Theme.body(16))
             #if DEBUG
             .task {
+                if openScreen == "blocked" {
+                    openScreen = nil
+                    try? await Task.sleep(for: .seconds(2))
+                    if let id = blocked.singers.first?.id { scroll.scrollTo(id, anchor: .center) }
+                }
                 guard openScreen == "account" else { return }
                 openScreen = nil
                 askingDeleteAccount = true
@@ -165,7 +188,7 @@ struct SettingsView: View {
             .toolbar(.hidden, for: .navigationBar)
             #if DEBUG
             .navigationDestination(isPresented: $openSounds) { SoundsView() }
-            .navigationDestination(isPresented: Binding(get: { openScreen != nil && openScreen != "account" }, set: { if !$0 { openScreen = nil } })) {
+            .navigationDestination(isPresented: Binding(get: { openScreen != nil && openScreen != "account" && openScreen != "blocked" }, set: { if !$0 { openScreen = nil } })) {
                 switch openScreen {
                 case "voice": VoicePickerView()
                 case "connect": ConnectClaudeView()

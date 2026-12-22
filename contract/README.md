@@ -140,6 +140,14 @@ A routine step can override `tempo_bpm`, `ladder.start` and `ladder.end`; overri
 
 An entry's `id` is the server's own, not the pack's record ID, since two singers can hold the same seed pack. It never carries a user ID, a recording's or file's hash, or a file's name. The order and IDs don't depend on who asks.
 
+`owner_key` is the server's opaque name for the pack's singer, the same on all their packs and stable over time. It is what the app blocks by. It is not the user ID and works nowhere else.
+
+**Reporting.** `POST /api/v1/discover/{id}/reports` with `{"reason": "…"}` needs no sign-in and answers 204. `reason` is `offensive`, `harmful` (could hurt a voice), `spam`, `copied`, or `blocked`. The server counts reports per pack and reason and stores nothing about who sent them. A pack that isn't listed answers 404 `not_listed`. A report hides nothing by itself: a moderator takes the pack down or keeps it.
+
+**Blocking.** The phone keeps the list of blocked singers and leaves their packs out of what it shows, signed in or not. The server's answer stays the same for everyone and never learns who blocked whom. Blocking also sends a `blocked` report for the pack it was done from, so a moderator sees it. A block works without a signal; its report is then lost.
+
+**What is never listed.** Packs a moderator took down, packs of a singer a moderator stopped from sharing, and packs whose names or texts contain a word on the server's list of slurs and crude words. The owner's library is untouched and still says `shared`.
+
 ## Deleting the account
 
 `DELETE /api/v1/me` erases the singer: records, sign-ins on every device, Claude's connections, connect codes and files. It can't be undone, and signing in again makes a new singer with a new user ID.

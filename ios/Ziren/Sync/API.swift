@@ -116,6 +116,16 @@ final class API {
         return r.packs
     }
 
+    /// Why a shared pack is reported, as the contract names it.
+    enum ReportReason: String, CaseIterable {
+        case offensive, harmful, spam, copied, blocked
+    }
+
+    /// Tells the moderator about a shared pack. Needs no sign-in, and doesn't say who is asking.
+    func report(pack id: String, _ reason: ReportReason) async throws {
+        let _: Empty? = try await send("POST", "/api/v1/discover/\(id)/reports", body: ["reason": reason.rawValue], auth: false)
+    }
+
     struct ConnectCode: Decodable {
         var code: String
         var expiresAt: Date

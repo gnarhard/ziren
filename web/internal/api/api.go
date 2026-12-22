@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -55,6 +56,7 @@ func (a *API) Routes(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("GET /api/v1/catalog", a.catalog)
 	mux.HandleFunc("GET /api/v1/discover", a.discover)
+	mux.HandleFunc("POST /api/v1/discover/{id}/reports", a.report)
 	mux.HandleFunc("GET /api/v1/sound-banks/{id}", a.soundBank)
 	mux.Handle("POST /api/v1/connect-codes", a.signedIn(a.connectCode))
 	mux.Handle("DELETE /api/v1/connections", a.signedIn(a.disconnect))
@@ -246,6 +248,33 @@ func (a *API) discover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, contract.DiscoverResponse{Packs: packs})
+}
+
+// report counts a report of a shared pack. It needs no sign-in, as Discover
+// doesn't, and nothing about who sent it is kept.
+func (a *API) report(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if !slices.Contains(store.ReportReasons, in.Reason) {
+		Error(w, http.StatusBadRequest, "bad_reason", "The reason must be one of: "+strings.Join(store.ReportReasons, ", ")+".")
+		return
+	}
+	id := r.PathValue("id")
+	err := a.Store.Report(r.Context(), id, in.Reason)
+	if errors.Is(err, store.ErrNotFound) {
+		Error(w, http.StatusNotFound, "not_listed", "That pack is no longer in Discover.")
+		return
+	}
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	a.Log.Warn("a shared pack was reported; see /moderation", "listing", id, "reason", in.Reason)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *API) connectCode(w http.ResponseWriter, r *http.Request) {

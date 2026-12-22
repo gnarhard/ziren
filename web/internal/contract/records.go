@@ -205,6 +205,7 @@ type DiscoverPack struct {
 	ID        string     `json:"id"` // the listing's own, not the pack record's
 	Name      string     `json:"name"`
 	Color     string     `json:"color,omitempty"`
+	OwnerKey  string     `json:"owner_key"` // the same on all of a singer's packs; not their user ID
 	OwnerName *string    `json:"owner_name,omitempty"`
 	UpdatedAt Time       `json:"updated_at"`
 	Routines  []Routine  `json:"routines"`

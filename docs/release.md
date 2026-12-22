@@ -8,16 +8,20 @@ Done:
 - [x] Privacy manifest, microphone text, export compliance flag.
 - [x] Privacy and support pages, written but not deployed.
 - [x] Discover lists the packs singers share.
+- [x] Discover has what App Review guideline 1.2 asks for: a word filter, Report pack, Block singer, and a contact on `/support`.
 - [x] Four 6.9-inch screenshots in `ios/AppStore/screenshots`.
 
 To do, in this order:
 
-- [ ] Pick a support email. Set `SUPPORT_EMAIL` as a Fly secret and pass it as `ziren.Options.SupportEmail` in the gnarhard server. Never commit it: this repo is public.
-- [ ] Decide how shared packs are moderated. App Review guideline 1.2 asks apps that show other people's content for a filter, a way to report it, a way to block its author, and a contact. Discover has none of these yet. Build them, or leave Discover out of 1.0.
+- [ ] Set two Fly secrets and pass them in the gnarhard server: `SUPPORT_EMAIL` as `ziren.Options.SupportEmail` (the address is picked; don't commit it, this repo is public) and `MODERATION_KEY` as `ziren.Options.ModerationKey` (20 random characters or more).
 - [ ] Revoke the Apple token when an account is deleted. Apple asks this of apps with Sign in with Apple. It needs a Sign in with Apple key from the developer account.
 - [ ] Deploy the server. Until then, account deletion, Discover, `/privacy` and `/support` don't work in production.
 - [ ] Upload a build (`make ios-release`) and try it on a phone, signed out and signed in.
 - [ ] Fill in App Store Connect: listing, privacy answers, age rating, review notes.
+
+## Moderating Discover
+
+Open `https://ziren.gnarhard.com/moderation` and type the moderation key as the password. It lists reported packs, with buttons to keep one, take it down, or take down everything by its singer. Nothing tells you about a new report yet: the server only logs `a shared pack was reported`. Look every day, since Apple expects an answer within 24 hours.
 
 ## Listing (draft)
 
@@ -44,4 +48,4 @@ Match `ios/Ziren/Resources/PrivacyInfo.xcprivacy`: user ID, name, audio, photos 
 
 ## Review notes (draft)
 
-> Ziren works fully without an account. To hear it, open Routines and tap Play. Sign in with Apple is in Settings and only adds sync. Delete account is in the same place. The microphone is used only to record a cue and to find your vocal range.
+> Ziren works fully without an account. To hear it, open Routines and tap Play. Sign in with Apple is in Settings and only adds sync. Delete account is in the same place. The microphone is used only to record a cue and to find your vocal range. Discover shows packs that singers share. Each has Report pack and Block singer at the bottom, and we review reports within 24 hours.

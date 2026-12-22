@@ -353,7 +353,7 @@ struct PackSheet: View {
             Toggle(isOn: $shared) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Share in Discover").font(Theme.body(16, .semibold)).foregroundStyle(Theme.text)
-                    Text("Anyone can see its routines and exercises, and your name.")
+                    Text("Anyone can see its routines and exercises, and your name. No hateful or sexual content, and no spam.")
                         .font(Theme.body(13)).foregroundStyle(Theme.secondary)
                 }
             }

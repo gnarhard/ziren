@@ -317,7 +317,27 @@ struct ExpansionFixture: Decodable {
         let r = try Wire.decoder().decode(DiscoverResponse.self, from: Data(contentsOf: contractURL("fixtures/discover/list.json")))
         #expect(r.packs.map(\.name) == ["Rock gig", "Vocal Warmups v12"])
         #expect(r.packs[0].ownerName == "Bea" && r.packs[1].ownerName == nil)
+        #expect(r.packs[0].ownerKey == "a1b2c3d4e5f60718293a4b5c6d7e8f90")
         #expect(r.packs[0].routines[0].steps[0].exerciseID == r.packs[0].exercises[0].id)
         #expect(r.packs[0].exercises[0].media?.isVideo == true)
+    }
+
+    @Test @MainActor func blockingHidesAllOfASingersPacksUntilUnblocked() throws {
+        let packs = try Wire.decoder().decode(DiscoverResponse.self, from: Data(contentsOf: contractURL("fixtures/discover/list.json"))).packs
+        var second = packs[0]
+        second.id = "another"
+        let list = packs + [second]
+        let defaults = try #require(UserDefaults(suiteName: "BlockedSingersTests"))
+        defaults.removePersistentDomain(forName: "BlockedSingersTests")
+        let blocked = BlockedSingers(defaults: defaults)
+        #expect(blocked.visible(list) == list)
+        blocked.block(packs[0])
+        blocked.block(second)
+        #expect(blocked.visible(list) == [packs[1]])
+        // It is remembered, with the name to unblock by, once per singer.
+        let reopened = BlockedSingers(defaults: defaults)
+        #expect(reopened.singers.map(\.name) == ["Bea"])
+        reopened.unblock(packs[0].ownerKey)
+        #expect(BlockedSingers(defaults: defaults).visible(list) == list)
     }
 }
