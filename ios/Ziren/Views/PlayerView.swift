@@ -34,9 +34,20 @@ struct PlayerView: View {
         })
     }
 
+    /// The whole player on one screen. A small phone gets a tighter version,
+    /// so the controls and Stop are never below the edge; only the largest
+    /// text sizes scroll.
     private func content(_ item: Player.Item, _ routine: Routine) -> some View {
+        ViewThatFits(in: .vertical) {
+            page(item, routine, tight: false)
+            page(item, routine, tight: true)
+            ScrollView { page(item, routine, tight: true) }.scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private func page(_ item: Player.Item, _ routine: Routine, tight: Bool) -> some View {
         let pattern = item.exercise.pattern?.withOverrides(item.step)
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: tight ? 7 : 12) {
                 header(routine).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 progress
                 VStack(alignment: .leading, spacing: 2) {
@@ -80,7 +91,7 @@ struct PlayerView: View {
                 TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : 1.0 / 30, paused: !player.isPlaying)) { _ in
                     let pos = pattern == nil ? nil : player.position(at: player.playhead())
                     let video = item.exercise.media.flatMap { $0.isVideo && MediaStore.has($0) ? MediaStore.file(for: $0) : nil }
-                    VStack(spacing: 12) {
+                    VStack(spacing: tight ? 7 : 12) {
                         if let video {
                             StepVideo(url: video, time: player.mediaTime(), playing: player.isPlaying)
                                 .aspectRatio(16 / 9, contentMode: .fit)
@@ -93,7 +104,7 @@ struct PlayerView: View {
                             NowCard(position: pos, keys: (try? pattern.ladder.keys()) ?? [], pattern: pattern)
                             VStack(alignment: .trailing, spacing: 4) {
                                 ExerciseFrieze(pattern: pattern, category: item.exercise.category, style: .player, live: true)
-                                    .frame(minHeight: video == nil && item.exercise.instructions == nil ? 140 : 104, maxHeight: .infinity)
+                                    .frame(minHeight: tight ? 80 : video == nil && item.exercise.instructions == nil ? 140 : 104, maxHeight: .infinity)
                                     .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
                                     .clipShape(RoundedRectangle(cornerRadius: 8))
                                 // Under the frieze, so it never covers a figure. The line
@@ -106,7 +117,7 @@ struct PlayerView: View {
                             }
                             .padding(10)
                             .figure(radius: 16)
-                            PianoStrip(pattern: pattern, position: pos)
+                            PianoStrip(pattern: pattern, position: pos, height: tight ? 60 : 84)
                         } else if video == nil, let text = item.exercise.instructions?.text {
                             ScrollView {
                                 Text(text).font(Theme.body(20)).foregroundStyle(Theme.text)
@@ -143,10 +154,9 @@ struct PlayerView: View {
                 .padding(.top, 4)
             }
             .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 12)
+            .padding(.top, tight ? 0 : 8)
+            .padding(.bottom, tight ? 8 : 12)
             .frame(maxHeight: .infinity, alignment: .top)
-            .fitsWithoutScrolling()
     }
 
     private func header(_ routine: Routine) -> some View {
@@ -305,6 +315,7 @@ struct NowCard: View {
 struct PianoStrip: View {
     var pattern: Pattern
     var position: StepPosition?
+    var height: CGFloat = 84
 
     private static let black: Set<Int> = [1, 3, 6, 8, 10]
 
@@ -334,7 +345,7 @@ struct PianoStrip: View {
                 }
             }
             for b in blacks {
-                let r = CGRect(x: b.x, y: 0, width: 12, height: 50)
+                let r = CGRect(x: b.x, y: 0, width: 12, height: size.height * 0.6)
                 if b.on {
                     // Gold alone reads as a gap between white keys, so a
                     // lit black key keeps a black rim around its gold.
@@ -346,7 +357,7 @@ struct PianoStrip: View {
                 }
             }
         }
-        .frame(height: 84)
+        .frame(height: height)
         .padding(4)
         .background(Theme.pianoBackground, in: RoundedRectangle(cornerRadius: 10))
         .accessibilityElement()

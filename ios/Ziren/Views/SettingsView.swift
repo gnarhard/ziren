@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(API.self) private var api
     @Environment(SyncService.self) private var sync
+    @State private var voiceName = "Automatic"
     @State private var nonce = API.makeNonce()
     @State private var name = ""
     @FocusState private var nameFocused: Bool
@@ -36,7 +37,8 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Theme.surface)
                 Section {
-                    FigureLink("Voice", value: VoicePickerView.currentName(store.settings)) { VoicePickerView() }
+                    FigureLink("Voice", value: voiceName) { VoicePickerView() }
+                        .task(id: store.settings.voiceID) { voiceName = await Cues.voiceName(store.settings.voiceID) }
                     VStack(alignment: .leading) {
                         HStack {
                             Text("Speaking speed")

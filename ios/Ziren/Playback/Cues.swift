@@ -41,6 +41,14 @@ nonisolated enum Cues {
         return automaticVoice()
     }
 
+    /// The chosen voice's name, for the Settings row.
+    static func voiceName(_ id: String?) async -> String {
+        await ask {
+            if let id, let v = AVSpeechSynthesisVoice(identifier: id) { return v.name }
+            return automaticVoice().map { "Automatic (\($0.name))" } ?? "Automatic"
+        }
+    }
+
     /// The best English voice installed: a Siri voice, then premium, then enhanced, then default.
     static func automaticVoice() -> AVSpeechSynthesisVoice? {
         let english = VoiceInfo.installed().filter { $0.language.hasPrefix("en") }
@@ -61,9 +69,23 @@ nonisolated enum Cues {
         private var samples: [Float] = []
         private var rate = 0.0
         private var cont: CheckedContinuation<[Float], Never>?
-        var synth: AVSpeechSynthesizer?
+        private var synth: AVSpeechSynthesizer?
+        private var started = false
 
         init(_ cont: CheckedContinuation<[Float], Never>) { self.cont = cont }
+
+        var isStarted: Bool { lock.withLock { started } }
+        var isFinished: Bool { lock.withLock { cont == nil } }
+
+        /// Keeps the synthesizer while it speaks. False if time already ran out.
+        func start(_ s: AVSpeechSynthesizer) -> Bool {
+            lock.withLock {
+                guard cont != nil else { return false }
+                started = true
+                synth = s
+                return true
+            }
+        }
 
         func add(_ pcm: AVAudioPCMBuffer) {
             lock.lock(); defer { lock.unlock() }
@@ -94,24 +116,40 @@ nonisolated enum Cues {
         deinit { box.finish() }
     }
 
+    /// Finding a voice asks iOS, which can stall for minutes. One queue, so a
+    /// stall holds up one thread and not the ones Swift runs its tasks on.
+    private static let speaking = DispatchQueue(label: "com.gnarhard.ziren.cues", qos: .userInitiated)
+
+    /// Asks about voices away from the main thread, so a stall can't freeze a screen.
+    static func ask<T: Sendable>(_ question: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { c in speaking.async { c.resume(returning: question()) } }
+    }
+
+    /// The text as speech, or nothing if iOS doesn't start on it within a few
+    /// seconds: a routine without its spoken cue beats one that never starts.
     static func spoken(_ text: String, settings: Settings) async -> [Float] {
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = voice(settings)
-        utterance.rate = Float(min(max(settings.speechRate ?? 0.5, 0.2), 0.7))
-        return await withCheckedContinuation { (cont: CheckedContinuation<[Float], Never>) in
+        await withCheckedContinuation { (cont: CheckedContinuation<[Float], Never>) in
             let box = Box(cont)
-            let synth = AVSpeechSynthesizer()
-            box.synth = synth
-            let release = Release(box)
-            synth.write(utterance) { buffer in
-                guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 else {
-                    release.box.finish()
-                    return
+            speaking.async {
+                guard !box.isFinished else { return }
+                let utterance = AVSpeechUtterance(string: text)
+                utterance.voice = voice(settings)
+                utterance.rate = Float(min(max(settings.speechRate ?? 0.5, 0.2), 0.7))
+                let synth = AVSpeechSynthesizer()
+                guard box.start(synth) else { return }
+                let release = Release(box)
+                synth.write(utterance) { buffer in
+                    guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 else {
+                        release.box.finish()
+                        return
+                    }
+                    release.box.add(pcm)
                 }
-                release.box.add(pcm)
             }
             Task {
-                try? await Task.sleep(for: .seconds(20))
+                try? await Task.sleep(for: .seconds(4))
+                if !box.isStarted { box.finish() }
+                try? await Task.sleep(for: .seconds(16))
                 box.finish()
             }
         }

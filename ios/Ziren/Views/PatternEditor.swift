@@ -184,7 +184,8 @@ struct PatternEditor: View {
 
     private var addBar: some View {
         HStack(spacing: 8) {
-            lengthButtons(current: length) { length = $0 }
+            // Takes what the other buttons leave, down to a narrow phone.
+            lengthButtons(current: length) { length = $0 }.layoutPriority(1)
             Button { change { $0.notes.append(Note(offset: nil, beats: length)) } } label: { Text("Rest").lineLimit(1).fixedSize() }
                 .buttonStyle(QuietButtonStyle())
             Spacer(minLength: 0)
@@ -224,7 +225,7 @@ struct PatternEditor: View {
                 Button { set(v) } label: {
                     Text(Self.lengthLabel(v)).font(Theme.mono(14, .semibold))
                         .foregroundStyle(on ? Theme.ink : Theme.text)
-                        .frame(width: 44, height: 40)
+                        .frame(minWidth: 34, maxWidth: 44, minHeight: 40, maxHeight: 40)
                         .background(on ? Theme.gold : .clear, in: RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
@@ -296,7 +297,8 @@ struct PatternEditor: View {
             }
             StepKeyboard(base: base, lit: lit, selected: selected.flatMap { pattern.notes.indices.contains($0) ? pattern.notes[$0].offset : nil },
                          label: { (selected != nil ? "Change note to " : "Add ") + Music.spokenStep($0) }, tap: tapKey)
-                .frame(height: 160)
+                // Shorter on a small phone, so Play stays on the screen.
+                .frame(minHeight: 116, idealHeight: 116, maxHeight: 160)
         }
         .onChange(of: selected) { _, s in
             // Show the keys around the note being changed.

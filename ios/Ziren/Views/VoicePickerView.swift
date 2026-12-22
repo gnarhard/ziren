@@ -6,6 +6,8 @@ import SwiftUI
 struct VoicePickerView: View {
     @Environment(LibraryStore.self) private var store
     @State private var voices: [VoiceInfo] = []
+    /// The voice Automatic uses now, once iOS has said.
+    @State private var automatic: String?
     @State private var speaker = AVSpeechSynthesizer()
 
     static let sample = "Lip trills next. Keep it light, and slide all the way up."
@@ -25,7 +27,7 @@ struct VoicePickerView: View {
     var body: some View {
         List {
             Section {
-                row(title: "Automatic", detail: Cues.automaticVoice().map { "Now \($0.name)" }, selected: store.settings.voiceID == nil) {
+                row(title: "Automatic", detail: automatic.map { "Now \($0)" }, selected: store.settings.voiceID == nil) {
                     choose(nil)
                 }
             } footer: {
@@ -54,7 +56,10 @@ struct VoicePickerView: View {
         .navigationTitle("Voice")
         .figureBackButton()
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { voices = VoiceInfo.installed().filter { $0.language.hasPrefix("en") } }
+        .task {
+            voices = await Cues.ask { VoiceInfo.installed().filter { $0.language.hasPrefix("en") } }
+            automatic = await Cues.ask { Cues.automaticVoice()?.name }
+        }
         .onDisappear { speaker.stopSpeaking(at: .immediate) }
     }
 
@@ -94,11 +99,5 @@ struct VoicePickerView: View {
 
     static func languageName(_ code: String) -> String {
         Locale.current.localizedString(forIdentifier: code) ?? code
-    }
-
-    /// The chosen voice's name, for the Settings row.
-    static func currentName(_ settings: Settings) -> String {
-        if let id = settings.voiceID, let v = AVSpeechSynthesisVoice(identifier: id) { return v.name }
-        return Cues.automaticVoice().map { "Automatic (\($0.name))" } ?? "Automatic"
     }
 }
