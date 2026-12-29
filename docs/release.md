@@ -19,8 +19,11 @@ To do, in this order:
 Apple reviewed build 15 and asked for more information (guideline 2.1). The answers are in `ios/fastlane/metadata/review_information/notes.txt`.
 
 - [x] Upload build 16, with the fixes for silence after the background and the playhead's dot.
-- [ ] Attach build 16 to version 1.0 in App Store Connect.
-- [ ] Try it from TestFlight on a phone, signed out and signed in. Start a routine, play something in another app, come back, and tap Play.
+- [ ] Upload build 17, with signing in by email. The server has to be deployed first: iPhones read which links open the app from it when they install the build.
+- [ ] Attach build 17 to version 1.0 in App Store Connect.
+- [ ] Put the demo account in App Store Connect, under Sign-In Information: the address and code set as `ZIREN_REVIEW_EMAIL` and `ZIREN_REVIEW_CODE` on the server. They stay out of this public repo.
+- [ ] Add Email Address to the privacy answers and publish them.
+- [ ] Try it from TestFlight on a phone, signed out and signed in. Sign in by email, and check that the link opens the app. Start a routine, play something in another app, come back, and tap Play.
 - [ ] Record the screen on that phone, starting with the app's launch: play a routine, sign in, share a pack, report a pack, block a singer, and delete the account last.
 - [ ] Send the review notes to App Store Connect, reply to Apple with the same text and the recording, and resubmit.
 - [ ] Once Apple approves it: set `appStoreURL` in `web/internal/server/home.go`, deploy, and add `https://ziren.gnarhard.com/sitemap.xml` to Google Search Console and Bing Webmaster Tools.
@@ -43,7 +46,7 @@ PATH="/opt/homebrew/opt/ruby/bin:$PATH" bundle exec fastlane ios listing
 
 ## Privacy answers
 
-Match `ios/Ziren/Resources/PrivacyInfo.xcprivacy`: user ID, name, audio, photos or videos, and other user content. All are linked to the singer and used only to run the app. No tracking.
+Match `ios/Ziren/Resources/PrivacyInfo.xcprivacy`: user ID, name, email address, audio, photos or videos, and other user content. All are linked to the singer and used only to run the app. No tracking.
 
 ## Age rating
 

@@ -1,5 +1,5 @@
 1. SCREEN RECORDING
-Attached to our reply in App Store Connect. Recorded on an iPhone, from launch: playing a routine, Sign in with Apple, sharing a pack, reporting a pack, blocking a singer, and deleting the account.
+Attached to our reply in App Store Connect. Recorded on an iPhone, from launch: playing a routine, signing in, sharing a pack, reporting a pack, blocking a singer, and deleting the account.
 
 2. PURPOSE AND AUDIENCE
 Ziren is a vocal warm-up app for singers, from beginners to working performers. Warming up usually means handling a phone or a piano between exercises. Ziren plays a whole routine hands-free: it says what to sing, plays the notes, and moves through the singer's range. Singers can use the four routines included or build their own.
@@ -10,7 +10,8 @@ No account, login, or sample file is needed to play routines, make exercises, or
 - Set your range: Settings, Your range.
 - Build: open Exercises to make or change an exercise.
 - Discover: browse packs that other singers share.
-- Sign in: Settings, Account, Sign in with Apple. It is the only sign-in, so there is no demo password; any Apple Account works. It adds sync, sharing, and connecting Claude.
+- Sign in: Settings, Account. Use Sign in with Apple, or Continue with email, which sends a link and a six-digit code. There are no passwords. Signing in adds sync, sharing, and connecting Claude.
+- Demo account: tap Continue with email, type the user name from the Sign-In Information, and tap Send email. Then type the password from the Sign-In Information as the code. No email is sent for this account, and the code always works.
 - Share: when signed in, open your pack in Packs, tap Edit, and turn on Share in Discover.
 - Delete account: Settings, Account, Delete account. It erases the account from our server. Routines on the phone stay.
 
@@ -22,6 +23,7 @@ Used only to find the singer's vocal range and to record their own spoken cues.
 
 4. EXTERNAL SERVICES
 - Sign in with Apple: optional sign-in.
+- Resend: delivers the sign-in emails.
 - Our own server at ziren.gnarhard.com, hosted on Fly.io: sync, Discover, and reports.
 - Cloudflare R2: stores synced recordings and the optional sound downloads.
 - Claude, by Anthropic: optional. A singer who has their own Claude account can connect it to Ziren with a code from Settings, and ask Claude to build routines. The app itself sends nothing to Claude and works fully without it.
