@@ -47,7 +47,7 @@ type API struct {
 	Bucket *r2.Bucket  // nil or unconfigured: blob endpoints answer 503
 	Seed   contract.Seed
 	Log    *slog.Logger
-	// DevLogin turns on POST /api/v1/auth/dev, which signs in a fixed test
+	// DevLogin turns on POST /api/v1/auth/dev, which signs in a test
 	// singer without Apple. Never on in production.
 	DevLogin bool
 }
@@ -197,7 +197,11 @@ func (a *API) signInApple(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) signInDev(w http.ResponseWriter, r *http.Request) {
-	user, err := a.startAccount(r.Context(), "dev", "")
+	sub := "dev"
+	if singer := r.URL.Query().Get("singer"); singer != "" {
+		sub += ":" + singer
+	}
+	user, err := a.startAccount(r.Context(), sub, "")
 	if err != nil {
 		a.fail(w, r, err)
 		return

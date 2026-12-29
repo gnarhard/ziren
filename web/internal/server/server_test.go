@@ -250,6 +250,32 @@ func (h *harness) tool(token, name string, args any) (string, bool) {
 	return out.Result.Content[0].Text, out.Result.IsError
 }
 
+// Each named test singer is an account of their own; the same name is the same one.
+func TestDevSingers(t *testing.T) {
+	h := newHarness(t)
+	var app, mara, again tokens
+	h.do("POST", "/api/v1/auth/dev", "", nil, &app)
+	h.do("POST", "/api/v1/auth/dev?singer=mara", "", nil, &mara)
+	h.do("POST", "/api/v1/auth/dev?singer=mara", "", nil, &again)
+	name := func(token string) string {
+		var me struct {
+			DisplayName *string `json:"display_name"`
+		}
+		h.do("GET", "/api/v1/me", token, nil, &me)
+		if me.DisplayName == nil {
+			return ""
+		}
+		return *me.DisplayName
+	}
+	h.do("PATCH", "/api/v1/me", mara.AccessToken, map[string]any{"display_name": "Mara"}, nil)
+	if got := name(again.AccessToken); got != "Mara" {
+		t.Errorf("mara signed in again is %q", got)
+	}
+	if got := name(app.AccessToken); got == "Mara" {
+		t.Error("the app's test singer is mara too")
+	}
+}
+
 func TestClaudeFlow(t *testing.T) {
 	h := newHarness(t)
 	var tk tokens

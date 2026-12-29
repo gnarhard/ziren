@@ -15,6 +15,8 @@ make web-test
 
 `ZIREN_DEV_LOGIN=1` adds `POST /api/v1/auth/dev`, which signs in a fixed test singer without Apple. The simulator build of the app uses it. Never set it in production.
 
+`make web-demo` runs the same server on its own database, `web/tmp/demo.db`, with four more test singers who share packs in Discover (`scripts/demo_singers.py`), to show reporting and blocking. `POST /api/v1/auth/dev?singer=<name>` signs in any other test singer.
+
 `cmd/ziren` reads:
 
 | Variable | Default | |

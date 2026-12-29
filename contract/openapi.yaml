@@ -42,8 +42,14 @@ paths:
 
   /api/v1/auth/dev:
     post:
-      summary: Signs in a fixed test singer. Exists only when the server runs with ZIREN_DEV_LOGIN=1.
+      summary: Signs in a test singer. Exists only when the server runs with ZIREN_DEV_LOGIN=1.
       security: []
+      parameters:
+        - name: singer
+          in: query
+          required: false
+          description: Which test singer. Leave out for the one the app uses.
+          schema: { type: string }
       responses:
         "200": { $ref: "#/components/responses/Tokens" }
 
