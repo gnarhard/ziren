@@ -173,12 +173,17 @@ nonisolated struct FriezeLayout: Sendable {
     }
 
     /// Figure k's top edge from beat a to beat b. `samples` is how many
-    /// points a whole figure gets.
+    /// points a whole figure gets, on top of the ones each glide needs: a
+    /// quick glide falls between two even samples, which would cut its corners.
     func line(_ k: Int, from a: Double = 0, to b: Double? = nil, samples: Int = 24) -> [CGPoint] {
         let c = figures[k].contour
         let end = b ?? c.beats
         let n = max(2, Int((Double(samples) * (end - a) / max(c.beats, 0.001)).rounded(.up)))
-        return (0...n).map { point(k, beat: a + (end - a) * Double($0) / Double(n)) }
+        let even = (0...n).map { a + (end - a) * Double($0) / Double(n) }
+        let glides = c.segments.flatMap { s in
+            s.glide > 0 ? (0...8).map { s.start + s.glide * Double($0) / 8 } : [s.start]
+        }
+        return (even + glides.filter { $0 > a && $0 < end }).sorted().map { point(k, beat: $0) }
     }
 
     /// Figure k's whole shape: its top edge, closed along the ground.

@@ -106,6 +106,29 @@ import Testing
         #expect(l.outline(3).suffix(2) == [CGPoint(x: 94, y: 166), CGPoint(x: 74, y: 166)])
     }
 
+    /// The playhead's dot rides the drawn edge: wherever it is, the line
+    /// passes under it, however narrow the figure or quick the glide.
+    @Test(arguments: ["scale", "siren"]) func theDotStaysOnTheDrawnLine(_ category: String) {
+        let p = pattern([(0, 0.25), (12, 0.25), (0, 0.25), (7, 1), (nil, 0.5), (0, 0.5)])
+        let figures = Frieze.exercise(p, category: category).figures
+        let l = FriezeLayout(figures: figures, size: CGSize(width: 360, height: 220), pad: 12, plinth: 16)
+        let line = l.line(3, samples: max(8, Int(l.figureWidth / 1.5)))
+        let beats = figures[3].contour.beats
+        let worst = (0...2000).map { i -> Double in
+            let dot = l.point(3, beat: beats * Double(i) / 2000)
+            return zip(line, line.dropFirst()).map { distance(dot, $0, $1) }.min()!
+        }.max()!
+        #expect(worst < 0.5, "the dot leaves the line by \(worst) pt")
+        // Its peak is drawn at full height, not clipped between two samples.
+        #expect(abs(line.map(\.y).min()! - l.y(3, pitch: 12)) < 1e-9)
+    }
+
+    private func distance(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> Double {
+        let dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy
+        let u = len == 0 ? 0 : min(1, max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len))
+        return hypot(p.x - a.x - u * dx, p.y - a.y - u * dy)
+    }
+
     /// The pattern editor draws its line over a grid of beats and half
     /// steps: every note must sit on its pitch's line, at its beat.
     @Test @MainActor func editorLineFallsOnItsGrid() {
