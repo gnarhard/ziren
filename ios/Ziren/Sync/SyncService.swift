@@ -12,19 +12,61 @@ final class SyncService {
     private(set) var lastSynced: Date?
     private(set) var lastError: String?
     /// The name the singer goes by. Packs show it as their owner.
-    private(set) var displayName: String? = UserDefaults.standard.string(forKey: SyncService.nameKey)
+    private(set) var displayName: String?
+    /// The address the singer signs in with, "Apple" for an Apple account, or
+    /// nil until the server has said.
+    private(set) var account: String?
+    /// Whose library this phone holds: the last account synced, if any.
+    private var lastUser: String? {
+        didSet { defaults.set(lastUser, forKey: Self.userKey) }
+    }
 
     @ObservationIgnored private var pending: Task<Void, Never>?
-    @ObservationIgnored private var api: API { .shared }
-    @ObservationIgnored private var store: LibraryStore { .shared }
+    @ObservationIgnored private let api: API
+    @ObservationIgnored private let store: LibraryStore
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(api: API = .shared, store: LibraryStore = .shared, defaults: UserDefaults = .standard) {
+        self.api = api
+        self.store = store
+        self.defaults = defaults
+        displayName = defaults.string(forKey: Self.nameKey)
+        account = defaults.string(forKey: Self.accountKey)
+        lastUser = defaults.string(forKey: Self.userKey)
+    }
+
+    /// Signed in to a different account than the one whose library is on this
+    /// phone. Nothing syncs until the singer picks: switching replaces the
+    /// library, and edits that never synced would be gone.
+    var mustSwitch: Bool {
+        guard let user = api.tokens?.userID, let lastUser else { return false }
+        return user != lastUser
+    }
+
+    /// Take the signed-in account's library in place of the one here.
+    func switchAccount() async {
+        while isSyncing { try? await Task.sleep(for: .milliseconds(100)) }
+        guard mustSwitch, let user = api.tokens?.userID else { return }
+        store.reset()
+        displayName = nil
+        account = nil
+        lastSynced = nil
+        for key in [Self.uploadedKey, Self.nameKey, Self.namePendingKey, Self.accountKey] { defaults.removeObject(forKey: key) }
+        lastUser = user
+        await sync()
+    }
+
+    /// Sign out again and leave the library here as it was.
+    func keepAccount() async { await api.signOut() }
 
     private static let userKey = "syncedUserID"
     private static let uploadedKey = "uploadedCues"
     private static let nameKey = "displayName"
     private static let namePendingKey = "displayNamePending"
+    private static let accountKey = "signedInAs"
 
     /// The singer whose library this is: the one signed in, else the last one synced.
-    var userID: String? { api.tokens?.userID ?? UserDefaults.standard.string(forKey: Self.userKey) }
+    var userID: String? { api.tokens?.userID ?? lastUser }
 
     /// Whether a pack is the singer's own.
     func owns(_ p: Pack) -> Bool { p.isOwned(by: userID) }
@@ -34,22 +76,24 @@ final class SyncService {
         let t = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
         guard !t.isEmpty, t != displayName else { return }
         displayName = t
-        UserDefaults.standard.set(t, forKey: Self.nameKey)
-        UserDefaults.standard.set(true, forKey: Self.namePendingKey)
+        defaults.set(t, forKey: Self.nameKey)
+        defaults.set(true, forKey: Self.namePendingKey)
         soon()
     }
 
     private func syncName() async throws {
         let me: API.Me
-        if UserDefaults.standard.bool(forKey: Self.namePendingKey), let name = displayName {
+        if defaults.bool(forKey: Self.namePendingKey), let name = displayName {
             me = try await api.setDisplayName(name)
-            UserDefaults.standard.set(false, forKey: Self.namePendingKey)
+            defaults.set(false, forKey: Self.namePendingKey)
         } else {
             me = try await api.me()
         }
+        account = me.email ?? "Apple"
+        defaults.set(account, forKey: Self.accountKey)
         if let n = me.displayName {
             displayName = n
-            UserDefaults.standard.set(n, forKey: Self.nameKey)
+            defaults.set(n, forKey: Self.nameKey)
         } else if let name = displayName {
             // Named while signed out: send it up now.
             _ = try await api.setDisplayName(name)
@@ -69,11 +113,13 @@ final class SyncService {
         try await api.deleteAccount()
         store.detach(from: user)
         displayName = nil
+        account = nil
         lastSynced = nil
         lastError = nil
-        for key in [Self.userKey, Self.uploadedKey, Self.nameKey, Self.namePendingKey] {
-            UserDefaults.standard.removeObject(forKey: key)
+        for key in [Self.uploadedKey, Self.nameKey, Self.namePendingKey, Self.accountKey] {
+            defaults.removeObject(forKey: key)
         }
+        lastUser = nil
     }
 
     /// Sync a couple of seconds from now, so a burst of edits goes up once.
@@ -87,20 +133,11 @@ final class SyncService {
     }
 
     func sync() async {
-        guard api.isSignedIn, !isSyncing else { return }
+        guard api.isSignedIn, !mustSwitch, !isSyncing else { return }
         isSyncing = true
         defer { isSyncing = false }
         do {
-            // A different account than last time: start over from the seed.
-            let user = api.tokens?.userID
-            if let last = UserDefaults.standard.string(forKey: Self.userKey), last != user {
-                store.reset()
-                displayName = nil
-                UserDefaults.standard.removeObject(forKey: Self.nameKey)
-                UserDefaults.standard.set(false, forKey: Self.namePendingKey)
-            }
-            UserDefaults.standard.set(user, forKey: Self.userKey)
-
+            lastUser = api.tokens?.userID
             try await syncName()
             try await pullAll()
             // Cue recordings are small and go first; exercise media moves after.
@@ -156,7 +193,7 @@ final class SyncService {
     /// whose upload failed is tried again on the next sync.
     private func uploadBlobs(media: Bool) async {
         let user = api.tokens?.userID
-        var uploaded = Set(UserDefaults.standard.stringArray(forKey: Self.uploadedKey) ?? [])
+        var uploaded = Set(defaults.stringArray(forKey: Self.uploadedKey) ?? [])
         var files: [(sha: String, file: URL, type: String)] = []
         for e in store.exercises {
             if !media, let sha = e.cue.audioSHA256 { files.append((sha, Cues.file(for: sha), "audio/mp4")) }
@@ -172,7 +209,7 @@ final class SyncService {
         }
         // The account may have been deleted or changed while files went up.
         guard api.tokens?.userID == user else { return }
-        UserDefaults.standard.set(Array(uploaded), forKey: Self.uploadedKey)
+        defaults.set(Array(uploaded), forKey: Self.uploadedKey)
     }
 
     /// Fetch recordings and exercise media added on another device, so they

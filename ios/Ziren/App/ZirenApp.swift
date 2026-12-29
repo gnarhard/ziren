@@ -42,12 +42,15 @@ struct ZirenApp: App {
     ///   -ZirenDevSync YES        sign in to the local server's test singer and sync
     ///   -ZirenAutoplay <id>      start a routine
     ///   -ZirenDownloadBank <id>  download a catalog sound bank
+    ///   -ZirenEmailSignIn <address>|ask  ask for a sign-in email, or only for the address
     private func debugLaunch() async {
         let d = UserDefaults.standard
         if d.bool(forKey: "ZirenDevSync") {
             if !api.isSignedIn { try? await api.signInDev() }
-            await sync.sync()
+            // A new local database is a new account; nothing here is worth asking about.
+            if sync.mustSwitch { await sync.switchAccount() } else { await sync.sync() }
         }
+        if let address = d.string(forKey: "ZirenEmailSignIn"), address != "ask", !api.isSignedIn { await EmailSignIn.shared.send(to: address) }
         if let id = d.string(forKey: "ZirenDownloadBank"), let b = SoundBankStore.shared.bank(id) {
             SoundBankStore.shared.download(b)
         }
@@ -57,8 +60,10 @@ struct ZirenApp: App {
     }
     #endif
 
-    /// ziren://play/<routine id>, from the widget's tap on a routine name.
+    /// A sign-in link from an email, or ziren://play/<routine id>, from the
+    /// widget's tap on a routine name.
     private func handle(_ url: URL) {
+        if EmailSignIn.shared.open(url) { return }
         guard url.scheme == "ziren", url.host == "play", let id = url.pathComponents.dropFirst().first,
               let r = store.routine(id) else { return }
         Task { try? await player.start(r) }

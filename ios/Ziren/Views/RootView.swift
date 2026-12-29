@@ -99,6 +99,13 @@ struct RootView: View {
         .background(Theme.background)
         // Full screen, not a sheet: the player uses the whole width and height.
         .fullScreenCover(isPresented: $showPlayer) { PlayerView() }
+        // A sign-in link shows how it went, in Settings.
+        // The link may be what started the app.
+        .onChange(of: EmailSignIn.shared.opened, initial: true) { _, opened in
+            guard opened > 0 else { return }
+            showPlayer = false
+            tab = .settings
+        }
         .onChange(of: player.routine?.id) { old, new in
             // Starting a routine from anywhere opens the player.
             if old == nil, new != nil, new != "preview", !Self.keepMini { showPlayer = true }

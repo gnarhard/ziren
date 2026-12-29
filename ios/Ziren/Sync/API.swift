@@ -24,10 +24,21 @@ final class API {
         var errorDescription: String? { message }
     }
 
-    private(set) var tokens: Tokens? = Keychain.load()
+    private(set) var tokens: Tokens?
     var isSignedIn: Bool { tokens != nil }
 
+    @ObservationIgnored private let keychain: String
+    @ObservationIgnored private let server: URL?
+
+    /// Tests pass their own Keychain item and server.
+    init(keychain: String = "tokens", server: URL? = nil) {
+        self.keychain = keychain
+        self.server = server
+        tokens = Keychain.load(keychain)
+    }
+
     var baseURL: URL {
+        if let server { return server }
         if let s = UserDefaults.standard.string(forKey: "serverURL"), !s.isEmpty, let u = URL(string: s) { return u }
         let s = Bundle.main.object(forInfoDictionaryKey: "ZirenServerURL") as? String ?? "https://ziren.gnarhard.com"
         return URL(string: s) ?? URL(string: "https://ziren.gnarhard.com")!
@@ -52,6 +63,23 @@ final class API {
         setTokens(t)
     }
 
+    nonisolated struct EmailRequest: Decodable, Sendable {
+        /// The secret that goes back with the code.
+        var request: String
+        var expiresIn: Int
+        enum CodingKeys: String, CodingKey { case request, expiresIn = "expires_in" }
+    }
+
+    /// Mails a sign-in link and code to an address.
+    func emailCode(to email: String) async throws -> EmailRequest {
+        try await send("POST", "/api/v1/auth/email", body: ["email": email], auth: false)
+    }
+
+    func signInWithEmail(request: String, code: String) async throws {
+        let t: Tokens = try await send("POST", "/api/v1/auth/email/verify", body: ["request": request, "code": code], auth: false)
+        setTokens(t)
+    }
+
     #if DEBUG
     func signInDev() async throws {
         let t: Tokens = try await send("POST", "/api/v1/auth/dev", auth: false)
@@ -66,9 +94,10 @@ final class API {
         setTokens(nil)
     }
 
-    private func setTokens(_ t: Tokens?) {
+    /// Not private, for tests.
+    func setTokens(_ t: Tokens?) {
         tokens = t
-        Keychain.save(t)
+        Keychain.save(t, keychain)
     }
 
     private func refresh() async throws {
@@ -97,7 +126,9 @@ final class API {
     struct Me: Decodable {
         var userID: String
         var displayName: String?
-        enum CodingKeys: String, CodingKey { case userID = "user_id", displayName = "display_name" }
+        /// Nil for an Apple account.
+        var email: String?
+        enum CodingKeys: String, CodingKey { case userID = "user_id", displayName = "display_name", email }
     }
 
     func me() async throws -> Me { try await send("GET", "/api/v1/me") }
@@ -230,21 +261,21 @@ final class API {
     }
 }
 
-/// The sign-in tokens, in the Keychain, readable after first unlock so a
-/// warm-up started from the lock screen can still sync.
+/// The sign-in tokens, and the secret of a sign-in under way, in the
+/// Keychain, readable after first unlock so a warm-up started from the lock
+/// screen can still sync.
 enum Keychain {
     private static let service = "com.gnarhard.ziren"
-    private static let account = "tokens"
 
-    static func load() -> API.Tokens? {
+    static func load<T: Decodable>(_ account: String) -> T? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account, kSecReturnData as String: true]
         var out: AnyObject?
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
-        return try? JSONDecoder().decode(API.Tokens.self, from: data)
+        return try? JSONDecoder().decode(T.self, from: data)
     }
 
-    static func save(_ t: API.Tokens?) {
+    static func save<T: Encodable>(_ t: T?, _ account: String) {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account]
         SecItemDelete(q as CFDictionary)

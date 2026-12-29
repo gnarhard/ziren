@@ -6,6 +6,9 @@ struct SettingsView: View {
     @Environment(API.self) private var api
     @Environment(SyncService.self) private var sync
     private let blocked = BlockedSingers.shared
+    private let email = EmailSignIn.shared
+    /// The last sign-in link the form scrolled to the account for.
+    @State private var linkShown = 0
     @State private var voiceName = "Automatic"
     @State private var nonce = API.makeNonce()
     @State private var name = ""
@@ -67,7 +70,17 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Theme.surface)
                 Section {
-                    if api.isSignedIn {
+                    if api.isSignedIn, sync.mustSwitch {
+                        DifferentAccountRow()
+                    } else if api.isSignedIn {
+                        if let account = sync.account {
+                            HStack {
+                                Text("Signed in with")
+                                Spacer(minLength: 8)
+                                Text(account).foregroundStyle(Theme.secondary).lineLimit(1).truncationMode(.middle)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Your name").font(Theme.body(13, .bold, relativeTo: .footnote)).foregroundStyle(Theme.tertiary)
                             TextField("How other singers see you", text: $name,
@@ -110,6 +123,13 @@ struct SettingsView: View {
                         }
                         .signInWithAppleButtonStyle(.white)
                         .frame(height: 48)
+                        EmailSignInRows {
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(350)) // the keyboard comes up first
+                                withAnimation { scroll.scrollTo("sign-in", anchor: .top) }
+                            }
+                        }
+                            .listRowSeparator(.hidden)
                         #if DEBUG
                         Button {
                             Task {
@@ -126,6 +146,7 @@ struct SettingsView: View {
                     GroundFooter("Signing in backs up your routines, keeps your devices in step, and lets Claude build new ones for you. Ziren works fully without it.")
                 }
                 .listRowBackground(Theme.surface)
+                .id("sign-in")
                 if !blocked.singers.isEmpty {
                     Section {
                         ForEach(blocked.singers) { s in
@@ -164,6 +185,12 @@ struct SettingsView: View {
             .figureList()
             .scrollDismissesKeyboard(.interactively)
             .font(Theme.body(16))
+            .task {
+                guard linkShown != email.opened else { return }
+                linkShown = email.opened
+                try? await Task.sleep(for: .milliseconds(300)) // the form has to be laid out first
+                withAnimation { scroll.scrollTo("sign-in", anchor: .center) }
+            }
             #if DEBUG
             .task {
                 if openScreen == "blocked" {
@@ -175,7 +202,7 @@ struct SettingsView: View {
                 openScreen = nil
                 askingDeleteAccount = true
                 try? await Task.sleep(for: .seconds(2)) // past the dev sign-in
-                scroll.scrollTo("account", anchor: .center)
+                scroll.scrollTo(api.isSignedIn && !sync.mustSwitch ? "account" : "sign-in", anchor: .center)
             }
             #endif
             }
@@ -197,6 +224,8 @@ struct SettingsView: View {
             }
             #endif
         }
+        // A sign-in link closes any screen open here and starts at the account.
+        .id(email.opened)
         .onAppear { name = sync.displayName ?? "" }
         .onChange(of: sync.displayName) { _, n in if !nameFocused { name = n ?? "" } }
         .onDisappear { tone.stop() }

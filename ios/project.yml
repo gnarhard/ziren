@@ -76,6 +76,7 @@ targets:
       path: Ziren/Ziren.entitlements
       properties:
         com.apple.developer.applesignin: [Default]
+        com.apple.developer.associated-domains: ["applinks:ziren.gnarhard.com"]
         com.apple.security.application-groups: [group.com.gnarhard.ziren]
     dependencies:
       - target: ZirenWidget

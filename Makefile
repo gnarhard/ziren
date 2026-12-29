@@ -1,8 +1,9 @@
 # Run from the repo root. `make help` lists the targets.
 IOS_SIM ?= iPhone 18 Pro
+# Signed ad hoc, which needs no account: an unsigned app can't use the Keychain.
 XCODEBUILD = xcodebuild -project ios/Ziren.xcodeproj -scheme Ziren \
 	-destination 'platform=iOS Simulator,name=$(IOS_SIM)' \
-	-derivedDataPath ios/build/DerivedData CODE_SIGNING_ALLOWED=NO
+	-derivedDataPath ios/build/DerivedData CODE_SIGN_IDENTITY=-
 
 .PHONY: help test contract-check web-test web-run web-demo ios-project ios-build ios-test ios-release
 
