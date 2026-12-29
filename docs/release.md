@@ -16,8 +16,12 @@ Done:
 
 To do, in this order:
 
-- [ ] Try build 15 from TestFlight on a phone, signed out and signed in.
-- [ ] In App Store Connect, open version 1.0 and press Add for Review, then submit.
+Apple reviewed build 15 and asked for more information (guideline 2.1). The answers are in `ios/fastlane/metadata/review_information/notes.txt`.
+
+- [ ] Upload a build with the fixes for silence after the background and the playhead's dot, and attach it to version 1.0.
+- [ ] Try it from TestFlight on a phone, signed out and signed in. Start a routine, play something in another app, come back, and tap Play.
+- [ ] Record the screen on that phone, starting with the app's launch: play a routine, sign in, share a pack, report a pack, block a singer, and delete the account last.
+- [ ] Send the review notes to App Store Connect, reply to Apple with the same text and the recording, and resubmit.
 - [ ] Once Apple approves it: set `appStoreURL` in `web/internal/server/home.go`, deploy, and add `https://ziren.gnarhard.com/sitemap.xml` to Google Search Console and Bing Webmaster Tools.
 
 ## Moderating Discover

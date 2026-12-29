@@ -1,5 +1,37 @@
-Ziren works fully without an account. To hear it, open Routines and tap Play. Sign in with Apple is in Settings and only adds sync and sharing. Delete account is in the same place.
+1. SCREEN RECORDING
+Attached to our reply in App Store Connect. Recorded on an iPhone, from launch: playing a routine, Sign in with Apple, sharing a pack, reporting a pack, blocking a singer, and deleting the account.
 
-The microphone is used only to record a cue and to find your vocal range.
+2. PURPOSE AND AUDIENCE
+Ziren is a vocal warm-up app for singers, from beginners to working performers. Warming up usually means handling a phone or a piano between exercises. Ziren plays a whole routine hands-free: it says what to sing, plays the notes, and moves through the singer's range. Singers can use the four routines included or build their own.
 
-Discover shows packs that singers share. Each has Report pack and Block singer at the bottom. We review reports within 24 hours.
+3. HOW TO USE IT
+No account, login, or sample file is needed to play routines, make exercises, or browse Discover.
+- Play: open Routines and tap Play on any routine. Turn the volume up. It keeps playing with the screen locked and without a connection.
+- Set your range: Settings, Your range.
+- Build: open Exercises to make or change an exercise.
+- Discover: browse packs that other singers share.
+- Sign in: Settings, Account, Sign in with Apple. It is the only sign-in, so there is no demo password; any Apple Account works. It adds sync, sharing, and connecting Claude.
+- Share: when signed in, open your pack in Packs, tap Edit, and turn on Share in Discover.
+- Delete account: Settings, Account, Delete account. It erases the account from our server. Warm-ups on the phone stay.
+
+USER-GENERATED CONTENT
+Open a pack in Discover. Report pack and Block singer are at the bottom. Blocking hides all of that singer's packs at once and reports the pack to us. Blocked singers are listed in Settings and can be unblocked there. Shared text goes through a word filter. We review reports within 24 hours and remove packs that break the rules. Contact: https://ziren.gnarhard.com/support
+
+MICROPHONE
+Used only to find the singer's vocal range and to record their own spoken cues.
+
+4. EXTERNAL SERVICES
+- Sign in with Apple: optional sign-in.
+- Our own server at ziren.gnarhard.com, hosted on Fly.io: sync, Discover, and reports.
+- Cloudflare R2: stores synced recordings and the optional sound downloads.
+- Claude, by Anthropic: optional. A singer who has their own Claude account can connect it to Ziren with a code from Settings, and ask Claude to build routines. The app itself sends nothing to Claude and works fully without it.
+Spoken cues use Apple's on-device speech. There are no payment processors, ads, or analytics.
+
+5. REGIONS
+The app has the same features and content in every region where it is offered. It is not offered in mainland China.
+
+6. REGULATED INDUSTRY AND THIRD-PARTY MATERIAL
+Ziren is not in a regulated industry. It is a music practice app and gives no medical advice. We have the rights to the warm-up exercises and routines included in the app. The optional instrument sounds are open sound banks whose licenses allow redistribution (MIT, Creative Commons Attribution 3.0, and the GeneralUser GS License). Credits and license texts are in Settings, Sounds.
+
+7. IN-APP PURCHASE
+None. Ziren is free, with nothing to buy and no paid content.
