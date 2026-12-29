@@ -19,7 +19,7 @@ To do, in this order:
 Apple reviewed build 15 and asked for more information (guideline 2.1). The answers are in `ios/fastlane/metadata/review_information/notes.txt`.
 
 - [x] Upload build 16, with the fixes for silence after the background and the playhead's dot.
-- [ ] Upload build 17, with signing in by email. The server has to be deployed first: iPhones read which links open the app from it when they install the build.
+- [x] Upload build 17, with signing in by email. The server has to be deployed first: iPhones read which links open the app from it when they install the build.
 - [ ] Attach build 17 to version 1.0 in App Store Connect.
 - [ ] Put the demo account in App Store Connect, under Sign-In Information: the address and code set as `ZIREN_REVIEW_EMAIL` and `ZIREN_REVIEW_CODE` on the server. They stay out of this public repo.
 - [ ] Add Email Address to the privacy answers and publish them.
