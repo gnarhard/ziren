@@ -36,8 +36,8 @@ final class Player {
     func mediaTime() -> Double? { timing?.mediaTime(at: playhead()) }
     var isActive: Bool { routine != nil }
 
-    @ObservationIgnored private let engine = AVAudioEngine()
-    @ObservationIgnored private let node = AVAudioPlayerNode()
+    @ObservationIgnored let engine = AVAudioEngine()
+    @ObservationIgnored let node = AVAudioPlayerNode()
     @ObservationIgnored private var wired = false
     /// Bumped on every jump, so callbacks from buffers that were cut off do nothing.
     @ObservationIgnored private var generation = 0
@@ -155,6 +155,7 @@ final class Player {
 
     func pause() {
         guard isActive, isPlaying else { return }
+        elapsed = playhead()
         node.pause()
         isPlaying = false
         stopTicker()
@@ -166,8 +167,10 @@ final class Player {
         if isHolding { next(); return }
         guard isActive, !isPlaying else { return }
         do {
+            // iOS stopped the engine, as it can in the background, and that
+            // dropped the queued audio: queue it again from the same place.
+            if !engine.isRunning { try jump(to: index, at: elapsed); return }
             try activateSession()
-            if !engine.isRunning { try engine.start() }
             // Still rendering the step: enqueue starts the node once it's ready.
             if !queue.isEmpty { node.play() }
             isPlaying = true
@@ -293,7 +296,7 @@ final class Player {
         nextToSchedule = i
         keepRenders(around: i)
         if playing {
-            if !engine.isRunning { try engine.start() }
+            if !engine.isRunning { try activateSession() }
             isPlaying = true
             startTicker()
         }
@@ -400,6 +403,9 @@ final class Player {
 
     private func finished(_ i: Int, _ gen: Int) {
         guard gen == generation else { return }
+        // An engine that stops reports what it dropped as played. The step
+        // isn't over: wait, paused, for resume to queue it again.
+        guard engine.isRunning else { pause(); return }
         // A preview from the editor just ends.
         let holds = routine?.id != "preview" && items.indices.contains(i) && items[i].exercise.isTextOnly
         switch Self.afterFinish(index: i, count: items.count, holds: holds) {
