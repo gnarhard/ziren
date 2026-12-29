@@ -98,7 +98,10 @@ struct RootView: View {
         }
         .background(Theme.background)
         // Full screen, not a sheet: the player uses the whole width and height.
-        .fullScreenCover(isPresented: $showPlayer) { PlayerView() }
+        // Closing it also puts away a finished routine.
+        .fullScreenCover(isPresented: $showPlayer, onDismiss: player.clearCompleted) { PlayerView() }
+        // A routine started from a widget can finish before this screen exists.
+        .onAppear { if player.completed != nil { showPlayer = true } }
         // A sign-in link shows how it went, in Settings.
         // The link may be what started the app.
         .onChange(of: EmailSignIn.shared.opened, initial: true) { _, opened in
@@ -109,8 +112,12 @@ struct RootView: View {
         .onChange(of: player.routine?.id) { old, new in
             // Starting a routine from anywhere opens the player.
             if old == nil, new != nil, new != "preview", !Self.keepMini { showPlayer = true }
-            // The routine ended or was stopped (by Siri, say): nothing to show.
-            if new == nil { showPlayer = false }
+            guard new == nil else { return }
+            // Played to its end with the player open: it shows the finish.
+            // Stopped (by Siri, say) or minimised: nothing to show.
+            if showPlayer, player.completed != nil { return }
+            showPlayer = false
+            player.clearCompleted()
         }
     }
 

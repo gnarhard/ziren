@@ -16,9 +16,11 @@ struct PlayerView: View {
         Group {
             if let item = player.current, let routine = player.routine {
                 content(item, routine)
+            } else if let done = player.completed {
+                FinishView(completed: done, covered: editing != nil) { dismiss() }
             } else {
                 // Only seen for a moment: RootView closes the player when
-                // the routine ends or stops.
+                // the routine is stopped.
                 Color.clear
             }
         }

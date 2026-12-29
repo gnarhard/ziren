@@ -118,12 +118,8 @@ struct RoutineView: View {
 
     /// One figure per step, and the big Play.
     private func overview(_ routine: Routine) -> some View {
-        // A pattern stands as its contour, a video or recording as its
-        // waveform, and a text step as a flat plinth.
-        let figures = routine.steps.compactMap { s -> FriezeFigure? in
-            guard let e = store.exercise(s.exerciseID) else { return nil }
-            if let p = e.pattern { return FriezeFigure(contour: Contour(p.withOverrides(s), category: e.category)) }
-            return FriezeFigure(contour: Contour(peaks: e.media.flatMap { waveforms[$0.sha256] } ?? []))
+        let figures = routine.steps.compactMap { s in
+            store.exercise(s.exerciseID).map { FriezeFigure(step: s, exercise: $0, waveforms: waveforms) }
         }
         let media = routine.steps.compactMap { store.exercise($0.exerciseID)?.media }
         return VStack(spacing: 12) {

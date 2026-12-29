@@ -50,4 +50,55 @@ import Testing
         #expect(meter.take() > 0.01, "resumed without sound")
         #expect(player.playhead() > left - 0.3 && player.playhead() < left + 1.5)
     }
+
+    // Here, not in a suite of their own: they share the one player.
+
+    private func short(_ id: String = "finish-test") -> (Routine, [Player.Item]) {
+        let pattern = Pattern(notes: [Note(offset: 0, beats: 0.5)], tempoBPM: 240,
+                              ladder: Ladder(start: 60, end: 60, step: 1, direction: "up"),
+                              countIn: nil, prelude: nil, preludeBeats: nil, restBeats: nil, gate: nil)
+        let e = Exercise(id: "finish-exercise", updatedAt: .distantPast, name: "Short", category: "other", tags: [],
+                         instrumentID: "piano", origin: "user", pattern: pattern, cue: Cue(text: ""))
+        let step = Step(exerciseID: e.id)
+        return (Routine(id: id, name: "Short", steps: [step, step]), [Player.Item(step: step, exercise: e), Player.Item(step: step, exercise: e)])
+    }
+
+    @Test func aRoutinePlayedToTheEndIsCompleted() async throws {
+        let player = Player.shared, (routine, items) = short()
+        defer { player.stop(); player.clearCompleted() }
+        try player.play(routine, items)
+        #expect(player.completed == nil)
+        try await until { !player.isActive }
+        #expect(player.completed == Player.Completed(routine: routine, items: items))
+        // Starting another puts it away.
+        try player.play(routine, items)
+        #expect(player.completed == nil)
+    }
+
+    @Test func nextPastTheLastStepCompletesAndStopDoesNot() throws {
+        let player = Player.shared, (routine, items) = short()
+        defer { player.stop(); player.clearCompleted() }
+        try player.play(routine, items)
+        player.next()
+        #expect(player.isActive && player.completed == nil)
+        player.stop()
+        #expect(player.completed == nil)
+
+        try player.play(routine, items)
+        player.next()
+        player.next()
+        #expect(!player.isActive)
+        #expect(player.completed?.routine.id == routine.id)
+        player.clearCompleted()
+        #expect(player.completed == nil)
+    }
+
+    @Test func aPreviewIsNotCompleted() throws {
+        let player = Player.shared, (routine, items) = short("preview")
+        defer { player.stop(); player.clearCompleted() }
+        try player.play(routine, items)
+        player.next()
+        player.next()
+        #expect(!player.isActive && player.completed == nil)
+    }
 }

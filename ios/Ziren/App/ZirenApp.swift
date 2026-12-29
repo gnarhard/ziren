@@ -15,6 +15,11 @@ struct ZirenApp: App {
         Theme.applyAppearance()
         // Reconnects to sound bank downloads that ran while the app was closed.
         _ = SoundBankStore.shared
+        #if DEBUG
+        if let id = UserDefaults.standard.string(forKey: "ZirenFinish"), let r = LibraryStore.shared.routine(id) {
+            Player.shared.pretendCompleted(r)
+        }
+        #endif
     }
 
     var body: some Scene {
@@ -41,6 +46,7 @@ struct ZirenApp: App {
     /// Launch arguments for simulator testing:
     ///   -ZirenDevSync YES        sign in to the local server's test singer and sync
     ///   -ZirenAutoplay <id>      start a routine
+    ///   -ZirenFinish <id>        show a routine's finish (with -ZirenFinishAt <seconds>, one moment of it)
     ///   -ZirenDownloadBank <id>  download a catalog sound bank
     ///   -ZirenEmailSignIn <address>|ask  ask for a sign-in email, or only for the address
     private func debugLaunch() async {

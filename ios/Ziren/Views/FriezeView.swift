@@ -263,6 +263,15 @@ extension FriezeThumbnail {
     }
 }
 
+extension FriezeFigure {
+    /// A routine's step: a pattern stands as its contour, a video or recording
+    /// as its waveform (by sha256), and a text step as a flat plinth.
+    nonisolated init(step s: Step, exercise e: Exercise, waveforms: [String: [Float]]) {
+        self.init(contour: e.pattern.map { Contour($0.withOverrides(s), category: e.category) }
+            ?? Contour(peaks: e.media.flatMap { waveforms[$0.sha256] } ?? []))
+    }
+}
+
 extension Frieze {
     /// A routine's figures, at most a dozen so a long routine still reads.
     static func sampleRoutine(_ steps: [(pattern: Pattern, category: String?)]) -> [FriezeFigure] {

@@ -16,6 +16,11 @@ final class Player {
         var exercise: Exercise
     }
 
+    nonisolated struct Completed: Equatable, Sendable {
+        var routine: Routine
+        var items: [Item]
+    }
+
     private(set) var routine: Routine?
     private(set) var items: [Item] = []
     private(set) var index = 0
@@ -27,6 +32,9 @@ final class Player {
     private(set) var timing: StepTiming?
     /// A text-only step has played its sound and waits for Next.
     private(set) var isHolding = false
+    /// A routine that played to its end, until the singer has seen it marked
+    /// as done. Stopping part way doesn't set it, and neither does a preview.
+    private(set) var completed: Completed?
     var errorMessage: String?
 
     var current: Item? { items.indices.contains(index) ? items[index] : nil }
@@ -109,9 +117,15 @@ final class Player {
             errorMessage = "\(r.name) has no exercises to play."
             return
         }
+        try play(r, items)
+    }
+
+    /// Plays these steps from the first.
+    func play(_ r: Routine, _ items: [Item]) throws {
         try activateSession()
         routine = r
         self.items = items
+        completed = nil
         resetRenders()
         errorMessage = nil
         try jump(to: 0)
@@ -119,26 +133,15 @@ final class Player {
 
     /// Plays one pass of an exercise, from its editor.
     func preview(_ e: Exercise) async throws {
-        try activateSession()
         let step = Step(exerciseID: e.id)
-        routine = Routine(id: "preview", name: e.name, steps: [step])
-        items = [Item(step: step, exercise: e)]
-        resetRenders()
-        errorMessage = nil
-        try jump(to: 0)
+        try play(Routine(id: "preview", name: e.name, steps: [step]), [Item(step: step, exercise: e)])
     }
 
     /// Plays a short phrase in a sound, from the sound pickers.
     func previewSound(_ instrumentID: String) async throws {
-        try activateSession()
         let e = Exercise(id: "sound-preview", updatedAt: .distantPast, name: "Sound preview", category: "other", tags: [],
                          instrumentID: instrumentID, origin: "user", pattern: Self.previewPhrase(), cue: Cue(text: ""))
-        let step = Step(exerciseID: e.id)
-        routine = Routine(id: "preview", name: e.name, steps: [step])
-        items = [Item(step: step, exercise: e)]
-        resetRenders()
-        errorMessage = nil
-        try jump(to: 0)
+        try await preview(e)
     }
 
     /// Root, third, fifth, octave: enough to hear what a sound is like.
@@ -184,7 +187,7 @@ final class Player {
     func next() {
         guard isActive else { return }
         isHolding = false
-        if index + 1 < items.count { try? jump(to: index + 1) } else { stop() }
+        if index + 1 < items.count { try? jump(to: index + 1) } else { complete() }
     }
 
     /// On to the next key of the playing exercise; after its last key, on to
@@ -210,6 +213,23 @@ final class Player {
         guard isActive else { return }
         try? jump(to: elapsed > 3 || index == 0 ? index : index - 1)
     }
+
+    /// The last step is over: stop, and keep the routine to mark it as done.
+    private func complete() {
+        let done = routine.flatMap { $0.id == "preview" ? nil : Completed(routine: $0, items: items) }
+        stop()
+        completed = done
+    }
+
+    /// The singer has seen that the routine is done, or wasn't looking at the player.
+    func clearCompleted() { completed = nil }
+
+    #if DEBUG
+    /// Marks a routine as done without playing it, for screenshots.
+    func pretendCompleted(_ r: Routine) {
+        completed = Completed(routine: r, items: r.steps.compactMap { s in store.exercise(s.exerciseID).map { Item(step: s, exercise: $0) } })
+    }
+    #endif
 
     func stop() {
         generation += 1
@@ -409,7 +429,7 @@ final class Player {
         // A preview from the editor just ends.
         let holds = routine?.id != "preview" && items.indices.contains(i) && items[i].exercise.isTextOnly
         switch Self.afterFinish(index: i, count: items.count, holds: holds) {
-        case .stop: stop()
+        case .stop: complete()
         case .continue: scheduleAhead()
         case .hold:
             // The step's sound is done; wait here until the singer moves on.
