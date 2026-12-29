@@ -1,6 +1,6 @@
 # Sign in with an email link
 
-Approach chosen by the owner on 2026-12-29. Not built until the owner approves this page. Lines marked *(my call)* were not discussed.
+Approved by the owner on 2026-12-29, with the lines marked *(my call)*.
 
 ## Why
 
@@ -38,7 +38,7 @@ If the link opens in a browser instead (a laptop, or a mail app with its own bro
 - The app gets a secret back when it asks for an email, and has to send it with the code. So a link or code only works on the phone that asked, and a forwarded or stolen email is no use elsewhere. The app keeps the secret in the Keychain, so the link still works if iOS closed the app meanwhile.
 - Loading the page uses nothing up; only the app's own request does. Mail scanners that open links do no harm.
 - The code sits after `#` in the link, which browsers don't send. It never reaches the server's log.
-- Sending limits *(my call)*: 5 emails an hour and 10 a day to one address, 20 an hour from one internet address, 80 a day in total. Resend's free plan stops at 100 a day for the whole gnarhard account, and drops the rest. Past 80, the app says to try tomorrow or use Apple, and the owner gets one alert that day. On a paid Resend plan, raise the total.
+- Sending limits *(my call)*: 5 emails an hour and 10 a day to one address, 20 an hour and 40 a day from one internet address, 80 a day in total. Resend's free plan stops at 100 a day for the whole gnarhard account, and drops the rest. Past 80, the app says to try tomorrow or use Apple, and the owner gets one alert that day. On a paid Resend plan, raise the total.
 - Guesses: with those limits, someone attacking one address gets at most 50 guesses a day at a million codes.
 
 ## A different account on the same phone
@@ -60,7 +60,7 @@ Continue goes on; Cancel signs out again and changes nothing.
 ## Server
 
 - `users` gains `sign_in_email`, unique, lower case, by migration. The existing `email` column (from Apple) is untouched.
-- A table of email requests: hash of the secret, hash of the code, address, tries, times. Rows are erased after a day; the limits are counted from them, so they survive a restart.
+- A table of email requests: hash of the secret, hash of the code, address, tries, times. Rows are erased within two days; the limits are counted from them, so they survive a restart.
 - `ziren.Options` gains `Mail func(ctx, to, subject, text, html string) error`, `ReviewEmail` and `ReviewCode`.
 - With dev sign-in on and no mailer, the email is printed to the console.
 
@@ -70,7 +70,7 @@ Continue goes on; Cancel signs out again and changes nothing.
 
 ## Privacy
 
-Changed in the same commit: `/privacy` (the address we keep, and that Resend delivers the mail; an address typed but never confirmed is erased after a day), and `PrivacyInfo.xcprivacy` (Email Address, linked, app functionality). The App Store privacy answers need the same line; only the owner can change those.
+Changed in the same commit: `/privacy` (the address we keep, and that Resend delivers the mail; an address typed but never confirmed is erased within two days), and `PrivacyInfo.xcprivacy` (Email Address, linked, app functionality). The App Store privacy answers need the same line; only the owner can change those.
 
 ## Tests
 
