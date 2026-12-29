@@ -42,6 +42,9 @@ func (s *Store) DeleteUser(ctx context.Context, user string, key func(sha, conte
 	if err := keepSeq(ctx, tx); err != nil {
 		return err
 	}
+	if err := forgetEmailRequests(ctx, tx, user, s.Now()); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, user); err != nil {
 		return err
 	}

@@ -30,14 +30,15 @@ p, ul { margin: .5rem 0 }
 
 {{define "privacy"}}{{template "top" "Ziren privacy policy"}}
 <h1>Ziren privacy policy</h1>
-<p>Last changed December 22, 2026.</p>
+<p>Last changed December 29, 2026.</p>
 <p>Ziren has no ads, no analytics, and no tracking. We don't sell your data or share it for marketing.</p>
 <h2>Without an account</h2>
 <p>Ziren works without signing in. Your routines, recordings, and settings then stay on your phone. If you download a sound bank, the phone asks our server for the file and sends nothing about you beyond the request itself.</p>
 <h2>With an account</h2>
-<p>If you sign in with Apple, we store what it takes to back up your routines and keep your devices in step:</p>
+<p>If you sign in, we store what it takes to back up your routines and keep your devices in step:</p>
 <ul>
-<li>The user ID Apple gives us for you. The app doesn't ask Apple for your name or email. We also keep a sign-in token from Apple, only to end Ziren's link with your Apple Account if you delete your account.</li>
+<li>If you sign in by email: your email address. We use it only to send the sign-in emails you ask for. An address that is typed in but never signs in is erased within two days, and so is the internet address it was asked from, which we keep that long to stop abuse.</li>
+<li>If you sign in with Apple: the user ID Apple gives us for you. The app doesn't ask Apple for your name or email. We also keep a sign-in token from Apple, only to end Ziren's link with your Apple Account if you delete your account.</li>
 <li>The name you type in Settings, if you add one.</li>
 <li>Your packs, routines, exercises, and settings, including your vocal range.</li>
 <li>Cues you record, and audio or video you add to an exercise.</li>
@@ -51,9 +52,9 @@ p, ul { margin: .5rem 0 }
 <h2>Claude</h2>
 <p>If you connect Claude, it can read, make, change, and delete your packs, routines, and exercises, and see your vocal range. It can't hear your recordings. Anthropic handles what Claude reads under its own privacy policy. To end the connection, open Settings, Connect Claude, and tap Disconnect Claude.</p>
 <h2>Where it is kept</h2>
-<p>Our server runs on Fly.io. Recordings and videos are kept in Cloudflare R2 storage. These companies store the data for us. The server also logs each request's path, time, and result to keep the service running, and the internet address of anyone who types a wrong Claude connection code, to stop guessing.</p>
+<p>Our server runs on Fly.io. Recordings and videos are kept in Cloudflare R2 storage. Resend delivers our sign-in emails. These companies handle the data for us. The server also logs each request's path, time, and result to keep the service running, and the internet address of anyone who types a wrong Claude connection code, to stop guessing.</p>
 <h2>Deleting your data</h2>
-<p>Packs, routines, and exercises you delete in the app are erased from the server after 30 days. Recordings and videos stay in storage until you delete your account. To erase everything, open Settings and tap Delete account. Your account and synced routines are erased at once, and your files are normally gone from storage within a day. We also tell Apple to remove Ziren from the apps you sign in to. The routines on your phone stay until you delete the app.</p>
+<p>Packs, routines, and exercises you delete in the app are erased from the server after 30 days. Recordings and videos stay in storage until you delete your account. To erase everything, open Settings and tap Delete account. Your account and synced routines are erased at once, and your files are normally gone from storage within a day. If you signed in with Apple, we also tell Apple to remove Ziren from the apps you sign in to. The routines on your phone stay until you delete the app.</p>
 <h2>Questions</h2>
 <p>{{template "contact" .}}</p>
 </html>{{end}}
@@ -67,6 +68,8 @@ p, ul { margin: .5rem 0 }
 <p>Open Settings and set your lowest and highest note, or tap Sing to find it. Then open the exercise and change where its pattern starts and ends.</p>
 <h2>Start a routine without touching the phone</h2>
 <p>Say “Hey Siri, warm up with Ziren”, or add the Ziren widget to your Home Screen or Lock Screen.</p>
+<h2>My sign-in email doesn't arrive</h2>
+<p>Look in your junk mail for a message from Ziren. If it isn't there, check the address you typed and tap Send again. If the link opens a web page, type the six-digit code in the app instead. A code works for 10 minutes, on the phone that asked for it.</p>
 <h2>Connect Claude</h2>
 <p>Sign in, then open Settings, Connect Claude, and follow the steps there.</p>
 <h2 id="discover">Rules for Discover</h2>

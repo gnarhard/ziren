@@ -31,7 +31,9 @@ make web-test
 | `SUPPORT_EMAIL` | | Contact shown on `/privacy` and `/support`. Without it they point to the App Store page |
 | `R2_ENDPOINT` | | Override for tests or another S3-compatible store |
 
-`cmd/ziren` sends no alerts when a pack is reported. A server that mounts package `ziren` sets `Options.Alert` to get them.
+With `ZIREN_DEV_LOGIN=1`, sign-in emails are printed to the console instead of sent. Without it `cmd/ziren` has no mailer, and signing in by email answers 503.
+
+`cmd/ziren` sends no alerts when a pack is reported. A server that mounts package `ziren` sets `Options.Alert` to get them, `Options.Mail` to send sign-in emails, and `Options.ReviewEmail` and `ReviewCode` for App Review's account.
 
 The seed library is compiled in from `../contract/seed` (package `github.com/gnarhard/ziren/contract`), so the binary needs no files beside it.
 

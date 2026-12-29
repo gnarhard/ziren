@@ -24,7 +24,7 @@ The original spec is the Claude Doc "Siren" (https://claude.ai/artifact/LvHNaEYJ
   - Widgets in small, medium, large and two Lock Screen sizes, with interactive play buttons.
   - The `ziren://play/<id>` URL.
 - **Discover.** One public list of every shared pack, newest first and the same for everyone: your own packs are in it unmarked. A pack opens to its routines and their exercises. Anyone can report a pack or block its singer; the owner gets an email with a link to take the pack down. It is for looking; saving a pack to your library is not built.
-- **Sync.** Every device gets the same library. The singer signs in with Apple, and the app works fully while signed out. Settings → Delete account erases the singer from the server and keeps the routines on the phone.
+- **Sync.** Every device gets the same library. The singer signs in with Apple or an email link, and the app works fully while signed out. Settings → Delete account erases the singer from the server and keeps the routines on the phone.
 - **Claude.** An MCP server with tools to read and write the library, a `build_warmup` prompt, and guardrails.
 
 ## Departures from the original spec
@@ -36,7 +36,7 @@ The original spec is the Claude Doc "Siren" (https://claude.ai/artifact/LvHNaEYJ
 | SwiftData | A JSON file in the App Group (`LibraryStore`) | The library is small (tens of records). The widget and intents read it without a model container, and sync is simpler to reason about |
 | SoundFont instruments | SoundFont banks the singer downloads in Settings → Sounds and picks per sound (`contract/seed/SOUND_BANKS.md`). Each step renders through the bank on the device before it plays. Voices synthesized on the device play any sound with no bank on the phone, and the count-in clicks | Real instruments sound better to pitch to. The banks are 32 MB to 1.27 GB, too big to ship in the app. A built-in bank cut from MuseScore General is planned, but its piano alone is 100 MB, over the 40 MB limit, so the app ships without one for now |
 | Push returns a new cursor | Push returns only `accepted` and `rejected`; the cursor comes from pulls | A cursor taken after your own push would skip other devices' changes made in between |
-| OAuth sign-in with a password | OAuth 2.1 + PKCE + dynamic client registration. The sign-in page asks for a 6-character code made in the app | The singer has no password; Sign in with Apple happens only on the phone |
+| OAuth sign-in with a password | OAuth 2.1 + PKCE + dynamic client registration. The sign-in page asks for a 6-character code made in the app | The singer has no password; signing in happens only on the phone |
 | Grit not first: enforced everywhere | Claude's tools refuse it; the app warns | It's the singer's voice and their call |
 | Apple nonce optional | Nonce required | Without it a captured identity token could be replayed |
 

@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -42,6 +43,14 @@ func run(log *slog.Logger) error {
 	if v := os.Getenv("APPLE_AUDIENCES"); v != "" {
 		audiences = strings.Split(v, ",")
 	}
+	dev := os.Getenv("ZIREN_DEV_LOGIN") == "1"
+	var sendMail func(ctx context.Context, to, subject, text, html string) error
+	if dev {
+		sendMail = func(_ context.Context, to, subject, text, _ string) error {
+			fmt.Printf("\n--- email to %s: %s\n%s---\n\n", to, subject, text)
+			return nil
+		}
+	}
 	s, err := ziren.Open(ctx, ziren.Options{
 		BaseURL:           base,
 		DatabasePath:      env("DATABASE_PATH", "ziren.db"),
@@ -55,7 +64,8 @@ func run(log *slog.Logger) error {
 		R2SecretAccessKey: os.Getenv("R2_SECRET_ACCESS_KEY"),
 		R2Endpoint:        os.Getenv("R2_ENDPOINT"),
 		SupportEmail:      os.Getenv("SUPPORT_EMAIL"),
-		DevLogin:          os.Getenv("ZIREN_DEV_LOGIN") == "1",
+		Mail:              sendMail,
+		DevLogin:          dev,
 		Log:               log,
 	})
 	if err != nil {

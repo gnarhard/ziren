@@ -77,7 +77,7 @@ var homeFAQs = []homeFAQ{
 	{"Does Ziren fit my vocal range?", "Yes. Set your lowest and highest note, or sing them, and Ziren finds them. You can also set where each exercise starts and ends."},
 	{"Can AI make a vocal warm up for me?", "Yes. Connect Claude in Ziren's settings, and ask, for example, for a 10-minute warm up before a rock gig. Claude builds the routine inside your range, and it shows up on your phone."},
 	{"Does Ziren work offline?", "Yes. Once a routine is on your phone, it plays with no signal."},
-	{"Is Ziren free?", "Yes. Ziren is free and has no ads. You don't need an account. Signing in with Apple backs up your routines and keeps your devices in step."},
+	{"Is Ziren free?", "Yes. Ziren is free and has no ads. You don't need an account. Signing in, with Apple or your email, backs up your routines and keeps your devices in step."},
 	{"Which phones does Ziren work on?", "iPhones with iOS 18 or later. There is no Android version."},
 }
 
@@ -214,7 +214,7 @@ func homeRoutes(mux *http.ServeMux, base string, seed contract.Seed) {
 	}
 	mux.HandleFunc("GET /{$}", serve("text/html; charset=utf-8", page.Bytes()))
 	mux.HandleFunc("GET /robots.txt", serve("text/plain; charset=utf-8", []byte(
-		"User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /mcp\nDisallow: /oauth/\nDisallow: /moderation\n\nSitemap: "+base+"/sitemap.xml\n")))
+		"User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /mcp\nDisallow: /oauth/\nDisallow: /moderation\nDisallow: /signin\n\nSitemap: "+base+"/sitemap.xml\n")))
 	var urls strings.Builder
 	for _, p := range []string{"/", "/support", "/privacy"} {
 		urls.WriteString("<url><loc>" + template.HTMLEscapeString(base+p) + "</loc></url>")

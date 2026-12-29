@@ -3,6 +3,7 @@
 package server
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"runtime/debug"
@@ -31,17 +32,25 @@ type Config struct {
 	// SupportEmail is the contact on /privacy and /support. Empty points to
 	// the App Store page instead.
 	SupportEmail string
+	// Mail sends sign-in emails. Without it, email sign-in answers 503.
+	Mail api.Mailer
+	// ReviewEmail signs in with ReviewCode instead of an email.
+	ReviewEmail, ReviewCode string
+	// Alert reaches the owner. May be nil.
+	Alert func(ctx context.Context, subject, text string) error
 }
 
 // New returns the whole HTTP handler.
 func New(c Config) http.Handler {
 	mux := http.NewServeMux()
-	(&api.API{Store: c.Store, Apple: c.Apple, Grants: c.Grants, Bucket: c.Bucket, Seed: c.Seed, Log: c.Log, DevLogin: c.DevLogin}).Routes(mux)
 	oauth := mcpserver.NewOAuth(c.BaseURL, c.Store, c.Log)
 	if len(c.IPHeaders) > 0 {
 		oauth.IPHeaders = c.IPHeaders
 	}
 	oauth.Routes(mux)
+	email := &api.EmailSignIn{Base: c.BaseURL, Mail: c.Mail, ReviewEmail: c.ReviewEmail, ReviewCode: c.ReviewCode, IP: oauth.ClientIP, Alert: c.Alert}
+	(&api.API{Store: c.Store, Apple: c.Apple, Grants: c.Grants, Bucket: c.Bucket, Seed: c.Seed, Log: c.Log, Email: email, DevLogin: c.DevLogin}).Routes(mux)
+	signInRoutes(mux)
 	mcp := (&mcpserver.Server{Store: c.Store, Seed: c.Seed, Log: c.Log}).Handler()
 	mux.Handle("/mcp", oauth.Protect(mcp))
 	homeRoutes(mux, c.BaseURL, c.Seed)

@@ -26,6 +26,22 @@ CREATE TABLE IF NOT EXISTS users (
 	apple_sub  TEXT UNIQUE,
 	email      TEXT,
 	display_name TEXT,
+	created_at INTEGER NOT NULL,
+	-- The address of a singer who signs in by email. email above is only
+	-- what Apple may have said, and never signs anyone in.
+	sign_in_email TEXT
+);
+
+-- Sign-in emails asked for in the last day or two: to check the code, and to
+-- count for the limits. Only hashes of the secret and the code.
+CREATE TABLE IF NOT EXISTS email_requests (
+	hash       BLOB PRIMARY KEY,
+	code       BLOB NOT NULL,
+	email      TEXT NOT NULL,
+	ip         TEXT NOT NULL,
+	mailed     INTEGER NOT NULL,
+	tries      INTEGER NOT NULL DEFAULT 0,
+	used_at    INTEGER,
 	created_at INTEGER NOT NULL
 );
 
@@ -158,9 +174,27 @@ func Open(ctx context.Context, path string) (*Store, error) {
 }
 
 // migrate brings a database made by an older server up to the current
-// schema. Version 2 renamed the project record to pack and added
-// users.display_name.
+// schema.
 func migrate(ctx context.Context, db *sql.DB) error {
+	if err := migratePacks(ctx, db); err != nil {
+		return err
+	}
+	var has int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM pragma_table_info('users') WHERE name = 'sign_in_email'`).Scan(&has); err != nil {
+		return err
+	}
+	if has == 0 {
+		if _, err := db.ExecContext(ctx, `ALTER TABLE users ADD COLUMN sign_in_email TEXT`); err != nil {
+			return err
+		}
+	}
+	_, err := db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS users_sign_in_email ON users (sign_in_email)`)
+	return err
+}
+
+// migratePacks renames the project record to pack and adds
+// users.display_name.
+func migratePacks(ctx context.Context, db *sql.DB) error {
 	var has int
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM pragma_table_info('users') WHERE name = 'display_name'`).Scan(&has); err != nil {
 		return err
@@ -248,7 +282,8 @@ func (s *Store) UserExists(ctx context.Context, id string) (bool, error) {
 	return n == 1, err
 }
 
-// PurgeDeleted removes records deleted more than 30 days ago.
+// PurgeDeleted removes records deleted more than 30 days ago, and sign-in
+// emails asked for more than a day ago.
 func (s *Store) PurgeDeleted(ctx context.Context) (int64, error) {
 	cutoff := s.Now().Add(-30 * 24 * time.Hour).UTC().Format("2006-01-02T15:04:05.000Z")
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -265,6 +300,9 @@ func (s *Store) PurgeDeleted(ctx context.Context) (int64, error) {
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
+		return 0, err
+	}
+	if err := dropOldEmailRequests(ctx, tx, s.Now()); err != nil {
 		return 0, err
 	}
 	return n, tx.Commit()

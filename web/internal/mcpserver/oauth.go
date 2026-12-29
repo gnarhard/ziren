@@ -281,7 +281,8 @@ func render(w http.ResponseWriter, status int, d pageData) {
 	page.Execute(w, d)
 }
 
-func (o *OAuth) clientIP(r *http.Request) string {
+// ClientIP is the visitor's address.
+func (o *OAuth) ClientIP(r *http.Request) string {
 	for _, h := range o.IPHeaders {
 		if ip := strings.TrimSpace(r.Header.Get(h)); ip != "" {
 			return ip
@@ -363,7 +364,7 @@ func (o *OAuth) authorize(w http.ResponseWriter, r *http.Request) {
 		render(w, http.StatusOK, d)
 		return
 	}
-	ip := o.clientIP(r)
+	ip := o.ClientIP(r)
 	if !o.allowGuess(ip) {
 		o.Log.Warn("connect refused", "reason", "too many tries", "ip", ip)
 		d.Error = "Too many tries. Wait ten minutes and try again."
@@ -455,7 +456,7 @@ func (o *OAuth) token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if errors.Is(err, store.ErrReused) {
-		o.Log.Warn("claude sign-in ended: refresh token used twice", "ip", o.clientIP(r))
+		o.Log.Warn("claude sign-in ended: refresh token used twice", "ip", o.ClientIP(r))
 	}
 	if errors.Is(err, store.ErrBadToken) {
 		oauthError(w, http.StatusBadRequest, "invalid_grant", store.ErrBadToken.Error())

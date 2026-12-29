@@ -51,6 +51,14 @@ type Options struct {
 	// owner and don't log it. If it fails, it is called again later. Nil
 	// means nobody hears about reports.
 	Alert func(ctx context.Context, subject, text string) error
+	// Mail sends a singer the email they sign in with, as plain text with an
+	// HTML version beside it. It holds a code, so don't log it. Nil means
+	// singers can only sign in with Apple.
+	Mail func(ctx context.Context, to, subject, text, html string) error
+	// ReviewEmail and ReviewCode are App Review's account: that address signs
+	// in with that code, and no email is sent. Keep both secret. Empty turns
+	// it off.
+	ReviewEmail, ReviewCode string
 	// DevLogin adds POST /api/v1/auth/dev, which signs anyone in as a test
 	// singer. Never in production.
 	DevLogin bool
@@ -100,6 +108,9 @@ func Open(ctx context.Context, o Options) (*Server, error) {
 	if o.Alert == nil {
 		log.Warn("ziren: no Alert, so nobody hears about reported packs")
 	}
+	if o.Mail == nil {
+		log.Warn("ziren: no Mail, so nobody can sign in by email")
+	}
 	if o.DevLogin {
 		log.Warn("ziren: dev login is on, so anyone can sign in as the test singer")
 	}
@@ -126,6 +137,10 @@ func Open(ctx context.Context, o Options) (*Server, error) {
 		DevLogin:     o.DevLogin,
 		IPHeaders:    o.IPHeaders,
 		SupportEmail: o.SupportEmail,
+		Mail:         o.Mail,
+		ReviewEmail:  o.ReviewEmail,
+		ReviewCode:   o.ReviewCode,
+		Alert:        o.Alert,
 	})
 	pctx, stop := context.WithCancel(context.WithoutCancel(ctx))
 	s := &Server{handler: h, db: db, stop: stop, done: make(chan struct{})}

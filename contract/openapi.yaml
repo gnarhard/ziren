@@ -40,6 +40,52 @@ paths:
         "200": { $ref: "#/components/responses/Tokens" }
         "401": { $ref: "#/components/responses/Error" }
 
+  /api/v1/auth/email:
+    post:
+      summary: Email a sign-in link and code. The answer is the same whether or not the address has an account.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        "200":
+          description: The email is on its way.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request, expires_in]
+                properties:
+                  request: { type: string, description: A secret only this phone has. Send it back with the code; the code is no use without it. }
+                  expires_in: { type: integer, description: Seconds the code works for. }
+        "400": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/email/verify:
+    post:
+      summary: Trade the emailed code for tokens. Makes the singer the first time and gives them the seed library.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request, code]
+              properties:
+                request: { type: string }
+                code: { type: string, pattern: "^[0-9]{6}$" }
+      responses:
+        "200": { $ref: "#/components/responses/Tokens" }
+        "401": { $ref: "#/components/responses/Error" }
+
   /api/v1/auth/dev:
     post:
       summary: Signs in a test singer. Exists only when the server runs with ZIREN_DEV_LOGIN=1.
@@ -357,10 +403,11 @@ components:
         application/json:
           schema:
             type: object
-            required: [user_id, display_name]
+            required: [user_id, display_name, email]
             properties:
               user_id: { $ref: "schema/records.schema.json#/$defs/uuid" }
               display_name: { type: [string, "null"], maxLength: 40 }
+              email: { type: [string, "null"], description: The address the singer signs in with; null for an Apple account. }
     Error:
       description: Something went wrong; see the code.
       content:

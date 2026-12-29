@@ -148,9 +148,30 @@ An entry's `id` is the server's own, not the pack's record ID, since two singers
 
 **What is never listed.** Packs a moderator took down, packs of a singer a moderator stopped from sharing, and packs whose names or texts contain a word on the server's list of slurs and crude words. The owner's library is untouched and still says `shared`.
 
+## Signing in
+
+With Apple, or with an email address. Both end in the same tokens, and everything after that is the same. The two kinds of account stay apart, even for one address.
+
+**By email.** `POST /api/v1/auth/email` with `{"email": "…"}` mails a link and a six-digit code, and answers `{request, expires_in}`. `POST /api/v1/auth/email/verify` with `{"request": "…", "code": "123456"}` answers tokens.
+
+- `request` is a secret for the phone that asked. The app keeps it until it signs in or `expires_in` passes. A code or link is no use without it.
+- A code works once, for 10 minutes, and dies after five wrong tries.
+- The link is `https://ziren.gnarhard.com/signin#<code>`. iPhones open it in the app. In a browser, the page shows the code and a button to `ziren://signin/<code>`. The app reads the code from either. Opening the page changes nothing.
+- An address may be asked for 5 times an hour and 10 times a day. There are also limits for each internet address and for everyone together.
+
+| Status | Code | |
+|---|---|---|
+| 400 | `bad_email` | Not an email address |
+| 429 | `too_many` | A limit was reached |
+| 503 | `email_unavailable` | The email couldn't be sent |
+| 401 | `bad_code` | Wrong; try again |
+| 401 | `code_expired` | Old, used, or tried too often; ask for a new email |
+
+`GET /api/v1/me` gives the address in `email`, or null for an Apple account.
+
 ## Deleting the account
 
-`DELETE /api/v1/me` erases the singer: records, sign-ins on every device, Claude's connections, connect codes and files. The server also revokes the singer's Apple token, using the `authorization_code` the app sent when they signed in; if Apple is down it tries again every day. It can't be undone, and signing in again makes a new singer with a new user ID.
+`DELETE /api/v1/me` erases the singer: records, sign-ins on every device, Claude's connections, connect codes and files. The server also revokes the singer's Apple token, using the `authorization_code` the app sent when they signed in; if Apple is down it tries again every day. It can't be undone, and signing in again makes a new singer with a new user ID. A code still waiting in an email stops working.
 
 The phone keeps its routines. After a 204 the app forgets its tokens, cursor, display name and list of uploaded files, takes its packs' `owner_id` off, and marks every record dirty, so signing in later backs the whole library up again. Other devices find out when their token is refused; they sign out and keep what they have.
 

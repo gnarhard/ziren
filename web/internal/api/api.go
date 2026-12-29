@@ -47,6 +47,7 @@ type API struct {
 	Bucket *r2.Bucket  // nil or unconfigured: blob endpoints answer 503
 	Seed   contract.Seed
 	Log    *slog.Logger
+	Email  *EmailSignIn
 	// DevLogin turns on POST /api/v1/auth/dev, which signs in a test
 	// singer without Apple. Never on in production.
 	DevLogin bool
@@ -56,6 +57,8 @@ type API struct {
 func (a *API) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /healthz", a.health)
 	mux.HandleFunc("POST /api/v1/auth/apple", a.signInApple)
+	mux.HandleFunc("POST /api/v1/auth/email", a.emailCode)
+	mux.HandleFunc("POST /api/v1/auth/email/verify", a.signInEmailCode)
 	mux.HandleFunc("POST /api/v1/auth/refresh", a.refresh)
 	mux.HandleFunc("POST /api/v1/auth/signout", a.signOut)
 	if a.DevLogin {
@@ -155,18 +158,23 @@ func (a *API) issue(w http.ResponseWriter, r *http.Request, user string) {
 	writeJSON(w, http.StatusOK, tokenResponse{p.Access, p.Refresh, int(store.AccessLife.Seconds()), user})
 }
 
-// startAccount finds or makes the singer and gives a new account the seed
-// library.
+// startAccount finds or makes the singer behind an Apple ID and gives a new
+// account the seed library.
 func (a *API) startAccount(ctx context.Context, sub, email string) (string, error) {
 	user, err := a.Store.UserForApple(ctx, sub, email)
 	if err != nil {
 		return "", err
 	}
+	return user, a.seedSinger(ctx, user)
+}
+
+// seedSinger gives a new account the seed library.
+func (a *API) seedSinger(ctx context.Context, user string) error {
 	seeded, err := a.Store.SeedIfEmpty(ctx, user, a.Seed.Library)
 	if seeded {
 		a.Log.Info("new singer", "user", user)
 	}
-	return user, err
+	return err
 }
 
 func (a *API) signInApple(w http.ResponseWriter, r *http.Request) {
@@ -310,6 +318,7 @@ func (a *API) disconnect(w http.ResponseWriter, r *http.Request) {
 type meResponse struct {
 	UserID      string  `json:"user_id"`
 	DisplayName *string `json:"display_name"`
+	Email       *string `json:"email"` // null for an Apple account
 }
 
 func (a *API) writeMe(w http.ResponseWriter, r *http.Request) {
@@ -319,9 +328,17 @@ func (a *API) writeMe(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	email, err := a.Store.SignInEmail(r.Context(), user)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
 	out := meResponse{UserID: user}
 	if name != "" {
 		out.DisplayName = &name
+	}
+	if email != "" {
+		out.Email = &email
 	}
 	writeJSON(w, http.StatusOK, out)
 }
