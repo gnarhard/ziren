@@ -109,7 +109,7 @@ struct RoutinesView: View {
     private func addRoutine() {
         var packID: String?
         if case .pack(let id) = filter { packID = id }
-        let r = Routine(name: "New warm-up", packID: packID, sort: store.routines.count)
+        let r = Routine(name: "New routine", packID: packID, sort: store.routines.count)
         store.save(r)
         SyncService.shared.soon()
         path.append(r.id)

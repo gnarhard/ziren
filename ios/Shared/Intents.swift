@@ -3,7 +3,7 @@ import Foundation
 
 /// A routine, as Siri, Shortcuts and the widget see it.
 struct RoutineEntity: AppEntity {
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Warm-up"
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Routine"
     static let defaultQuery = RoutineQuery()
 
     var id: String
@@ -51,10 +51,10 @@ struct RoutineQuery: EntityStringQuery {
 /// voice, the Action button or the widget. AudioPlaybackIntent makes the
 /// system run it in the app's process, in the background.
 struct StartRoutineIntent: AudioPlaybackIntent {
-    static let title: LocalizedStringResource = "Start Warm-up"
-    static let description = IntentDescription("Plays a Ziren warm-up routine, hands-free.")
+    static let title: LocalizedStringResource = "Start Routine"
+    static let description = IntentDescription("Plays a Ziren routine, hands-free.")
 
-    @Parameter(title: "Warm-up")
+    @Parameter(title: "Routine")
     var routine: RoutineEntity?
 
     init() {}
@@ -77,7 +77,7 @@ struct StartRoutineIntent: AudioPlaybackIntent {
         let store = LibraryStore.shared
         store.reload()
         guard let r = routine.flatMap({ store.routine($0.id) }) ?? store.defaultRoutine else {
-            return .result(dialog: "You have no warm-ups yet.")
+            return .result(dialog: "You have no routines yet.")
         }
         try await Player.shared.start(r)
         return .result(dialog: "Starting \(r.name).")

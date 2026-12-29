@@ -18,7 +18,7 @@ struct RoutineView: View {
             VStack(spacing: 12) {
                 Image(systemName: "trash").font(.system(size: 40, weight: .light))
                 Text("Deleted").font(Theme.title(34))
-                Text("This warm-up was deleted.").font(Theme.body(15)).foregroundStyle(Theme.groundSecondary)
+                Text("This routine was deleted.").font(Theme.body(15)).foregroundStyle(Theme.groundSecondary)
             }
             .foregroundStyle(Theme.onGround)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -73,7 +73,7 @@ struct RoutineView: View {
                 VStack(spacing: 12) {
                     Button { adding = true } label: { Label("Add exercise", systemImage: "plus") }
                         .buttonStyle(DashedButtonStyle())
-                    ConfirmingDeleteButton(title: "Delete warm-up", question: "Delete \(routine.name)?") {
+                    ConfirmingDeleteButton(title: "Delete routine", question: "Delete \(routine.name)?") {
                         store.delete(routine: routine.id)
                         SyncService.shared.soon()
                         dismiss()
@@ -152,7 +152,7 @@ struct RoutineView: View {
     /// The name, editable in place, and one line of tappable details under it.
     private func header(_ routine: Routine) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            TextField("Warm-up name", text: binding(routine, \.name))
+            TextField("Routine name", text: binding(routine, \.name))
                 .font(Theme.title(38))
                 .submitLabel(.done)
                 .accessibilityLabel("Name")
@@ -277,7 +277,7 @@ struct WrapLayout: Layout {
     }
 }
 
-/// A small capsule for one detail of a warm-up.
+/// A small capsule for one detail of a routine.
 struct Chip: View {
     var icon: String?
     var dot: Color?
@@ -314,7 +314,7 @@ struct DashedLine: View {
     }
 }
 
-/// One exercise in a warm-up.
+/// One exercise in a routine.
 struct StepRow: View {
     @Environment(LibraryStore.self) private var store
     var step: Step

@@ -253,7 +253,7 @@ struct PackDetail: View {
     }
 
     private func addRoutine() {
-        let r = Routine(name: "New warm-up", packID: packID, sort: store.routines.count)
+        let r = Routine(name: "New routine", packID: packID, sort: store.routines.count)
         store.save(r)
         SyncService.shared.soon()
         open(r.id)

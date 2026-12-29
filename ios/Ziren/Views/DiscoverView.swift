@@ -89,7 +89,7 @@ struct DiscoverView: View {
             problem = nil
         } catch {
             if Task.isCancelled || (error as? URLError)?.code == .cancelled { return }
-            problem = (error as? API.Failure)?.message ?? "Check your connection. Your own warm-ups play without one."
+            problem = (error as? API.Failure)?.message ?? "Check your connection. Your own routines play without one."
         }
     }
 }

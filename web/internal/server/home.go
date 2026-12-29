@@ -77,7 +77,7 @@ var homeFAQs = []homeFAQ{
 	{"Does Ziren fit my vocal range?", "Yes. Set your lowest and highest note, or sing them, and Ziren finds them. You can also set where each exercise starts and ends."},
 	{"Can AI make a vocal warm up for me?", "Yes. Connect Claude in Ziren's settings, and ask, for example, for a 10-minute warm up before a rock gig. Claude builds the routine inside your range, and it shows up on your phone."},
 	{"Does Ziren work offline?", "Yes. Once a routine is on your phone, it plays with no signal."},
-	{"Is Ziren free?", "Yes. Ziren is free and has no ads. You don't need an account. Signing in with Apple backs up your warm-ups and keeps your devices in step."},
+	{"Is Ziren free?", "Yes. Ziren is free and has no ads. You don't need an account. Signing in with Apple backs up your routines and keeps your devices in step."},
 	{"Which phones does Ziren work on?", "iPhones with iOS 18 or later. There is no Android version."},
 }
 

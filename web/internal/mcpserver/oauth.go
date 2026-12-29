@@ -252,7 +252,7 @@ button { margin-top: .75rem; padding: .6rem; min-height: 2.75rem; background: va
 {{else if .Fatal}}<h1>This link doesn't work</h1>
 <p>{{.Fatal}}</p>
 <p>Start again from the app that sent you here.</p>
-{{else}}<h1>Let {{if .Client}}“{{.Client}}”{{else}}this app{{end}} build your warm-ups?</h1>
+{{else}}<h1>Let {{if .Client}}“{{.Client}}”{{else}}this app{{end}} build your routines?</h1>
 <p>It will be able to read, make, change, and delete your routines and exercises in Ziren. You will go back to <strong>{{.Host}}</strong>.</p>
 <p class="muted">In the Ziren app, open Settings and tap Connect Claude to get a code.</p>
 <form method="post" action="/oauth/authorize">

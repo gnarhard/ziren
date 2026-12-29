@@ -12,7 +12,7 @@ No account, login, or sample file is needed to play routines, make exercises, or
 - Discover: browse packs that other singers share.
 - Sign in: Settings, Account, Sign in with Apple. It is the only sign-in, so there is no demo password; any Apple Account works. It adds sync, sharing, and connecting Claude.
 - Share: when signed in, open your pack in Packs, tap Edit, and turn on Share in Discover.
-- Delete account: Settings, Account, Delete account. It erases the account from our server. Warm-ups on the phone stay.
+- Delete account: Settings, Account, Delete account. It erases the account from our server. Routines on the phone stay.
 
 USER-GENERATED CONTENT
 Open a pack in Discover. Report pack and Block singer are at the bottom. Blocking hides all of that singer's packs at once and reports the pack to us. Blocked singers are listed in Settings and can be unblocked there. Shared text goes through a word filter. We review reports within 24 hours and remove packs that break the rules. Contact: https://ziren.gnarhard.com/support

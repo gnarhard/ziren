@@ -97,7 +97,7 @@ struct WarmupWidgetView: View {
                 }
                 .buttonStyle(.plain)
             } else {
-                Text("Open Ziren to set up warm-ups.").font(.caption).foregroundStyle(Vase.glaze)
+                Text("Open Ziren to set up routines.").font(.caption).foregroundStyle(Vase.glaze)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -120,7 +120,7 @@ struct WarmupWidgetView: View {
                 }
                 .buttonStyle(.plain)
             }
-            if entry.items.isEmpty { Text("Open Ziren to set up warm-ups.").font(.caption).foregroundStyle(Vase.glaze) }
+            if entry.items.isEmpty { Text("Open Ziren to set up routines.").font(.caption).foregroundStyle(Vase.glaze) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -131,8 +131,8 @@ struct WarmupWidget: Widget {
         StaticConfiguration(kind: "warmups", provider: Provider()) { entry in
             WarmupWidgetView(entry: entry).containerBackground(Vase.clay, for: .widget)
         }
-        .configurationDisplayName("Warm-ups")
-        .description("Start a warm-up with one tap. It plays without opening the app.")
+        .configurationDisplayName("Routines")
+        .description("Start a routine with one tap. It plays without opening the app.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular])
     }
 }

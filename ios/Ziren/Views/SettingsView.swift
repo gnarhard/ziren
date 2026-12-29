@@ -123,7 +123,7 @@ struct SettingsView: View {
                 } header: {
                     Eyebrow(text: "Account")
                 } footer: {
-                    GroundFooter("Signing in backs up your warm-ups, keeps your devices in step, and lets Claude build routines for you. Ziren works fully without it.")
+                    GroundFooter("Signing in backs up your routines, keeps your devices in step, and lets Claude build new ones for you. Ziren works fully without it.")
                 }
                 .listRowBackground(Theme.surface)
                 if !blocked.singers.isEmpty {
@@ -202,10 +202,10 @@ struct SettingsView: View {
         .onDisappear { tone.stop() }
     }
 
-    /// Deleting the account asks in the row itself. The warm-ups on the phone stay.
+    /// Deleting the account asks in the row itself. The routines on the phone stay.
     @ViewBuilder private var deleteAccountRow: some View {
         if askingDeleteAccount {
-            DeleteQuestion(question: "Delete account?", detail: "Erases it from the server for good. Warm-ups on this phone stay.",
+            DeleteQuestion(question: "Delete account?", detail: "Erases it from the server for good. Routines on this phone stay.",
                            cancel: { askingDeleteAccount = false; deleteError = nil }, delete: deleteAccount)
                 .disabled(deletingAccount)
                 .opacity(deletingAccount ? 0.45 : 1)
@@ -296,7 +296,7 @@ struct ConnectClaudeView: View {
     var body: some View {
         Form {
             Section {
-                Text("Claude can build and change your warm-ups: ask it for “a 10-minute routine for a rock gig” and it shows up here.")
+                Text("Claude can build and change your routines: ask it for “a 10-minute warm-up for a rock gig” and it shows up here.")
                 VStack(alignment: .leading, spacing: 6) {
                     Text("1. In Claude, open Settings → Connectors → Add custom connector.")
                     Text("2. Paste this address:")
@@ -344,7 +344,7 @@ struct ConnectClaudeView: View {
                 }
                 .buttonStyle(.plain)
                 if disconnected {
-                    Text("Claude can't reach your warm-ups any more.")
+                    Text("Claude can't reach your routines any more.")
                         .font(Theme.body(12, relativeTo: .caption)).foregroundStyle(Theme.secondary)
                 }
             }
