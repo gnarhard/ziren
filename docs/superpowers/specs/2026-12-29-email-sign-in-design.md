@@ -38,16 +38,16 @@ If the link opens in a browser instead (a laptop, or a mail app with its own bro
 - The app gets a secret back when it asks for an email, and has to send it with the code. So a link or code only works on the phone that asked, and a forwarded or stolen email is no use elsewhere. The app keeps the secret in the Keychain, so the link still works if iOS closed the app meanwhile.
 - Loading the page uses nothing up; only the app's own request does. Mail scanners that open links do no harm.
 - The code sits after `#` in the link, which browsers don't send. It never reaches the server's log.
-- Sending limits *(my call)*: 5 emails an hour and 10 a day to one address, 20 an hour and 40 a day from one internet address, 80 a day in total. Resend's free plan stops at 100 a day for the whole gnarhard account, and drops the rest. Past 80, the app says to try tomorrow or use Apple, and the owner gets one alert that day. On a paid Resend plan, raise the total.
+- Sending limits *(my call)*: 10 emails a day to one inbox, at most 5 of them asked for from one internet address, 20 an hour and 40 a day from one internet address, 80 a day in total. Resend's free plan stops at 100 a day for the whole gnarhard account, and drops the rest. Past 80, the app says to try tomorrow or use Apple, and the owner gets one alert that day. On a paid Resend plan, raise the total.
 - Guesses: with those limits, someone attacking one address gets at most 50 guesses a day at a million codes.
 
 ## A different account on the same phone
 
 The app already swaps the phone's library for the account's when a different singer signs in. Edits that never synced are lost without a word. With two kinds of accounts this will happen a lot more, so the app now asks first, in the row *(my call)*:
 
-> This is a different account. Its routines will replace the ones on this phone. What you backed up stays in your other account.
+> This is a different account. Its routines will replace the ones on this phone. What you synced stays in your other account. Changes you never synced, and anything from an account you deleted, will be gone.
 
-Continue goes on; Cancel signs out again and changes nothing.
+Use this account goes on; Cancel signs out again and changes nothing. A sync that is still running for the first account stops as soon as another one signs in.
 
 ## Wire (contract first)
 

@@ -32,7 +32,8 @@ type EmailSignIn struct {
 	alerted time.Time
 }
 
-const mailWait = 20 * time.Second
+// MailWait is how long one email may take to send. Tests shorten it.
+var MailWait = 20 * time.Second
 
 func (a *API) emailCode(w http.ResponseWriter, r *http.Request) {
 	var in struct {
@@ -54,7 +55,7 @@ func (a *API) emailCode(w http.ResponseWriter, r *http.Request) {
 	request, code, err := a.Store.NewEmailRequest(r.Context(), email, a.Email.IP(r), fixed)
 	switch {
 	case errors.Is(err, store.ErrTooMany):
-		Error(w, http.StatusTooManyRequests, "too_many", "Too many sign-in emails. Use the newest one, or try again in an hour.")
+		Error(w, http.StatusTooManyRequests, "too_many", "Too many sign-in emails. Use the newest one, or try again later.")
 		return
 	case errors.Is(err, store.ErrMailFull):
 		a.mailFull(r.Context())
@@ -66,13 +67,14 @@ func (a *API) emailCode(w http.ResponseWriter, r *http.Request) {
 	}
 	if fixed == "" {
 		// The singer waits for this, and it goes on if they stop waiting.
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), mailWait)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), MailWait)
 		defer cancel()
 		subject, text, html := signInEmail(a.Email.Base, code)
 		if err := a.Email.Mail(ctx, email, subject, text, html); err != nil {
 			// Mail servers like to repeat the address; the log doesn't need it.
 			a.Log.Error("the sign-in email didn't go", "err", strings.ReplaceAll(err.Error(), email, "(address)"))
-			if err := a.Store.DropEmailRequest(ctx, request); err != nil {
+			// Not ctx: if the mail took too long, that has run out.
+			if err := a.Store.DropEmailRequest(context.WithoutCancel(ctx), request); err != nil {
 				a.Log.Error("dropping a sign-in request", "err", err)
 			}
 			Error(w, http.StatusServiceUnavailable, "email_unavailable", "The email didn't go. Check the address and try again.")
@@ -133,7 +135,7 @@ func (a *API) mailFull(ctx context.Context) {
 	if !due {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mailWait)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), MailWait)
 	defer cancel()
 	text := fmt.Sprintf("Ziren sent %d sign-in emails in 24 hours, which is its limit. Until some of those are a day old, singers can only sign in with Apple.\n\n"+
 		"If this is real interest, move Resend to a paid plan and raise EmailsPerDay in the ziren repo. If it looks like abuse, the server's log shows how many were asked for.\n", store.EmailsPerDay)

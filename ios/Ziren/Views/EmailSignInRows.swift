@@ -77,6 +77,12 @@ struct EmailSignInRows: View {
                     if clean != new { email.code = clean; return }
                     if clean.count == 6, old != clean { Task { await email.verify() } }
                 }
+            // Six digits go off on their own. This is for when that didn't work, without signal, say.
+            if email.code.count == 6 {
+                Button { Task { await email.verify() } } label: { Text(email.isWorking ? "Signing in" : "Sign in").frame(maxWidth: .infinity) }
+                    .buttonStyle(GoldButtonStyle(height: 44))
+                    .disabled(email.isWorking)
+            }
             TimelineView(.periodic(from: .now, by: 1)) { t in
                 let left = Int((EmailSignIn.again - t.date.timeIntervalSince(w.sentAt)).rounded(.up))
                 HStack(spacing: 10) {
@@ -108,7 +114,7 @@ struct DifferentAccountRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("This is a different account").font(Theme.body(16, .bold)).foregroundStyle(Theme.text)
-            Text("Its routines will replace the ones on this phone. What you backed up stays in your other account.")
+            Text("Its routines will replace the ones on this phone. What you synced stays in your other account. Changes you never synced, and anything from an account you deleted, will be gone.")
                 .font(Theme.body(13, relativeTo: .footnote)).foregroundStyle(Theme.secondary)
             HStack(spacing: 10) {
                 Button("Cancel") { act { await sync.keepAccount() } }.buttonStyle(QuietButtonStyle())

@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS email_requests (
 	hash       BLOB PRIMARY KEY,
 	code       BLOB NOT NULL,
 	email      TEXT NOT NULL,
+	inbox      TEXT NOT NULL,
 	ip         TEXT NOT NULL,
 	mailed     INTEGER NOT NULL,
 	tries      INTEGER NOT NULL DEFAULT 0,

@@ -136,25 +136,59 @@ func TestEmailLimits(t *testing.T) {
 		return err
 	}
 
-	t.Run("one address", func(t *testing.T) {
+	t.Run("one inbox", func(t *testing.T) {
 		s, now := emailStore(t)
-		for h := range 2 {
-			for i := range 5 {
-				if err := try(s, "a@example.com", fmt.Sprintf("1.1.%d.%d", h, i)); err != nil {
-					t.Fatalf("hour %d email %d: %v", h, i, err)
-				}
+		// A stranger alone can't use up what someone may get.
+		for i, a := range []string{"jo.doe@gmail.com", "jodoe@gmail.com", "jodoe+1@gmail.com", "jodoe+2@googlemail.com", "j.o.doe+x@gmail.com"} {
+			if err := try(s, a, "6.6.6.6"); err != nil {
+				t.Fatalf("email %d: %v", i, err)
 			}
-			if err := try(s, "a@example.com", "9.9.9.9"); !errors.Is(err, ErrTooMany) {
-				t.Errorf("sixth in an hour: %v", err)
-			}
-			*now = now.Add(time.Hour)
 		}
-		if err := try(s, "a@example.com", "9.9.9.9"); !errors.Is(err, ErrTooMany) {
+		if err := try(s, "jodoe+3@gmail.com", "6.6.6.6"); !errors.Is(err, ErrTooMany) {
+			t.Errorf("sixth from one place: %v", err)
+		}
+		for i := range 5 {
+			if err := try(s, "jodoe@gmail.com", "1.1.1.1"); err != nil {
+				t.Fatalf("their own email %d: %v", i, err)
+			}
+		}
+		if err := try(s, "jodoe@gmail.com", "9.9.9.9"); !errors.Is(err, ErrTooMany) {
 			t.Errorf("eleventh in a day: %v", err)
 		}
+		if err := try(s, "jo.doe@example.com", "9.9.9.9"); err != nil {
+			t.Errorf("someone else: %v", err)
+		}
 		*now = now.Add(24 * time.Hour)
-		if err := try(s, "a@example.com", "9.9.9.9"); err != nil {
+		if err := try(s, "jodoe@gmail.com", "6.6.6.6"); err != nil {
 			t.Errorf("the next day: %v", err)
+		}
+	})
+
+	t.Run("mail that fails", func(t *testing.T) {
+		s, _ := emailStore(t)
+		for i := range 20 {
+			request, code := ask(t, s, "a@example.com", "1.1.1.1")
+			if err := s.DropEmailRequest(ctx, request); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.TakeEmailCode(ctx, request, code); !errors.Is(err, ErrCodeExpired) {
+				t.Fatalf("code %d still works: %v", i, err)
+			}
+		}
+		if err := try(s, "a@example.com", "1.1.1.1"); !errors.Is(err, ErrTooMany) {
+			t.Errorf("after 20 failures from one place: %v", err)
+		}
+		if err := try(s, "a@example.com", "2.2.2.2"); err != nil {
+			t.Errorf("the same person elsewhere: %v", err)
+		}
+	})
+
+	t.Run("App Review", func(t *testing.T) {
+		s, _ := emailStore(t)
+		for i := range 15 { // several reviewers, one office
+			if _, _, err := s.NewEmailRequest(ctx, "review@example.com", "1.1.1.1", "424242"); err != nil {
+				t.Fatalf("review %d: %v", i, err)
+			}
 		}
 	})
 

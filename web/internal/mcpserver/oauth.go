@@ -24,6 +24,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 
 	"github.com/gnarhard/ziren/web/internal/store"
+	"github.com/gnarhard/ziren/web/internal/visitor"
 )
 
 // OAuth 2.1 for /mcp, the way Claude's connectors expect it. The server is its
@@ -90,8 +91,7 @@ type OAuth struct {
 	Store *store.Store
 	Log   *slog.Logger
 	// IPHeaders are request headers that carry the visitor's address, set by
-	// the proxy in front (Fly-Client-IP, CF-Connecting-IP). The first one
-	// present wins; with none, the connection's address is used.
+	// the proxy in front (Fly-Client-IP, CF-Connecting-IP). See package visitor.
 	IPHeaders []string
 
 	mu      sync.Mutex
@@ -283,13 +283,7 @@ func render(w http.ResponseWriter, status int, d pageData) {
 
 // ClientIP is the visitor's address.
 func (o *OAuth) ClientIP(r *http.Request) string {
-	for _, h := range o.IPHeaders {
-		if ip := strings.TrimSpace(r.Header.Get(h)); ip != "" {
-			return ip
-		}
-	}
-	host, _, _ := net.SplitHostPort(r.RemoteAddr)
-	return host
+	return visitor.IP(r, o.IPHeaders)
 }
 
 // allowGuess counts one try from ip and says whether it is within the limit.

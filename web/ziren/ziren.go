@@ -41,7 +41,8 @@ type Options struct {
 	// everything else works.
 	R2AccountID, R2Bucket, R2AccessKeyID, R2SecretAccessKey, R2Endpoint string
 	// IPHeaders name the headers that carry the visitor's address, set by
-	// the proxies in front, first match wins. Empty means Fly-Client-IP.
+	// the proxies in front, first match wins. CF-Connecting-IP counts only on
+	// requests from Cloudflare's own addresses. Empty means Fly-Client-IP.
 	IPHeaders []string
 	// SupportEmail is the contact address on /privacy and /support, the pages
 	// the App Store listing links to. Empty points to the App Store page.

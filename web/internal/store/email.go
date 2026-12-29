@@ -28,12 +28,15 @@ const (
 	// account, and the owner's alerts must still go out.
 	EmailsPerDay = 80
 
-	emailTries      = 5
-	addressPerHour  = 5
-	addressPerDay   = 10
-	internetPerHour = 20
-	internetPerDay  = 40
-	emailKept       = 24 * time.Hour // the limits count back this far
+	emailTries = 5
+	// One internet address can use up only half of what an inbox may get in
+	// a day, so a stranger alone can't keep someone from signing in.
+	inboxPerDayFromOne = 5
+	inboxPerDay        = 10
+	reviewPerDay       = 50 // App Review's account, which gets no mail
+	internetPerHour    = 20
+	internetPerDay     = 40
+	emailKept          = 24 * time.Hour // the limits count back this far
 )
 
 var (
@@ -55,6 +58,20 @@ func NormalizeEmail(s string) (string, bool) {
 		return "", false
 	}
 	return s, true
+}
+
+// inbox is what the per-address limits count by. a+b@example.com lands where
+// a@example.com does, and Gmail ignores dots.
+func inbox(email string) string {
+	at := strings.LastIndex(email, "@")
+	name, domain := email[:at], email[at+1:]
+	if plain, _, _ := strings.Cut(name, "+"); plain != "" {
+		name = plain
+	}
+	if domain == "gmail.com" || domain == "googlemail.com" {
+		name, domain = strings.ReplaceAll(name, ".", ""), "gmail.com"
+	}
+	return name + "@" + domain
 }
 
 // network is what the per-internet-address limits count by: the address, or
@@ -92,25 +109,29 @@ func (s *Store) NewEmailRequest(ctx context.Context, email, ip, fixed string) (r
 	if err := dropOldEmailRequests(ctx, tx, now); err != nil {
 		return "", "", err
 	}
-	from := network(ip)
-	for _, l := range []struct {
+	to, from := inbox(email), network(ip)
+	type limit struct {
 		where string
-		arg   any
+		args  []any
 		in    time.Duration
 		most  int
 		err   error
-	}{
-		{"email = ?", email, time.Hour, addressPerHour, ErrTooMany},
-		{"email = ?", email, emailKept, addressPerDay, ErrTooMany},
-		{"ip = ?", from, time.Hour, internetPerHour, ErrTooMany},
-		{"ip = ?", from, emailKept, internetPerDay, ErrTooMany},
-		{"mailed = ?", 1, emailKept, EmailsPerDay, ErrMailFull},
-	} {
-		if fixed != "" && l.err == ErrMailFull {
-			continue
-		}
+	}
+	limits := []limit{
+		{"ip = ?", []any{from}, time.Hour, internetPerHour, ErrTooMany},
+		{"ip = ?", []any{from}, emailKept, internetPerDay, ErrTooMany},
+	}
+	if fixed == "" {
+		limits = append(limits,
+			limit{"inbox = ? AND ip = ?", []any{to, from}, emailKept, inboxPerDayFromOne, ErrTooMany},
+			limit{"inbox = ?", []any{to}, emailKept, inboxPerDay, ErrTooMany},
+			limit{"mailed = 1", nil, emailKept, EmailsPerDay, ErrMailFull})
+	} else {
+		limits = append(limits, limit{"inbox = ?", []any{to}, emailKept, reviewPerDay, ErrTooMany})
+	}
+	for _, l := range limits {
 		var n int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM email_requests WHERE `+l.where+` AND created_at > ?`, l.arg, now.Add(-l.in).Unix()).Scan(&n); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM email_requests WHERE `+l.where+` AND created_at > ?`, append(l.args, now.Add(-l.in).Unix())...).Scan(&n); err != nil {
 			return "", "", err
 		}
 		if n >= l.most {
@@ -120,16 +141,18 @@ func (s *Store) NewEmailRequest(ctx context.Context, email, ip, fixed string) (r
 	request = rand.Text()
 	// The code is hashed with the secret, which isn't kept, so a copy of the
 	// database gives nobody a code.
-	if _, err := tx.ExecContext(ctx, `INSERT INTO email_requests (hash, code, email, ip, mailed, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		hash(request), hash(request+code), email, from, fixed == "", now.Unix()); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO email_requests (hash, code, email, inbox, ip, mailed, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		hash(request), hash(request+code), email, to, from, fixed == "", now.Unix()); err != nil {
 		return "", "", err
 	}
 	return request, code, tx.Commit()
 }
 
-// DropEmailRequest forgets a request whose email didn't go.
+// DropEmailRequest ends a request whose email didn't go. It no longer counts
+// against the inbox or the day's total, but still against the internet address
+// it came from, or someone could keep the mailer busy with mail that fails.
 func (s *Store) DropEmailRequest(ctx context.Context, request string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM email_requests WHERE hash = ?`, hash(request))
+	_, err := s.db.ExecContext(ctx, `UPDATE email_requests SET email = '', inbox = '', mailed = 0, used_at = ? WHERE hash = ?`, s.Now().Unix(), hash(request))
 	return err
 }
 
@@ -198,7 +221,7 @@ func dropOldEmailRequests(ctx context.Context, tx *sql.Tx, now time.Time) error 
 // forgetEmailRequests takes a singer's address off the emails they asked for,
 // and ends any code still waiting. The rows stay to be counted by the limits.
 func forgetEmailRequests(ctx context.Context, tx *sql.Tx, user string, now time.Time) error {
-	_, err := tx.ExecContext(ctx, `UPDATE email_requests SET email = '', used_at = coalesce(used_at, ?)
+	_, err := tx.ExecContext(ctx, `UPDATE email_requests SET email = '', inbox = '', used_at = coalesce(used_at, ?)
 		WHERE email = (SELECT sign_in_email FROM users WHERE id = ?)`, now.Unix(), user)
 	return err
 }

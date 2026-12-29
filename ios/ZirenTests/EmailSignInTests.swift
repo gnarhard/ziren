@@ -93,5 +93,86 @@ import Testing
         api.setTokens(nil)
     }
 
+    /// Signing out and in to another account while a sync is under way: what
+    /// is left of the first account's sync must not reach the second.
+    @Test func aSyncStopsWhenTheAccountChanges() async throws {
+        for step in ["GET /api/v1/me", "GET /api/v1/sync", "POST /api/v1/sync"] {
+            let api = API(keychain: "test-\(UUID().uuidString)", server: url("http://stub.test"))
+            let store = LibraryStore(url: nil), defaults = scratch()
+            let sync = SyncService(api: api, store: store, defaults: defaults)
+            let mine = Routine(name: "Mine")
+            store.save(mine)
+            api.setTokens(.init(accessToken: "first", refreshToken: "r1", userID: "first"))
+            StubServer.reset()
+            StubServer.onRequest = { request, _ in
+                if request == step {
+                    DispatchQueue.main.sync {
+                        MainActor.assumeIsolated { api.setTokens(.init(accessToken: "second", refreshToken: "r2", userID: "second")) }
+                    }
+                }
+            }
+            URLProtocol.registerClass(StubServer.self)
+            defer { URLProtocol.unregisterClass(StubServer.self) }
+            await sync.sync()
+            #expect(sync.mustSwitch)
+            #expect(!StubServer.seen.isEmpty)
+            #expect(!StubServer.seen.contains { $0.contains("second") }, "after \(step): \(StubServer.seen)")
+            // Pushed to the first account, or still waiting to be.
+            let pushed = StubServer.seen.contains("POST /api/v1/sync first")
+            #expect(store.dirty.isEmpty == pushed, "after \(step)")
+            #expect(sync.lastError == nil)
+            api.setTokens(nil)
+        }
+    }
+
+    /// A request refused as the first account is not sent again as the second.
+    @Test func aRefusedRequestIsNotRetriedAsSomeoneElse() async throws {
+        let api = API(keychain: "test-\(UUID().uuidString)", server: url("http://stub.test"))
+        api.setTokens(.init(accessToken: "first", refreshToken: "r1", userID: "first"))
+        StubServer.reset()
+        StubServer.onRequest = { request, _ in
+            guard request == "GET /api/v1/me" else { return }
+            StubServer.status = 401
+            DispatchQueue.main.sync {
+                MainActor.assumeIsolated { api.setTokens(.init(accessToken: "second", refreshToken: "r2", userID: "second")) }
+            }
+        }
+        URLProtocol.registerClass(StubServer.self)
+        defer { URLProtocol.unregisterClass(StubServer.self) }
+        await #expect(throws: API.Failure.self) { _ = try await api.me() }
+        #expect(StubServer.seen == ["GET /api/v1/me first"])
+        #expect(api.tokens?.userID == "second")
+        api.setTokens(nil)
+    }
+
     private func scratch() -> UserDefaults { UserDefaults(suiteName: "test-\(UUID().uuidString)")! }
+}
+
+/// Answers for http://stub.test, so a test can act in the middle of a request.
+nonisolated final class StubServer: URLProtocol, @unchecked Sendable {
+    /// "GET /api/v1/me first": the request, and the token it was sent with.
+    nonisolated(unsafe) static var seen: [String] = []
+    nonisolated(unsafe) static var status = 200
+    nonisolated(unsafe) static var onRequest: (@Sendable (_ request: String, _ token: String) -> Void)?
+
+    static func reset() { seen = []; status = 200; onRequest = nil }
+
+    override class func canInit(with r: URLRequest) -> Bool { r.url?.host == "stub.test" }
+    override class func canonicalRequest(for r: URLRequest) -> URLRequest { r }
+    override func stopLoading() {}
+    override func startLoading() {
+        let what = "\(request.httpMethod ?? "") \(request.url?.path ?? "")"
+        let token = request.value(forHTTPHeaderField: "Authorization")?.replacingOccurrences(of: "Bearer ", with: "") ?? "-"
+        Self.seen.append("\(what) \(token)")
+        Self.onRequest?(what, token)
+        let body = switch what {
+        case "GET /api/v1/me": #"{"user_id":"\#(token)","display_name":null,"email":null}"#
+        case "GET /api/v1/sync": #"{"packs":[],"routines":[],"exercises":[],"settings":null,"cursor":"c","has_more":false}"#
+        case "POST /api/v1/sync": #"{"accepted":1,"rejected":[]}"#
+        default: "{}"
+        }
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
 }

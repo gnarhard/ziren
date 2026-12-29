@@ -37,7 +37,7 @@ p, ul { margin: .5rem 0 }
 <h2>With an account</h2>
 <p>If you sign in, we store what it takes to back up your routines and keep your devices in step:</p>
 <ul>
-<li>If you sign in by email: your email address. We use it only to send the sign-in emails you ask for. An address that is typed in but never signs in is erased within two days, and so is the internet address it was asked from, which we keep that long to stop abuse.</li>
+<li>If you sign in by email: your email address. We use it only to send the sign-in emails you ask for. An address that is typed in but never signs in is erased from our server within two days, and so is the internet address it was asked from, which we keep that long to stop abuse.</li>
 <li>If you sign in with Apple: the user ID Apple gives us for you. The app doesn't ask Apple for your name or email. We also keep a sign-in token from Apple, only to end Ziren's link with your Apple Account if you delete your account.</li>
 <li>The name you type in Settings, if you add one.</li>
 <li>Your packs, routines, exercises, and settings, including your vocal range.</li>
@@ -52,9 +52,10 @@ p, ul { margin: .5rem 0 }
 <h2>Claude</h2>
 <p>If you connect Claude, it can read, make, change, and delete your packs, routines, and exercises, and see your vocal range. It can't hear your recordings. Anthropic handles what Claude reads under its own privacy policy. To end the connection, open Settings, Connect Claude, and tap Disconnect Claude.</p>
 <h2>Where it is kept</h2>
-<p>Our server runs on Fly.io. Recordings and videos are kept in Cloudflare R2 storage. Resend delivers our sign-in emails. These companies handle the data for us. The server also logs each request's path, time, and result to keep the service running, and the internet address of anyone who types a wrong Claude connection code, to stop guessing.</p>
+<p>Our server runs on Fly.io. Recordings and videos are kept in Cloudflare R2 storage. Resend delivers our sign-in emails, so it handles your address. These companies handle the data for us. The server also logs each request's path, time, and result to keep the service running, and the internet address of anyone who types a wrong Claude connection code, to stop guessing.</p>
+<p>Fly.io also copies the server's disk once a day, so we can recover from a failure, and deletes each copy after 30 days. Anything erased from the server stays in those copies until then.</p>
 <h2>Deleting your data</h2>
-<p>Packs, routines, and exercises you delete in the app are erased from the server after 30 days. Recordings and videos stay in storage until you delete your account. To erase everything, open Settings and tap Delete account. Your account and synced routines are erased at once, and your files are normally gone from storage within a day. If you signed in with Apple, we also tell Apple to remove Ziren from the apps you sign in to. The routines on your phone stay until you delete the app.</p>
+<p>Packs, routines, and exercises you delete in the app are erased from the server after 30 days. Recordings and videos stay in storage until you delete your account. To erase everything, open Settings and tap Delete account. Your account and synced routines are erased from our server at once, and your files are normally gone from storage within a day. If you signed in with Apple, we also tell Apple to remove Ziren from the apps you sign in to. The routines on your phone stay until you delete the app.</p>
 <h2>Questions</h2>
 <p>{{template "contact" .}}</p>
 </html>{{end}}

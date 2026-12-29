@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -12,7 +13,9 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/gnarhard/ziren/web/internal/api"
 	"github.com/gnarhard/ziren/web/internal/contract"
 	"github.com/gnarhard/ziren/web/internal/store"
 )
@@ -150,7 +153,7 @@ func TestEmailErrors(t *testing.T) {
 	if status, a := m.ask("mara"); status != 400 || a.Error.Code != "bad_email" {
 		t.Errorf("not an address: %d %+v", status, a)
 	}
-	// Mail that doesn't go isn't counted: six in a row, where five an hour is the limit.
+	// Mail that doesn't go isn't counted: six in a row, where five is the limit.
 	m.fail = errors.New("smtp is down")
 	for range 6 {
 		if status, a := m.ask("a@example.com"); status != 503 || a.Error.Code != "email_unavailable" || a.Request != "" {
@@ -164,7 +167,7 @@ func TestEmailErrors(t *testing.T) {
 		}
 	}
 	if status, a := m.ask("a@example.com"); status != 429 || a.Error.Code != "too_many" {
-		t.Errorf("sixth in an hour: %d %+v", status, a)
+		t.Errorf("sixth in a day: %d %+v", status, a)
 	}
 
 	off := newMailHarness(t, func(c *Config) { c.Mail = nil })
@@ -260,5 +263,46 @@ func TestSignInPage(t *testing.T) {
 	d := links.Applinks.Details
 	if len(d) != 1 || len(d[0].AppIDs) != 1 || d[0].AppIDs[0] != "434U4RYP38.com.gnarhard.ziren" || len(d[0].Components) != 1 || d[0].Components[0]["/"] != "/signin" {
 		t.Errorf("link file: %+v", links)
+	}
+}
+
+// Fly answers without Cloudflare too, and then the visitor writes
+// CF-Connecting-IP. A new one each time must not get round the limits.
+func TestMadeUpAddressDoesNotDodgeTheLimit(t *testing.T) {
+	m := newMailHarness(t, func(c *Config) { c.IPHeaders = []string{"CF-Connecting-IP", "Fly-Client-IP"} })
+	send := func(i int, fly string) int {
+		req, _ := http.NewRequest("POST", m.srv.URL+"/api/v1/auth/email", strings.NewReader(fmt.Sprintf(`{"email":"s%d@example.com"}`, i)))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("CF-Connecting-IP", fmt.Sprintf("203.0.113.%d", i))
+		req.Header.Set("Fly-Client-IP", fly)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	for i := range 30 {
+		send(i, "198.51.100.9")
+	}
+	if len(m.sent) != 20 {
+		t.Errorf("one machine got %d emails out, want 20", len(m.sent))
+	}
+	for i := range 30 { // many singers share one of Cloudflare's addresses
+		if status := send(100+i, "172.64.1.2"); status != 200 {
+			t.Fatalf("singer %d behind Cloudflare: %d", i, status)
+		}
+	}
+}
+
+func TestMailThatTimesOutIsDropped(t *testing.T) {
+	m := newMailHarness(t, nil)
+	m.fail = context.DeadlineExceeded
+	defer func(d time.Duration) { api.MailWait = d }(api.MailWait)
+	api.MailWait = 0 // over before it starts
+	for i := range 6 {
+		if status, a := m.ask("a@example.com"); status != 503 {
+			t.Fatalf("time-out %d: %d %+v", i, status, a)
+		}
 	}
 }

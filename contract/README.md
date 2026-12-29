@@ -157,7 +157,7 @@ With Apple, or with an email address. Both end in the same tokens, and everythin
 - `request` is a secret for the phone that asked. The app keeps it until it signs in or `expires_in` passes. A code or link is no use without it.
 - A code works once, for 10 minutes, and dies after five wrong tries.
 - The link is `https://ziren.gnarhard.com/signin#<code>`. iPhones open it in the app. In a browser, the page shows the code and a button to `ziren://signin/<code>`. The app reads the code from either. Opening the page changes nothing.
-- An address may be asked for 5 times an hour and 10 times a day. There are also limits for each internet address and for everyone together.
+- An inbox gets at most 10 emails a day, and 5 of them asked for from one internet address. There are also limits for each internet address and for everyone together.
 
 | Status | Code | |
 |---|---|---|

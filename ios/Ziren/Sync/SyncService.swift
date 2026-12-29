@@ -81,13 +81,25 @@ final class SyncService {
         soon()
     }
 
-    private func syncName() async throws {
+    /// The account changed while a sync was waiting for the server.
+    private struct AccountChanged: Error {}
+
+    /// Every request goes out as whoever is signed in at that moment. So
+    /// after each wait, a sync has to stop if that is no longer the singer
+    /// it began for, or one account's library would end up in another.
+    private func still(_ user: String) throws {
+        if api.tokens?.userID != user { throw AccountChanged() }
+    }
+
+    private func syncName(_ user: String) async throws {
         let me: API.Me
         if defaults.bool(forKey: Self.namePendingKey), let name = displayName {
             me = try await api.setDisplayName(name)
+            try still(user)
             defaults.set(false, forKey: Self.namePendingKey)
         } else {
             me = try await api.me()
+            try still(user)
         }
         account = me.email ?? "Apple"
         defaults.set(account, forKey: Self.accountKey)
@@ -97,6 +109,7 @@ final class SyncService {
         } else if let name = displayName {
             // Named while signed out: send it up now.
             _ = try await api.setDisplayName(name)
+            try still(user)
         }
     }
 
@@ -133,32 +146,36 @@ final class SyncService {
     }
 
     func sync() async {
-        guard api.isSignedIn, !mustSwitch, !isSyncing else { return }
+        guard let user = api.tokens?.userID, !mustSwitch, !isSyncing else { return }
         isSyncing = true
         defer { isSyncing = false }
         do {
-            lastUser = api.tokens?.userID
-            try await syncName()
-            try await pullAll()
+            lastUser = user
+            try await syncName(user)
+            try await pullAll(user)
             // Cue recordings are small and go first; exercise media moves after.
-            await uploadBlobs(media: false)
+            await uploadBlobs(user, media: false)
+            try still(user)
             let changes = store.dirtyChanges()
             if !changes.isEmpty {
                 let resp = try await api.push(changes)
-                store.markPushed(changes)
+                store.markPushed(changes) // they went up as this user, whoever it is now
+                try still(user)
                 if !resp.rejected.isEmpty {
                     for r in resp.rejected where r.reason != "stale" {
                         print("sync: \(r.type) \(r.id) refused: \(r.message ?? r.reason)")
                     }
-                    try await pullAll()
+                    try await pullAll(user)
                 }
             }
             lastSynced = Date()
             lastError = nil
         } catch {
+            // Nothing went wrong for whoever is signed in now.
+            guard api.tokens?.userID == user else { return }
             lastError = error.localizedDescription
         }
-        moveFiles()
+        moveFiles(user)
     }
 
     @ObservationIgnored private var movingFiles = false
@@ -167,21 +184,22 @@ final class SyncService {
     /// their own after the records sync, so edits never wait behind them.
     /// A file that fails is tried again on the next sync; a phone without a
     /// file plays the exercise without it.
-    private func moveFiles() {
-        guard api.isSignedIn, !movingFiles else { return }
+    private func moveFiles(_ user: String) {
+        guard !movingFiles else { return }
         movingFiles = true
         Task {
-            await uploadBlobs(media: true)
-            await downloadBlobs()
+            await uploadBlobs(user, media: true)
+            await downloadBlobs(user)
             movingFiles = false
         }
     }
 
-    private func pullAll() async throws {
+    private func pullAll(_ user: String) async throws {
         var more = true
         var pages = 0
         while more, pages < 100 {
             let page = try await api.pull(since: store.cursor)
+            try still(user)
             store.applyPulled(page.changes, cursor: page.cursor)
             more = page.hasMore
             pages += 1
@@ -191,8 +209,8 @@ final class SyncService {
     /// Recorded cues and exercise media go up before the exercises that point
     /// at them. Every exercise is checked, not just changed ones, so a file
     /// whose upload failed is tried again on the next sync.
-    private func uploadBlobs(media: Bool) async {
-        let user = api.tokens?.userID
+    private func uploadBlobs(_ user: String, media: Bool) async {
+        guard api.tokens?.userID == user else { return }
         var uploaded = Set(defaults.stringArray(forKey: Self.uploadedKey) ?? [])
         var files: [(sha: String, file: URL, type: String)] = []
         for e in store.exercises {
@@ -200,6 +218,7 @@ final class SyncService {
             if media, let m = e.media { files.append((m.sha256, MediaStore.file(for: m), m.contentType)) }
         }
         for f in files where !uploaded.contains(f.sha) && FileManager.default.fileExists(atPath: f.file.path) {
+            guard api.tokens?.userID == user else { return }
             do {
                 try await api.uploadBlob(f.file, sha: f.sha, contentType: f.type)
                 uploaded.insert(f.sha)
@@ -214,8 +233,9 @@ final class SyncService {
 
     /// Fetch recordings and exercise media added on another device, so they
     /// are on the phone before a routine plays.
-    private func downloadBlobs() async {
+    private func downloadBlobs(_ user: String) async {
         for e in store.exercises {
+            guard api.tokens?.userID == user else { return }
             if let sha = e.cue.audioSHA256 {
                 let file = Cues.file(for: sha)
                 if !FileManager.default.fileExists(atPath: file.path) { try? await api.downloadBlob(sha: sha, to: file) }

@@ -18,6 +18,7 @@ final class API {
     }
 
     struct Failure: LocalizedError {
+        static let signedOut = Failure(status: 401, code: "signed_out", message: "Sign in first.")
         var status: Int
         var code: String
         var message: String
@@ -101,12 +102,13 @@ final class API {
     }
 
     private func refresh() async throws {
-        guard let r = tokens?.refreshToken else { throw Failure(status: 401, code: "signed_out", message: "Sign in first.") }
+        guard let r = tokens?.refreshToken else { throw Failure.signedOut }
         do {
             let t: Tokens = try await send("POST", "/api/v1/auth/refresh", body: ["refresh_token": r], auth: false)
-            setTokens(t)
+            // Signed out, or in as someone else, meanwhile: these are not theirs.
+            if tokens?.refreshToken == r { setTokens(t) }
         } catch let f as Failure where f.status == 401 {
-            setTokens(nil)
+            if tokens?.refreshToken == r { setTokens(nil) }
             throw f
         }
     }
@@ -242,14 +244,18 @@ final class API {
             req.httpBody = raw
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
+        let sender = tokens
         if auth {
-            guard let t = tokens else { throw Failure(status: 401, code: "signed_out", message: "Sign in first.") }
+            guard let t = sender else { throw Failure.signedOut }
             req.setValue("Bearer \(t.accessToken)", forHTTPHeaderField: "Authorization")
         }
         let (data, resp) = try await URLSession.shared.data(for: req)
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
         if status == 401, auth, !retried {
-            try await refresh()
+            // Never again as someone else, who may have signed in meanwhile.
+            guard tokens?.userID == sender?.userID else { throw Failure.signedOut }
+            if tokens?.accessToken == sender?.accessToken { try await refresh() }
+            guard tokens?.userID == sender?.userID else { throw Failure.signedOut }
             return try await send(method, path, body: body, raw: raw, auth: auth, retried: true)
         }
         guard (200..<300).contains(status) else {
