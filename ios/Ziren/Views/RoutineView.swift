@@ -6,7 +6,6 @@ struct RoutineView: View {
     @Environment(\.dismiss) private var dismiss
     var routineID: String
     @State private var adding = false
-    @State private var waveforms: [String: [Float]] = [:]
     @FocusState private var editingDescription: Bool
 
     static let kindNames = ["quick": "Quick", "giggable": "Aggressive", "full": "Full", "custom": "Custom"]
@@ -118,21 +117,18 @@ struct RoutineView: View {
 
     /// One figure per step, and the big Play.
     private func overview(_ routine: Routine) -> some View {
-        // A pattern stands as its contour, a video or recording as its
-        // waveform, and a text step as a flat plinth.
+        // A pattern stands as its contour. A step with no notes stands as
+        // an emblem on the low base: an eye for a video, a songbird for a
+        // recording, an inscribed stone for text.
         let figures = routine.steps.compactMap { s -> FriezeFigure? in
             guard let e = store.exercise(s.exerciseID) else { return nil }
             if let p = e.pattern { return FriezeFigure(contour: Contour(p.withOverrides(s), category: e.category)) }
-            return FriezeFigure(contour: Contour(peaks: e.media.flatMap { waveforms[$0.sha256] } ?? []))
+            var emblem = FriezeEmblem.text
+            if let m = e.media { emblem = m.isVideo ? .video : .audio }
+            return FriezeFigure(contour: Contour(peaks: []), emblem: emblem)
         }
-        let media = routine.steps.compactMap { store.exercise($0.exerciseID)?.media }
         return VStack(spacing: 12) {
             FriezeCanvas(figures: figures, style: .routine, current: nil)
-                .task(id: media.map(\.sha256)) {
-                    for m in media where waveforms[m.sha256] == nil {
-                        if let w = await MediaStore.waveform(m, count: 12, rms: true) { waveforms[m.sha256] = w }
-                    }
-                }
                 .frame(height: 120)
                 .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityElement()

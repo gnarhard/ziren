@@ -100,6 +100,12 @@ nonisolated struct Contour: Equatable, Sendable {
     }
 }
 
+/// What a step with no notes stands as on a routine's frieze: an eye for a
+/// video, a songbird for a recording, an inscribed stone for text.
+nonisolated enum FriezeEmblem: Equatable, Sendable {
+    case video, audio, text
+}
+
 /// One figure of a frieze: a contour, and how far up its root stands.
 nonisolated struct FriezeFigure: Equatable, Sendable {
     var contour: Contour
@@ -107,6 +113,8 @@ nonisolated struct FriezeFigure: Equatable, Sendable {
     var lift: Double = 0
     /// The key's root as a MIDI note, when the figure stands for one key.
     var root: Int?
+    /// Drawn on the low base in place of the contour, for a step with no notes.
+    var emblem: FriezeEmblem?
 
     /// The stretches, in beats, where the singer would leave `range`. The
     /// notes still play; the frieze marks them.
@@ -135,6 +143,8 @@ nonisolated struct FriezeLayout: Sendable {
     var plinth: Double
     /// The lowest pitch in the frieze, in semitones above the lowest root.
     var lo: Double
+    /// The top of the room the figures stand in: the tallest one reaches it.
+    var ceiling: Double
 
     init(figures: [FriezeFigure], minX: Double, width: Double, ground: Double, unit: Double, plinth: Double, lo: Double) {
         self.figures = figures
@@ -144,6 +154,8 @@ nonisolated struct FriezeLayout: Sendable {
         self.unit = unit
         self.plinth = plinth
         self.lo = lo
+        let hi = figures.map { $0.lift + $0.contour.hi }.max() ?? lo
+        ceiling = ground - plinth - (hi - lo) * unit
     }
 
     /// Fit the figures in a box: `pad` on every side, `head` more above the
@@ -157,6 +169,8 @@ nonisolated struct FriezeLayout: Sendable {
         let plinth = min(plinth, room / 3)
         self.init(figures: figures, minX: pad, width: max(1, Double(size.width) - 2 * pad), ground: ground,
                   unit: (room - plinth) / max(hi - lo, 1), plinth: plinth, lo: lo)
+        // The whole room, even when every figure is flat.
+        ceiling = ground - room
     }
 
     var figureWidth: Double { figures.isEmpty ? 0 : width / Double(figures.count) }
@@ -189,6 +203,13 @@ nonisolated struct FriezeLayout: Sendable {
     /// Figure k's whole shape: its top edge, closed along the ground.
     func outline(_ k: Int, samples: Int = 24) -> [CGPoint] {
         line(k, samples: samples) + [CGPoint(x: x0(k) + figureWidth, y: ground), CGPoint(x: x0(k), y: ground)]
+    }
+
+    /// Figure k's low base alone: what an emblem stands on.
+    func base(_ k: Int) -> [CGPoint] {
+        let x = x0(k), top = ground - plinth
+        return [CGPoint(x: x, y: top), CGPoint(x: x + figureWidth, y: top),
+                CGPoint(x: x + figureWidth, y: ground), CGPoint(x: x, y: ground)]
     }
 }
 

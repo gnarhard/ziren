@@ -184,4 +184,19 @@ import Testing
         let flat = Contour(peaks: [])
         #expect(flat.beats == 1 && flat.hi == 0)
     }
+
+    @Test func emblemStandsOnTheBaseWithRoomOverIt() {
+        // A step with no notes: only the low base, and the whole room over
+        // it for the emblem, even when nothing else on the frieze is taller.
+        let figures = [FriezeFigure(contour: Contour(peaks: []), emblem: .text)]
+        let l = FriezeLayout(figures: figures, size: CGSize(width: 120, height: 100), pad: 10, head: 4, plinth: 12)
+        #expect(l.ground == 90 && l.ceiling == 14)
+        #expect(l.base(0).map(\.y) == [78, 78, 90, 90])
+        #expect(l.base(0).map(\.x) == [10, 110, 110, 10])
+        // Beside a sung figure the room is the same: the tallest note reaches the ceiling.
+        let sung = FriezeFigure(contour: Contour(pattern([(0, 1), (12, 1)])))
+        let both = FriezeLayout(figures: [sung, figures[0]], size: CGSize(width: 120, height: 100), pad: 10, head: 4, plinth: 12)
+        #expect(both.ceiling == 14)
+        #expect(abs(both.y(0, pitch: 12) - 14) < 1e-9)
+    }
 }
