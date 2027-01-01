@@ -40,6 +40,14 @@ struct EmblemArt {
             .concatenating(CGAffineTransform(scaleX: 1 / across, y: 1 / up))
     }
 
+    /// How wide to cut the incised lines when the emblem is drawn at `scale`:
+    /// `width`, or thinner where that would eat the figure between them. Nil
+    /// when it is so small that they would only blur.
+    func incision(_ width: Double, scale: Double) -> Double? {
+        let w = min(width, 4.5 * scale)
+        return w < 0.35 ? nil : w
+    }
+
     static func of(_ emblem: FriezeEmblem) -> EmblemArt {
         switch emblem {
         case .video: return video

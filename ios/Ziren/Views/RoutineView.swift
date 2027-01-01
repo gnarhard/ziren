@@ -117,9 +117,7 @@ struct RoutineView: View {
 
     /// One figure per step, and the big Play.
     private func overview(_ routine: Routine) -> some View {
-        let figures = routine.steps.compactMap { s in
-            store.exercise(s.exerciseID).map { FriezeFigure(step: s, exercise: $0) }
-        }
+        let figures = Frieze.routine(routine, in: store)
         return VStack(spacing: 12) {
             FriezeCanvas(figures: figures, style: .routine, current: nil)
                 .frame(height: 120)

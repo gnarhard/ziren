@@ -168,12 +168,72 @@ import Testing
         #expect(PatternEditor.summary(pattern([(0, 1), (7, 1), (12, 2)])) == "3 notes · 4 beats · 1 5 8")
     }
 
-    @Test func routineOneFigurePerStep() {
-        let p = pattern([(0, 1)])
-        let figures = Frieze.routine([(p, "scale"), (p, "siren"), (p, nil)])
-        #expect(figures.count == 3)
+    private func exercise(_ id: String, _ pattern: Pattern?, media: String? = nil) -> Exercise {
+        Exercise(id: id, updatedAt: .distantPast, name: id, category: "scale", tags: nil, instrumentID: "piano", origin: "user", pattern: pattern,
+                 media: media.map { Media(sha256: "ab", kind: $0, contentType: "\($0)/mp4", sizeBytes: 10, durationMS: 1000, name: nil) },
+                 instructions: Instructions(text: "Breathe"), cue: Cue(text: ""))
+    }
+
+    @MainActor @Test func aRoutinesPictureHasEveryStep() {
+        let store = LibraryStore(url: nil)
+        for e in [exercise("sung", pattern([(0, 1), (7, 1)])), exercise("video", nil, media: "video"),
+                  exercise("audio", nil, media: "audio"), exercise("text", nil)] { store.save(e) }
+        var r = Routine(name: "Mixed")
+        r.steps = ["text", "sung", "audio", "video"].map { Step(exerciseID: $0) }
+        let figures = Frieze.routine(r, in: store)
+        #expect(figures.map(\.emblem) == [.text, nil, .audio, .video])
         // Steps all stand on the same ground.
-        #expect(figures.allSatisfy { $0.lift == 0 && $0.root == nil })
+        #expect(figures.allSatisfy { $0.bottom == 0 && $0.root == nil })
+        let thumb = FriezeThumbnail(routine: r, store: store)
+        #expect(thumb.figures == figures)
+        // Pictures are kept by key, so a different step needs a different key.
+        r.steps[0] = Step(exerciseID: "video")
+        #expect(FriezeThumbnail(routine: r, store: store).key != thumb.key)
+        // A long routine is thinned, first and last kept.
+        r.steps = (["text"] + [String](repeating: "sung", count: 30) + ["video"]).map { Step(exerciseID: $0) }
+        let long = FriezeThumbnail(routine: r, store: store).figures
+        #expect(long.count == 12 && long.first?.emblem == .text && long.last?.emblem == .video)
+    }
+
+    @Test func aHeldNoteStandsUpInsteadOfLyingFlat() {
+        // One note for eight beats, whatever pitch it is held at.
+        for offset in [0, 12] {
+            let held = exercise("held", pattern([(offset, 8)], start: 60, end: 60, dir: "up"))
+            let f = FriezeFigure(step: Step(exerciseID: "held"), exercise: held)
+            #expect(f.bottom == 0 && f.top == FriezeFigure.heldRise)
+            let l = FriezeLayout(figures: [f], size: CGSize(width: 120, height: 100), pad: 10, head: 4, plinth: 12)
+            // On the base at both ends, and the top of the room all along the middle.
+            #expect(abs(l.point(0, beat: 0).y - 78) < 1e-9 && abs(l.point(0, beat: 8).y - 78) < 1e-9)
+            #expect([1.0, 2, 4, 6, 7].allSatisfy { abs(l.point(0, beat: $0).y - 14) < 1e-9 })
+        }
+        // A colonnade: the gaps are inside it, under its roof and over the base.
+        let held = FriezeFigure(contour: Contour(pattern([(0, 8)])), rise: FriezeFigure.heldRise)
+        let l = FriezeLayout(figures: [held], size: CGSize(width: 120, height: 100), pad: 10, head: 4, plinth: 12)
+        let gaps = l.openings(0)
+        #expect(gaps.count >= 3)
+        #expect(gaps.joined().allSatisfy { $0.x > 10 && $0.x < 110 && $0.y > 14 && $0.y < 78 })
+        // Nobody sings the prelude, so the note comes up after it.
+        let after = FriezeFigure(contour: Contour(pattern([(0, 4)], prelude: "root", preludeBeats: 1)), rise: 7)
+        #expect(after.raised(at: 1) == 0 && after.raised(at: 1.5) == 7)
+        // A pattern that moves keeps its own shape.
+        #expect(FriezeFigure(step: Step(exerciseID: "s"), exercise: exercise("s", pattern([(0, 1), (2, 1)]))).rise == 0)
+    }
+
+    @Test func aHeldNoteIsRaisedOnlyWhenItsKeysDoNotClimb() {
+        let one = pattern([(0, 8)], start: 60, end: 60, dir: "up"), many = pattern([(0, 8)], start: 48, end: 55, dir: "up")
+        let alone = Frieze.exercise(one, category: "sustain").figures
+        #expect(alone.map(\.rise) == [FriezeFigure.heldRise])
+        #expect(Frieze.exercise(many, category: "sustain").figures.allSatisfy { $0.rise == 0 })
+        // Raised only for show: the range still goes by the note that is sung.
+        #expect(alone[0].outside(50...62).isEmpty && alone[0].outside(50...59) == [0...8])
+    }
+
+    @MainActor @Test func theEditorsGridShowsAHeldNoteAtItsTruePitch() {
+        let size = CGSize(width: 300, height: 200)
+        let held = Frieze.exercise(pattern([(0, 8)], start: 60, end: 60, dir: "up"), category: "sustain").figures
+        let c = held[0].contour
+        let l = PatternGrid(c, in: size).friezeStyle(c).layout(held, in: size)
+        #expect(abs(l.point(0, beat: 4).y - l.y(0, pitch: 0)) < 1e-9)
     }
 
     @Test func waveformContour() {

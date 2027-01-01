@@ -34,6 +34,9 @@ private struct VasePainter {
     private let flat: FriezeLayout
     /// The emblems this routine has. Every figure is as wide, so one of each does.
     private let emblems: [FriezeEmblem: VaseEmblem]
+    /// Points to one radian round the belly, and to the height of the band.
+    private let across: Double
+    private let tall: Double
 
     private static let clay = Theme.gold
     private static let glaze = Theme.ink
@@ -62,16 +65,18 @@ private struct VasePainter {
         ground = size.height - FriezeStyle.band - FriezeStyle.bandGap
         h = max(40, min((size.width - 32) / 1.04, ground / 1.22))
         wheel = ground - 0.13 * h
-        let lo = figures.map(\.contour.lo).min() ?? 0, hi = figures.map(\.contour.hi).max() ?? 0
+        let lo = figures.map(\.bottom).min() ?? 0, hi = figures.map(\.top).max() ?? 0
         let plinth = 0.2
         var flat = FriezeLayout(figures: figures, minX: 0, width: 2 * .pi, ground: 0, unit: (1 - plinth) / max(hi - lo, 1), plinth: plinth, lo: lo)
         // The whole band, even when no figure has notes.
         flat.ceiling = -1
         self.flat = flat
         // An emblem keeps its proportions where the jar is widest.
-        let across = shape.radius(Self.belly) * h, up = Self.figureRoom * h
+        let across = shape.radius(Self.belly) * h, tall = Self.figureRoom * h
+        self.across = across
+        self.tall = tall
         emblems = Dictionary(uniqueKeysWithValues: Set(figures.compactMap(\.emblem)).compactMap { e in
-            VaseEmblem(e, on: flat, across: across, up: up, incision: 1.2).map { (e, $0) }
+            VaseEmblem(e, on: flat, across: across, up: tall, incision: 1.2).map { (e, $0) }
         })
     }
 
@@ -280,6 +285,7 @@ private struct VasePainter {
                 }
                 ctx.fill(shape, with: .color(color))
                 ctx.stroke(shape, with: .color(Self.clay), style: line(1.2))
+                for o in flat.openings(k, across: across, up: tall) { ctx.fill(bent([o], from: 0, place), with: .color(Self.clay)) }
                 guard let emblem else { return }
                 for s in emblem.solid { ctx.fill(bent(s, from: a, place), with: .color(color)) }
                 for s in emblem.clay { ctx.fill(bent(s, from: a, place), with: .color(Self.clay)) }

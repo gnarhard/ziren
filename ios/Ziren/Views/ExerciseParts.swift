@@ -226,7 +226,8 @@ struct TextPartSection: View {
 }
 
 /// What stands where a pattern's frieze would: the video's first frame or
-/// the recording's waveform, as black figures on clay.
+/// the recording's waveform, as black figures on clay. Until the file is on
+/// the phone, its emblem.
 struct MediaPicture: View {
     var media: Media
     /// How much has played, 0 to 1; the rest is drawn faint.
@@ -242,13 +243,13 @@ struct MediaPicture: View {
                 if let poster {
                     Image(uiImage: poster).resizable().scaledToFill()
                 } else {
-                    Image(systemName: "film").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.ink.opacity(0.6))
+                    FriezeCanvas(figures: [FriezeFigure(emblem: .video)], style: .thumbnail)
                 }
             } else if let peaks, !peaks.isEmpty {
                 Waveform(peaks: peaks, progress: progress, played: Theme.ink, resting: Theme.ink.opacity(0.3))
                     .padding(.horizontal, 6).padding(.vertical, 4)
             } else {
-                Image(systemName: "waveform").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.ink.opacity(0.6))
+                FriezeCanvas(figures: [FriezeFigure(emblem: .audio)], style: .thumbnail)
             }
         }
         .clipped()
@@ -260,7 +261,7 @@ struct MediaPicture: View {
 }
 
 /// An exercise's small picture in lists: its pattern's frieze, else its
-/// video's first frame or recording's waveform, else a mark for text.
+/// video's first frame or recording's waveform, else the stone for text.
 struct ExerciseThumbnail: View {
     var exercise: Exercise
     var size = CGSize(width: 64, height: 48)
@@ -268,21 +269,14 @@ struct ExerciseThumbnail: View {
     var body: some View {
         if exercise.pattern != nil {
             FriezeThumbnail(exercise: exercise, size: size)
+        } else if let m = exercise.media {
+            MediaPicture(media: m, bars: max(8, Int(size.width / 4)))
+                .frame(width: size.width, height: size.height)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.border))
+                .accessibilityHidden(true)
         } else {
-            Group {
-                if let m = exercise.media {
-                    MediaPicture(media: m, bars: max(8, Int(size.width / 4)))
-                } else {
-                    ZStack {
-                        Theme.background
-                        Image(systemName: "text.alignleft").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.ink.opacity(0.7))
-                    }
-                }
-            }
-            .frame(width: size.width, height: size.height)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.border))
-            .accessibilityHidden(true)
+            FriezeThumbnail(figures: [FriezeFigure(emblem: .text)], key: "text", size: size)
         }
     }
 }

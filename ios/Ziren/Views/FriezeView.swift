@@ -41,6 +41,12 @@ struct FriezeStyle {
 
     func layout(_ figures: [FriezeFigure], in size: CGSize) -> FriezeLayout {
         if let f = fixed {
+            // The editor's grid shows true pitches, so nothing is raised on it.
+            let figures = figures.map { f in
+                var f = f
+                f.rise = 0
+                return f
+            }
             return FriezeLayout(figures: figures, minX: f.minX, width: f.width, ground: f.ground, unit: f.unit, plinth: f.plinth, lo: f.lo)
         }
         let edge = borders ? Self.band + Self.bandGap : 0
@@ -109,7 +115,9 @@ extension FriezeCanvas {
             ctx.stroke(line.path.applying(place), with: .color(color), style: round(max(line.width * place.a, 0.75)))
         }
         ctx.fill(art.reserved.applying(place), with: .color(Theme.background))
-        ctx.stroke(art.incised.applying(place), with: .color(Theme.background), style: round(max(0.7, style.incision)))
+        if let width = art.incision(max(0.7, style.incision), scale: place.a) {
+            ctx.stroke(art.incised.applying(place), with: .color(Theme.background), style: round(width))
+        }
     }
 
     fileprivate func drawOnClay(_ l: FriezeLayout, _ samples: Int, _ size: CGSize, in ctx: inout GraphicsContext) {
@@ -119,10 +127,12 @@ extension FriezeCanvas {
             ctx.fill(figure, with: .color(fill))
             // Incised: the clay shows through between two figures.
             ctx.stroke(figure, with: .color(Theme.background), style: round(style.incision))
+            for o in l.openings(k) { ctx.fill(closed(o), with: .color(Theme.background)) }
             if let emblem = figures[k].emblem { drawEmblem(emblem, k, l, fill, in: &ctx) }
         }
         if let current, figures.indices.contains(current) {
             ctx.stroke(figureShape(current, l, samples), with: .color(Theme.ink), style: round(1.3))
+            for o in l.openings(current) { ctx.stroke(closed(o), with: .color(Theme.ink), style: round(1.3)) }
         }
         if let range {
             for k in figures.indices where current.map({ k >= $0 }) ?? true {
@@ -274,30 +284,33 @@ extension FriezeThumbnail {
 
     /// A routine: one figure per step.
     init(routine r: Routine, store: LibraryStore, size: CGSize = CGSize(width: 64, height: 48), style: FriezeStyle = .thumbnail) {
-        let steps = r.steps.compactMap { s in store.exercise(s.exerciseID).flatMap { e in e.pattern.map { (pattern: $0.withOverrides(s), category: Optional(e.category)) } } }
-        let figures = Frieze.sampleRoutine(steps)
-        var h = Hasher()
-        for s in steps { h.combine(s.pattern); h.combine(s.category) }
-        self.init(figures: figures, key: "r:\(h.finalize())", size: size, style: style)
+        let figures = Frieze.routine(r, in: store, max: 12)
+        self.init(figures: figures, key: "r:\(figures.hashValue)", size: size, style: style)
     }
 }
 
 extension FriezeFigure {
     /// A routine's step, on its frieze and on the jar that ends it: a pattern
-    /// stands as its contour, and a step with no notes as an emblem.
+    /// stands as its contour, a held note as a colonnade, and a step with
+    /// no notes as an emblem.
     nonisolated init(step s: Step, exercise e: Exercise) {
         if let p = e.pattern {
-            self.init(contour: Contour(p.withOverrides(s), category: e.category))
+            let c = Contour(p.withOverrides(s), category: e.category)
+            // Whatever pitch it is held at, it is raised from the ground.
+            if c.isHeldNote { self.init(contour: c, lift: -c.lo, rise: Self.heldRise) } else { self.init(contour: c) }
         } else {
-            self.init(contour: Contour(peaks: []), emblem: e.media.map { $0.isVideo ? .video : .audio } ?? .text)
+            self.init(emblem: e.media.map { $0.isVideo ? .video : .audio } ?? .text)
         }
     }
+
+    nonisolated init(emblem: FriezeEmblem) { self.init(contour: Contour(peaks: []), emblem: emblem) }
 }
 
 extension Frieze {
-    /// A routine's figures, at most a dozen so a long routine still reads.
-    static func sampleRoutine(_ steps: [(pattern: Pattern, category: String?)]) -> [FriezeFigure] {
-        let idx = sample(steps.count, max: 12)
-        return routine(idx.map { steps[$0] })
+    /// A routine: one figure per step, all standing on the same ground. With
+    /// `max`, at most that many, spread evenly, so a long routine still reads.
+    @MainActor static func routine(_ r: Routine, in store: LibraryStore, max: Int? = nil) -> [FriezeFigure] {
+        let all = r.steps.compactMap { s in store.exercise(s.exerciseID).map { FriezeFigure(step: s, exercise: $0) } }
+        return sample(all.count, max: max ?? all.count).map { all[$0] }
     }
 }

@@ -8,8 +8,8 @@ import Foundation
 
 /// The shape of one pass of a pattern: the pitch sung at each beat, in
 /// semitones above the key's root, with a smooth glide into each note.
-nonisolated struct Contour: Equatable, Sendable {
-    struct Segment: Equatable, Sendable {
+nonisolated struct Contour: Hashable, Sendable {
+    struct Segment: Hashable, Sendable {
         var start: Double
         var beats: Double
         /// Where it settles, in semitones above the root.
@@ -26,6 +26,9 @@ nonisolated struct Contour: Equatable, Sendable {
     var beats: Double
     var lo: Double
     var hi: Double
+
+    /// One pitch all through, however long: its line alone would be flat.
+    var isHeldNote: Bool { lo == hi && segments.contains(where: \.sung) }
 
     /// The pitch range a figure's height maps to; at least one semitone.
     var range: Double { max(hi - lo, 1) }
@@ -102,12 +105,12 @@ nonisolated struct Contour: Equatable, Sendable {
 
 /// What a step with no notes stands as on a routine's frieze: an eye for a
 /// video, a songbird for a recording, an inscribed stone for text.
-nonisolated enum FriezeEmblem: Equatable, Sendable {
+nonisolated enum FriezeEmblem: Hashable, Sendable {
     case video, audio, text
 }
 
 /// One figure of a frieze: a contour, and how far up its root stands.
-nonisolated struct FriezeFigure: Equatable, Sendable {
+nonisolated struct FriezeFigure: Hashable, Sendable {
     var contour: Contour
     /// Semitones from the frieze's lowest root up to this figure's root.
     var lift: Double = 0
@@ -115,6 +118,49 @@ nonisolated struct FriezeFigure: Equatable, Sendable {
     var root: Int?
     /// Drawn on the low base in place of the contour, for a step with no notes.
     var emblem: FriezeEmblem?
+    /// How many semitones a held note is raised by, so that it stands as a
+    /// colonnade: one long roof, held up. Only for show: the contour keeps its
+    /// pitches.
+    var rise: Double = 0
+
+    /// The rise of a held note: a fifth, lower than most patterns reach.
+    static let heldRise = 7.0
+
+    /// The lowest and highest it stands, in semitones over the lowest root.
+    var bottom: Double { lift + contour.lo }
+    var top: Double { lift + contour.hi + rise }
+
+    /// Where a raised note comes up and goes back down, in beats. It comes up
+    /// after the prelude, which nobody sings.
+    private var ledges: (up: ClosedRange<Double>, down: ClosedRange<Double>) {
+        let beats = contour.beats, slope = beats * 0.02
+        let sung = contour.segments.first(where: \.sung)?.start ?? 0
+        let from = max(sung, beats * 0.08), to = beats * 0.92
+        return (from...(from + slope), (to - slope)...to)
+    }
+
+    /// How much of the rise there is at a beat.
+    func raised(at t: Double) -> Double {
+        guard rise > 0 else { return 0 }
+        func ease(_ r: ClosedRange<Double>) -> Double {
+            let x = min(max((t - r.lowerBound) / max(r.upperBound - r.lowerBound, 1e-9), 0), 1)
+            return x * x * (3 - 2 * x)
+        }
+        let (up, down) = ledges
+        return rise * (ease(up) - ease(down))
+    }
+
+    /// The beats a raised note's flat top lasts, or nil if it isn't raised.
+    var roof: ClosedRange<Double>? {
+        guard rise > 0, ledges.up.upperBound < ledges.down.lowerBound else { return nil }
+        return ledges.up.upperBound...ledges.down.lowerBound
+    }
+
+    /// The beats a line needs points at to draw the rise without cut corners.
+    var raisedBeats: [Double] {
+        guard rise > 0 else { return [] }
+        return [ledges.up, ledges.down].flatMap { r in (0...8).map { r.lowerBound + (r.upperBound - r.lowerBound) * Double($0) / 8 } }
+    }
 
     /// The stretches, in beats, where the singer would leave `range`. The
     /// notes still play; the frieze marks them.
@@ -154,15 +200,15 @@ nonisolated struct FriezeLayout: Sendable {
         self.unit = unit
         self.plinth = plinth
         self.lo = lo
-        let hi = figures.map { $0.lift + $0.contour.hi }.max() ?? lo
+        let hi = figures.map(\.top).max() ?? lo
         ceiling = ground - plinth - (hi - lo) * unit
     }
 
     /// Fit the figures in a box: `pad` on every side, `head` more above the
     /// tallest figure and `foot` more under the ground line.
     init(figures: [FriezeFigure], size: CGSize, pad: Double, head: Double = 0, foot: Double = 0, plinth: Double) {
-        let lo = figures.map { $0.lift + $0.contour.lo }.min() ?? 0
-        let hi = figures.map { $0.lift + $0.contour.hi }.max() ?? 0
+        let lo = figures.map(\.bottom).min() ?? 0
+        let hi = figures.map(\.top).max() ?? 0
         let ground = Double(size.height) - pad - foot
         // A short box gives up the plinth before it gives up the figures.
         let room = max(0, ground - pad - head)
@@ -183,7 +229,7 @@ nonisolated struct FriezeLayout: Sendable {
     /// The point on figure k's top edge at a beat of its contour.
     func point(_ k: Int, beat t: Double) -> CGPoint {
         let c = figures[k].contour
-        return CGPoint(x: x0(k) + (c.beats > 0 ? t / c.beats : 0) * figureWidth, y: y(k, pitch: c.pitch(at: t)))
+        return CGPoint(x: x0(k) + (c.beats > 0 ? t / c.beats : 0) * figureWidth, y: y(k, pitch: c.pitch(at: t) + figures[k].raised(at: t)))
     }
 
     /// Figure k's top edge from beat a to beat b. `samples` is how many
@@ -197,12 +243,38 @@ nonisolated struct FriezeLayout: Sendable {
         let glides = c.segments.flatMap { s in
             s.glide > 0 ? (0...8).map { s.start + s.glide * Double($0) / 8 } : [s.start]
         }
-        return (even + glides.filter { $0 > a && $0 < end }).sorted().map { point(k, beat: $0) }
+        return (even + (glides + figures[k].raisedBeats).filter { $0 > a && $0 < end }).sorted().map { point(k, beat: $0) }
     }
 
     /// Figure k's whole shape: its top edge, closed along the ground.
     func outline(_ k: Int, samples: Int = 24) -> [CGPoint] {
         line(k, samples: samples) + [CGPoint(x: x0(k) + figureWidth, y: ground), CGPoint(x: x0(k), y: ground)]
+    }
+
+    /// What is left in clay inside figure k when it is a raised note: the gaps
+    /// between its columns, and a line along its roof. One unit across is
+    /// `across` points and one unit up `up`, as for an emblem.
+    func openings(_ k: Int, across: Double = 1, up: Double = 1) -> [[CGPoint]] {
+        guard let roof = figures[k].roof else { return [] }
+        let left = point(k, beat: roof.lowerBound), right = point(k, beat: roof.upperBound)
+        let floor = y(k, pitch: figures[k].contour.lo)
+        let wide = right.x - left.x, tall = floor - left.y
+        func at(_ x: Double, _ part: Double) -> CGPoint { CGPoint(x: x, y: floor - tall * part) }
+        // Columns a little narrower than the gaps, and as many as look right for its height.
+        let gaps = max(1, Int((wide * across / (tall * up * 0.38)).rounded()))
+        let gap = wide / (Double(gaps) + 0.8 * Double(gaps + 1))
+        guard gap * across >= 0.6 else { return [] }
+        var shapes = (0..<gaps).map { i -> [CGPoint] in
+            let l = left.x + gap * (0.8 + 1.8 * Double(i)), r = l + gap, flare = gap * 0.2
+            // Each column spreads under the roof.
+            return [at(l, 0.03), at(l, 0.66), at(l + flare, 0.74), at(r - flare, 0.74), at(r, 0.66), at(r, 0.03)]
+        }
+        let line = min(0.9, tall * up * 0.03) / (tall * up)
+        if line * tall * up >= 0.35 {
+            let xs = (0...24).map { left.x + wide * Double($0) / 24 }
+            shapes.append(xs.map { at($0, 0.86 - line / 2) } + xs.reversed().map { at($0, 0.86 + line / 2) })
+        }
+        return shapes
     }
 
     /// Figure k's low base alone: what an emblem stands on.
@@ -226,13 +298,9 @@ nonisolated enum Frieze {
         let contour = Contour(p, category: category)
         let lo = keys.min()!
         let idx = sample(keys.count, max: max ?? keys.count)
-        return (idx.map { FriezeFigure(contour: contour, lift: Double(keys[$0] - lo), root: keys[$0]) }, idx, keys)
-    }
-
-    /// A routine: one figure per step, each its exercise's contour, all
-    /// standing on the same ground.
-    static func routine(_ steps: [(pattern: Pattern, category: String?)]) -> [FriezeFigure] {
-        steps.map { FriezeFigure(contour: Contour($0.pattern, category: $0.category)) }
+        // Over several keys a held note climbs. In one key it needs raising.
+        let rise = contour.isHeldNote && keys.max() == lo ? FriezeFigure.heldRise : 0
+        return (idx.map { FriezeFigure(contour: contour, lift: Double(keys[$0] - lo), root: keys[$0], rise: rise) }, idx, keys)
     }
 
     /// n indices spread evenly over 0..<count, ends included.
