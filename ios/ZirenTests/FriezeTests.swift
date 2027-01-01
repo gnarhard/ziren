@@ -214,9 +214,6 @@ import Testing
         // Notes come first, whatever else the exercise has.
         let sung = FriezeFigure(step: step, exercise: exercise(notes, "video"))
         #expect(sung.emblem == nil && sung.contour == Contour(notes, category: "scale"))
-        // The jar has no emblems: it paints the file's waveform.
-        let jar = FriezeFigure(step: step, exercise: exercise(nil, "audio"), waveforms: ["ab": [0.5, 1]])
-        #expect(jar.emblem == nil && jar.contour == Contour(peaks: [0.5, 1]))
     }
 
     @MainActor @Test func theSongbirdHasNoHolesWhereItsShapesOverlap() {

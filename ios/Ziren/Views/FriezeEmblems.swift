@@ -22,6 +22,24 @@ struct EmblemArt {
     /// Lines incised through the figure.
     var incised = Path()
 
+    /// Where it goes in slot k of a frieze: standing on the base or hanging in
+    /// the room over it, as large as the slot and the room allow. One unit
+    /// across the layout is `across` points and one unit up it `up`: they
+    /// differ on the jar, where across is an angle. Nil if there is no room.
+    func place(in l: FriezeLayout, slot k: Int, across: Double = 1, up: Double = 1) -> CGAffineTransform? {
+        let slot = l.figureWidth * across
+        let base = (l.ground - l.plinth) * up
+        let room = base - l.ceiling * up
+        // A hanging emblem touches nothing beside it, so it may take the whole slot.
+        let s = min((floats ? 0.98 : 0.88) * slot / width, 0.95 * room / height)
+        guard s > 0 else { return nil }
+        let h = height * s
+        // A standing emblem overlaps its base a hair, so no clay shows between them.
+        let top = floats ? min(base - room / 2 - h / 2, base - h - 2) : base + 0.4 - h
+        return CGAffineTransform(translationX: l.x0(k) * across + (slot - width * s) / 2, y: top).scaledBy(x: s, y: s)
+            .concatenating(CGAffineTransform(scaleX: 1 / across, y: 1 / up))
+    }
+
     static func of(_ emblem: FriezeEmblem) -> EmblemArt {
         switch emblem {
         case .video: return video

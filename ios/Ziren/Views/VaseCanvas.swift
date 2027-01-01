@@ -32,6 +32,8 @@ private struct VasePainter {
     private let edges: [Double]
     /// The frieze laid flat: x is the offset round the jar, y how far up the band.
     private let flat: FriezeLayout
+    /// The emblems this routine has. Every figure is as wide, so one of each does.
+    private let emblems: [FriezeEmblem: VaseEmblem]
 
     private static let clay = Theme.gold
     private static let glaze = Theme.ink
@@ -41,6 +43,11 @@ private struct VasePainter {
     private static let key = 0.262...0.312
     private static let band = 0.34...0.645
     private static let tongues = 0.675...0.77
+    /// The ground the figures stand on, how much of the jar's height is theirs,
+    /// and where the jar is widest.
+    private static let figureGround = band.lowerBound + 0.018
+    private static let figureRoom = band.upperBound - 0.02 - figureGround
+    private static let belly = 0.54
     private static let neck = 0.825...0.93
 
     init(figures: [FriezeFigure], show: VaseShow, size: CGSize) {
@@ -57,7 +64,15 @@ private struct VasePainter {
         wheel = ground - 0.13 * h
         let lo = figures.map(\.contour.lo).min() ?? 0, hi = figures.map(\.contour.hi).max() ?? 0
         let plinth = 0.2
-        flat = FriezeLayout(figures: figures, minX: 0, width: 2 * .pi, ground: 0, unit: (1 - plinth) / max(hi - lo, 1), plinth: plinth, lo: lo)
+        var flat = FriezeLayout(figures: figures, minX: 0, width: 2 * .pi, ground: 0, unit: (1 - plinth) / max(hi - lo, 1), plinth: plinth, lo: lo)
+        // The whole band, even when no figure has notes.
+        flat.ceiling = -1
+        self.flat = flat
+        // An emblem keeps its proportions where the jar is widest.
+        let across = shape.radius(Self.belly) * h, up = Self.figureRoom * h
+        emblems = Dictionary(uniqueKeysWithValues: Set(figures.compactMap(\.emblem)).compactMap { e in
+            VaseEmblem(e, on: flat, across: across, up: up, incision: 1.2).map { (e, $0) }
+        })
     }
 
     func draw(in ctx: inout GraphicsContext) {
@@ -234,9 +249,17 @@ private struct VasePainter {
     }
 
     /// How high on the jar a point of the flat frieze stands.
-    private func up(_ y: Double) -> Double {
-        let ground = Self.band.lowerBound + 0.018
-        return ground - y * (Self.band.upperBound - 0.02 - ground)
+    private func up(_ y: Double) -> Double { Self.figureGround - y * Self.figureRoom }
+
+    /// A shape of an emblem whose figure starts at offset `a`, bent round the
+    /// jar. What the brush hasn't reached is pulled back to it, and has no width.
+    private func bent(_ shape: VaseEmblem.Shape, from a: Double, _ place: (Double) -> Double) -> Path {
+        var p = Path()
+        for loop in shape {
+            p.addLines(loop.map { point(up($0.y), place(a + $0.x)) })
+            p.closeSubpath()
+        }
+        return p
     }
 
     private func drawFigures(_ painted: Double, _ color: Color, in ctx: inout GraphicsContext) {
@@ -245,7 +268,11 @@ private struct VasePainter {
         for k in figures.indices {
             let a = Double(k) * w
             item(a, a + w, painted: painted) { place in
-                let top = flat.line(k, samples: 24).filter { $0.x <= painted }
+                let emblem = figures[k].emblem.flatMap { emblems[$0] }
+                // An emblem stands on the low base alone.
+                let edge = emblem == nil ? flat.line(k, samples: 24)
+                    : (0...24).map { CGPoint(x: a + w * Double($0) / 24, y: flat.ground - flat.plinth) }
+                let top = edge.filter { $0.x <= painted }
                 guard let last = top.last else { return }
                 let shape = Path {
                     $0.addLines(top.map { point(up($0.y), place($0.x)) } + arc(up(0), place(last.x), place(a)))
@@ -253,6 +280,9 @@ private struct VasePainter {
                 }
                 ctx.fill(shape, with: .color(color))
                 ctx.stroke(shape, with: .color(Self.clay), style: line(1.2))
+                guard let emblem else { return }
+                for s in emblem.solid { ctx.fill(bent(s, from: a, place), with: .color(color)) }
+                for s in emblem.clay { ctx.fill(bent(s, from: a, place), with: .color(Self.clay)) }
             }
         }
         ctx.stroke(coated(up(0)...(up(0) + 0.0001), painted: painted), with: .color(Theme.ink), style: line(1.6))
@@ -329,7 +359,7 @@ private struct VasePainter {
     }
 
     /// The brush, held from the right. It sweeps up and down for the glaze,
-    /// then follows the line of the notes.
+    /// then follows the line of the notes and the tops of the emblems.
     private func drawBrush(in ctx: inout GraphicsContext) {
         let near = show.brushIn
         guard near > 0 else { return }
@@ -339,7 +369,9 @@ private struct VasePainter {
             let x = show.turned.truncatingRemainder(dividingBy: 2 * .pi)
             let k = min(Int(x / show.figureAngle), figures.count - 1)
             let part = x / show.figureAngle - Double(k)
-            u = up(flat.point(k, beat: part * figures[k].contour.beats).y)
+            // Along the notes, or over the top of an emblem.
+            u = up(figures[k].emblem.flatMap { emblems[$0] }?.brush(at: part * show.figureAngle)
+                ?? flat.point(k, beat: part * figures[k].contour.beats).y)
         case .glaze: u = 0.5 + 0.38 * sin(show.turned * 2.5)
         case nil: u = 0.5
         }

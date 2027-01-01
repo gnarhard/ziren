@@ -13,7 +13,6 @@ struct FinishView: View {
     /// When the animation began, once the singer is looking.
     @State private var began: Date?
     @State private var over = false
-    @State private var waveforms: [String: [Float]] = [:]
 
     var body: some View {
         page.fitsWithoutScrolling()
@@ -29,15 +28,10 @@ struct FinishView: View {
                 guard began != nil, (try? await Task.sleep(for: .seconds(VaseShow.end))) != nil else { return }
                 over = true
             }
-            .task {
-                for m in completed.items.compactMap(\.exercise.media) where waveforms[m.sha256] == nil {
-                    if let w = await MediaStore.waveform(m, count: 12, rms: true) { waveforms[m.sha256] = w }
-                }
-            }
     }
 
     private var page: some View {
-        let figures = VaseShow.around(completed.items.map { FriezeFigure(step: $0.step, exercise: $0.exercise, waveforms: waveforms) })
+        let figures = VaseShow.around(completed.items.map { FriezeFigure(step: $0.step, exercise: $0.exercise) })
         return VStack(spacing: 16) {
             VStack(spacing: 4) {
                 Text("Routine complete").font(Theme.title(38)).accessibilityAddTraits(.isHeader)
