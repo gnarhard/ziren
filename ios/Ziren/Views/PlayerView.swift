@@ -58,7 +58,7 @@ struct PlayerView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if routine.id != "preview" {
                             Button {
-                                if player.isPlaying { player.pause() }
+                                player.pause()
                                 editing = item.exercise
                             } label: {
                                 Image(systemName: "pencil").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.text)

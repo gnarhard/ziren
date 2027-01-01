@@ -27,7 +27,7 @@ Apple reviewed build 15 and asked for more information (guideline 2.1). The answ
 - [ ] Attach build 21 to version 1.0 in App Store Connect.
 - [ ] Put the demo account in App Store Connect, under Sign-In Information: the address and code set as `ZIREN_REVIEW_EMAIL` and `ZIREN_REVIEW_CODE` on the server. They stay out of this public repo.
 - [ ] Add Email Address to the privacy answers and publish them.
-- [ ] Try it from TestFlight on a phone, signed out and signed in. Sign in by email, and check that the link opens the app. Start a routine, play something in another app, come back, and tap Play.
+- [ ] Try it from TestFlight on a phone, signed out and signed in. Sign in by email, and check that the link opens the app. Start a routine, play something in another app, come back, and tap Play. Dictate in another app twice: while a routine plays, which should play on afterwards, and while it is paused, which should stay paused.
 - [ ] Record the screen on that phone, starting with the app's launch: play a routine, sign in, share a pack, report a pack, block a singer, and delete the account last.
 - [ ] Send the review notes to App Store Connect, reply to Apple with the same text and the recording, and resubmit.
 - [ ] Once Apple approves it: set `appStoreURL` in `web/internal/server/home.go`, deploy, and add `https://ziren.gnarhard.com/sitemap.xml` to Google Search Console and Bing Webmaster Tools.

@@ -78,6 +78,10 @@ final class Player {
     /// Bumped when a sound moves to another bank, so a step rendered with
     /// the old bank is thrown away.
     @ObservationIgnored private var soundEpoch = 0
+    /// An interruption stopped a routine that was playing, and the singer hasn't paused it since.
+    @ObservationIgnored private var resumesAfterInterruption = false
+    /// When iOS last stopped the sound, until the singer pauses or it plays again.
+    @ObservationIgnored private var haltedAt: ContinuousClock.Instant?
     @ObservationIgnored private var ticker: Timer?
     @ObservationIgnored private var store: LibraryStore { LibraryStore.shared }
 
@@ -88,11 +92,8 @@ final class Player {
             let type = (info[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
             let options = AVAudioSession.InterruptionOptions(rawValue: info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
             MainActor.assumeIsolated {
-                guard let self else { return }
-                if type == .began { self.pause() }
-                // Not on a held step: there resume means Next, and a call
-                // ending mustn't move the singer on.
-                if type == .ended, options.contains(.shouldResume), !self.isHolding { self.resume() }
+                if type == .began { self?.interrupted() }
+                if type == .ended { self?.interruptionEnded(mayResume: options.contains(.shouldResume)) }
             }
         }
         center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
@@ -104,7 +105,7 @@ final class Player {
             }
         }
         center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pause() }
+            MainActor.assumeIsolated { self?.halt() }
         }
         setUpRemoteCommands()
     }
@@ -156,13 +157,44 @@ final class Player {
         isPlaying ? pause() : resume()
     }
 
+    /// The singer pauses, or their headphones come out. It stays paused until
+    /// they press Play, whatever iOS interrupts in the meantime.
     func pause() {
+        halt()
+        forgetInterruption()
+    }
+
+    /// Stops the sound where it is. iOS did it, so it may come back: see `interrupted`.
+    private func halt() {
         guard isActive, isPlaying else { return }
+        haltedAt = .now
         elapsed = playhead()
         node.pause()
         isPlaying = false
         stopTicker()
         updateNowPlaying()
+    }
+
+    /// Dictation, a call or another app took the sound.
+    private func interrupted() {
+        // iOS can stop the engine a moment before it says why. That paused the
+        // routine already, but the singer didn't.
+        let justHalted = haltedAt.map { .now - $0 < .seconds(2) } ?? false
+        if isPlaying || justHalted { resumesAfterInterruption = true }
+        halt()
+    }
+
+    /// iOS says to resume even when the singer had paused, so only a routine
+    /// that the interruption itself stopped plays on.
+    private func interruptionEnded(mayResume: Bool) {
+        let resumes = resumesAfterInterruption && mayResume
+        forgetInterruption()
+        if resumes { resume() }
+    }
+
+    private func forgetInterruption() {
+        resumesAfterInterruption = false
+        haltedAt = nil
     }
 
     func resume() {
@@ -177,6 +209,7 @@ final class Player {
             // Still rendering the step: enqueue starts the node once it's ready.
             if !queue.isEmpty { node.play() }
             isPlaying = true
+            forgetInterruption()
             startTicker()
             updateNowPlaying()
         } catch {
@@ -243,6 +276,7 @@ final class Player {
         isPlaying = false
         isPreparing = false
         isHolding = false
+        forgetInterruption()
         queue = []
         resetRenders()
         timing = nil
@@ -318,6 +352,7 @@ final class Player {
         if playing {
             if !engine.isRunning { try activateSession() }
             isPlaying = true
+            forgetInterruption()
             startTicker()
         }
         updateNowPlaying()
@@ -425,7 +460,7 @@ final class Player {
         guard gen == generation else { return }
         // An engine that stops reports what it dropped as played. The step
         // isn't over: wait, paused, for resume to queue it again.
-        guard engine.isRunning else { pause(); return }
+        guard engine.isRunning else { halt(); return }
         // A preview from the editor just ends.
         let holds = routine?.id != "preview" && items.indices.contains(i) && items[i].exercise.isTextOnly
         switch Self.afterFinish(index: i, count: items.count, holds: holds) {
@@ -437,6 +472,8 @@ final class Player {
             elapsed = stepSeconds
             isHolding = true
             isPlaying = false
+            // Resuming here would mean Next, and a call ending mustn't move the singer on.
+            forgetInterruption()
             node.pause()
             stopTicker()
             updateNowPlaying()

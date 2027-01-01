@@ -7,7 +7,7 @@ The original spec is the Claude Doc "Siren" (https://claude.ai/artifact/LvHNaEYJ
 - **Routines from the recording.** *Vocal Warmups v12* became 14 exercises and four routines: Quick (5 min), Aggressive (10 min), Full (20 min) and Tired voice (5 min). They sit in the pack "Grayson’s Warmups" and live in `contract/seed/library.json`, and every new singer starts with them. The catalog (`contract/seed/catalog.json`) has 12 templates and 5 instruments.
 - **Player.**
   - Each step plays a spoken cue, a short gap, then the exercise laddered through the singer's range, repeated as set, then the step's rest.
-  - It keeps playing in the background, survives interruptions and route changes, and shows on the lock screen with remote controls.
+  - It keeps playing in the background and shows on the lock screen with remote controls. Dictation, a call or another app's sound pauses it, and it plays on when that ends if it was playing before. If the singer had paused it, or the headphones came out, it stays paused until they press Play.
   - A routine played to its end shows "Routine complete" and a jar, thrown and painted with the figures just sung. It waits if the app is in the background, and stays until it is closed or another routine starts. Stopping part way, previews and a minimised player just close.
 - **Editing.**
   - Routines are renamed in place, and their kind, pack and widget pin are set from a row of chips under the name. Steps are reordered and removed in edit mode without the list shifting.
