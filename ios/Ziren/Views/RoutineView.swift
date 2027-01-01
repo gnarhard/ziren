@@ -6,7 +6,6 @@ struct RoutineView: View {
     @Environment(\.dismiss) private var dismiss
     var routineID: String
     @State private var adding = false
-    @State private var waveforms: [String: [Float]] = [:]
     @FocusState private var editingDescription: Bool
 
     static let kindNames = ["quick": "Quick", "giggable": "Aggressive", "full": "Full", "custom": "Custom"]
@@ -119,16 +118,10 @@ struct RoutineView: View {
     /// One figure per step, and the big Play.
     private func overview(_ routine: Routine) -> some View {
         let figures = routine.steps.compactMap { s in
-            store.exercise(s.exerciseID).map { FriezeFigure(step: s, exercise: $0, waveforms: waveforms) }
+            store.exercise(s.exerciseID).map { FriezeFigure(step: s, exercise: $0) }
         }
-        let media = routine.steps.compactMap { store.exercise($0.exerciseID)?.media }
         return VStack(spacing: 12) {
             FriezeCanvas(figures: figures, style: .routine, current: nil)
-                .task(id: media.map(\.sha256)) {
-                    for m in media where waveforms[m.sha256] == nil {
-                        if let w = await MediaStore.waveform(m, count: 12, rms: true) { waveforms[m.sha256] = w }
-                    }
-                }
                 .frame(height: 120)
                 .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityElement()

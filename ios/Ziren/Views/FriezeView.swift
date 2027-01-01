@@ -94,16 +94,45 @@ extension FriezeCanvas {
 
     private func round(_ width: Double) -> StrokeStyle { StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round) }
 
+    /// Figure k's shape on the ground: its contour, or only the low base
+    /// when an emblem stands on it.
+    private func figureShape(_ k: Int, _ l: FriezeLayout, _ samples: Int) -> Path {
+        closed(figures[k].emblem == nil ? l.outline(k, samples: samples) : l.base(k))
+    }
+
+    /// Figure k's emblem, standing on its base or hanging in the room over
+    /// it, as large as its slot and the room allow.
+    private func drawEmblem(_ emblem: FriezeEmblem, _ k: Int, _ l: FriezeLayout, _ color: Color, in ctx: inout GraphicsContext) {
+        let art = EmblemArt.of(emblem)
+        let base = l.ground - l.plinth
+        let room = base - l.ceiling
+        // A hanging emblem touches nothing beside it, so it may take the whole slot.
+        let s = min((art.floats ? 0.98 : 0.88) * l.figureWidth / art.width, 0.95 * room / art.height)
+        guard s > 0 else { return }
+        let w = art.width * s
+        let h = art.height * s
+        // A standing emblem overlaps its base a hair, so no clay shows between them.
+        let top = art.floats ? min(base - room / 2 - h / 2, base - h - 2) : base + 0.4 - h
+        let place = CGAffineTransform(translationX: l.x0(k) + (l.figureWidth - w) / 2, y: top).scaledBy(x: s, y: s)
+        ctx.fill(art.fill.applying(place), with: .color(color))
+        for line in art.lines {
+            ctx.stroke(line.path.applying(place), with: .color(color), style: round(max(line.width * s, 0.75)))
+        }
+        ctx.fill(art.reserved.applying(place), with: .color(Theme.background))
+        ctx.stroke(art.incised.applying(place), with: .color(Theme.background), style: round(max(0.7, style.incision)))
+    }
+
     fileprivate func drawOnClay(_ l: FriezeLayout, _ samples: Int, _ size: CGSize, in ctx: inout GraphicsContext) {
         for k in figures.indices {
             let fill: Color = current.map { k < $0 ? Theme.finishedRidge : k == $0 ? Theme.siren : Theme.ink } ?? Theme.ink
-            let shape = closed(l.outline(k, samples: samples))
-            ctx.fill(shape, with: .color(fill))
+            let figure = figureShape(k, l, samples)
+            ctx.fill(figure, with: .color(fill))
             // Incised: the clay shows through between two figures.
-            ctx.stroke(shape, with: .color(Theme.background), style: round(style.incision))
+            ctx.stroke(figure, with: .color(Theme.background), style: round(style.incision))
+            if let emblem = figures[k].emblem { drawEmblem(emblem, k, l, fill, in: &ctx) }
         }
         if let current, figures.indices.contains(current) {
-            ctx.stroke(closed(l.outline(current, samples: samples)), with: .color(Theme.ink), style: round(1.3))
+            ctx.stroke(figureShape(current, l, samples), with: .color(Theme.ink), style: round(1.3))
         }
         if let range {
             for k in figures.indices where current.map({ k >= $0 }) ?? true {
@@ -264,8 +293,17 @@ extension FriezeThumbnail {
 }
 
 extension FriezeFigure {
-    /// A routine's step: a pattern stands as its contour, a video or recording
-    /// as its waveform (by sha256), and a text step as a flat plinth.
+    /// A step on a routine's frieze: a pattern stands as its contour, and a
+    /// step with no notes as an emblem.
+    nonisolated init(step s: Step, exercise e: Exercise) {
+        self.init(step: s, exercise: e, waveforms: [:])
+        guard e.pattern == nil else { return }
+        emblem = e.media.map { $0.isVideo ? .video : .audio } ?? .text
+    }
+
+    /// A step on the jar that ends a routine, where the brush needs a line to
+    /// follow: a pattern stands as its contour, a video or recording as its
+    /// waveform (by sha256), and a text step as a flat plinth.
     nonisolated init(step s: Step, exercise e: Exercise, waveforms: [String: [Float]]) {
         self.init(contour: e.pattern.map { Contour($0.withOverrides(s), category: e.category) }
             ?? Contour(peaks: e.media.flatMap { waveforms[$0.sha256] } ?? []))

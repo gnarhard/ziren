@@ -184,4 +184,46 @@ import Testing
         let flat = Contour(peaks: [])
         #expect(flat.beats == 1 && flat.hi == 0)
     }
+
+    @Test func emblemStandsOnTheBaseWithRoomOverIt() {
+        // A step with no notes: only the low base, and the whole room over
+        // it for the emblem, even when nothing else on the frieze is taller.
+        let figures = [FriezeFigure(contour: Contour(peaks: []), emblem: .text)]
+        let l = FriezeLayout(figures: figures, size: CGSize(width: 120, height: 100), pad: 10, head: 4, plinth: 12)
+        #expect(l.ground == 90 && l.ceiling == 14)
+        #expect(l.base(0).map(\.y) == [78, 78, 90, 90])
+        #expect(l.base(0).map(\.x) == [10, 110, 110, 10])
+        // Beside a sung figure the room is the same: the tallest note reaches the ceiling.
+        let sung = FriezeFigure(contour: Contour(pattern([(0, 1), (12, 1)])))
+        let both = FriezeLayout(figures: [sung, figures[0]], size: CGSize(width: 120, height: 100), pad: 10, head: 4, plinth: 12)
+        #expect(both.ceiling == 14)
+        #expect(abs(both.y(0, pitch: 12) - 14) < 1e-9)
+    }
+
+    @Test func aStepWithNoNotesStandsAsItsEmblem() {
+        func exercise(_ pattern: Pattern?, _ kind: String?) -> Exercise {
+            Exercise(id: "e", updatedAt: .distantPast, name: "E", category: "scale", tags: nil, instrumentID: "piano", origin: "user",
+                     pattern: pattern,
+                     media: kind.map { Media(sha256: "ab", kind: $0, contentType: "\($0)/mp4", sizeBytes: 10, durationMS: 1000, name: nil) },
+                     instructions: Instructions(text: "Breathe"), cue: Cue(text: ""))
+        }
+        let step = Step(exerciseID: "e"), notes = pattern([(0, 1), (7, 1)])
+        #expect(FriezeFigure(step: step, exercise: exercise(nil, "video")).emblem == .video)
+        #expect(FriezeFigure(step: step, exercise: exercise(nil, "audio")).emblem == .audio)
+        #expect(FriezeFigure(step: step, exercise: exercise(nil, nil)).emblem == .text)
+        // Notes come first, whatever else the exercise has.
+        let sung = FriezeFigure(step: step, exercise: exercise(notes, "video"))
+        #expect(sung.emblem == nil && sung.contour == Contour(notes, category: "scale"))
+        // The jar has no emblems: it paints the file's waveform.
+        let jar = FriezeFigure(step: step, exercise: exercise(nil, "audio"), waveforms: ["ab": [0.5, 1]])
+        #expect(jar.emblem == nil && jar.contour == Contour(peaks: [0.5, 1]))
+    }
+
+    @MainActor @Test func theSongbirdHasNoHolesWhereItsShapesOverlap() {
+        // Shapes drawn in opposite directions cancel out where they overlap.
+        let bird = EmblemArt.audio.fill
+        #expect(bird.contains(CGPoint(x: 14, y: 70)), "tail and body")
+        #expect(bird.contains(CGPoint(x: 44, y: 47)), "hair and body")
+        #expect(bird.contains(CGPoint(x: 53, y: 20)), "hair and head")
+    }
 }
