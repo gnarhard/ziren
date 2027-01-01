@@ -24,7 +24,8 @@ Apple reviewed build 15 and asked for more information (guideline 2.1). The answ
 - [x] Upload build 19, with emblems on a routine's frieze for steps with no notes.
 - [x] Upload build 20, with the emblems painted on the jar.
 - [x] Upload build 21, with the emblems in thumbnails and a held note that isn't flat.
-- [ ] Attach build 21 to version 1.0 in App Store Connect.
+- [x] Upload build 22, which stays paused after dictation or a call if the singer had paused.
+- [ ] Attach build 22 to version 1.0 in App Store Connect.
 - [ ] Put the demo account in App Store Connect, under Sign-In Information: the address and code set as `ZIREN_REVIEW_EMAIL` and `ZIREN_REVIEW_CODE` on the server. They stay out of this public repo.
 - [ ] Add Email Address to the privacy answers and publish them.
 - [ ] Try it from TestFlight on a phone, signed out and signed in. Sign in by email, and check that the link opens the app. Start a routine, play something in another app, come back, and tap Play. Dictate in another app twice: while a routine plays, which should play on afterwards, and while it is paused, which should stay paused.
